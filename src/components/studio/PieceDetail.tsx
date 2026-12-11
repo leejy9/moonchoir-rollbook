@@ -16,8 +16,9 @@ export interface PieceDetailProps {
   connectedPerformanceIds?: string[];
   config: AppConfig;
   mediaPublicBaseUrl?: string;
+  activePerformanceId?: string;
   onBack: () => void;
-  onOpenScore?: (piece: PracticePiece) => void;
+  onOpenScore?: (piece: PracticePiece, performanceId?: string) => void;
 }
 
 export const PieceDetail: React.FC<PieceDetailProps> = ({
@@ -30,6 +31,7 @@ export const PieceDetail: React.FC<PieceDetailProps> = ({
   connectedPerformanceIds = [],
   config,
   mediaPublicBaseUrl,
+  activePerformanceId,
   onBack,
   onOpenScore,
 }) => {
@@ -98,7 +100,11 @@ export const PieceDetail: React.FC<PieceDetailProps> = ({
 
   const handleScoreClick = () => {
     if (onOpenScore) {
-      onOpenScore(piece);
+      const suitePerfId =
+        activePerformanceId && connectedPerformanceIds.includes(activePerformanceId)
+          ? activePerformanceId
+          : undefined;
+      onOpenScore(piece, suitePerfId);
       return;
     }
     const scoreUrl = piece.scoreStorageKey

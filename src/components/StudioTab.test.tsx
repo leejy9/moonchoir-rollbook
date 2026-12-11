@@ -284,4 +284,78 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       expect(html).not.toContain('studio-play-all-btn');
     });
   });
+
+  describe('Continuous Score Suite ("악보 보기" / "악보 연속") button (Plan 24 T3)', () => {
+    it('displays "악보 보기" for a 1-piece performance and "악보 연속" for a multi-piece performance', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
+
+      const singleHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(singleHtml).toContain('studio-score-suite-btn');
+      expect(singleHtml).toContain('악보 보기');
+
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+        ...mockCatalog,
+        performancePieces: [
+          ...mockCatalog.performancePieces,
+          { performanceId: 'perf_1', pieceId: 'piece_unlinked', orderIndex: 1, isArchived: false },
+        ],
+      });
+
+      const multiHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(multiHtml).toContain('studio-score-suite-btn');
+      expect(multiHtml).toContain('악보 연속');
+    });
+
+    it('hides "악보 연속" button when scope is ALL or UNASSIGNED', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+      const allHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      );
+      expect(allHtml).not.toContain('studio-score-suite-btn');
+
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'UNASSIGNED');
+      const unassignedHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      );
+      expect(unassignedHtml).not.toContain('studio-score-suite-btn');
+    });
+
+    it('hides "악보 연속" button when performance has 0 pieces with scores', () => {
+      const noScoreCatalog: PracticeCatalog = {
+        ...mockCatalog,
+        pieces: [
+          {
+            ...mockCatalog.pieces[0],
+            scoreUrl: undefined,
+            scoreStorageKey: undefined,
+          },
+          mockCatalog.pieces[1],
+        ],
+      };
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(noScoreCatalog);
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
+
+      const html = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      );
+      expect(html).not.toContain('studio-score-suite-btn');
+    });
+  });
 });
+

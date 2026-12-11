@@ -346,4 +346,112 @@ describe('useHashRoute & History Management (C8)', () => {
 
     unmount();
   });
+
+  it('studio -> piece detail -> score -> back twice lands on studio list, third back lands on home (T1)', () => {
+    const { result, unmount } = renderHook(() => useHashRoute());
+
+    // 1. home -> studio (push)
+    act(() => {
+      result.current.navigate({ type: 'TAB', tab: 'studio' });
+    });
+    expect(window.location.hash).toBe('#/studio');
+
+    // 2. studio -> piece detail (push with mcStudioPiece)
+    act(() => {
+      result.current.navigate({ type: 'STUDIO_PIECE', pieceId: 'piece_a' });
+    });
+    expect(window.location.hash).toBe('#/studio?pieceId=piece_a');
+    expect(window.history.state).toEqual({ mcStudioPiece: true });
+    expect((result.current.route as MemberRoute).studioPieceId).toBe('piece_a');
+
+    // 3. piece detail -> score overlay (push with mcOverlay)
+    act(() => {
+      result.current.navigate({
+        type: 'OPEN',
+        overlay: { kind: 'score', pieceId: 'piece_a' },
+      });
+    });
+    expect(window.history.state).toEqual({ mcOverlay: true });
+    expect((result.current.route as MemberRoute).overlay).toEqual({
+      kind: 'score',
+      pieceId: 'piece_a',
+    });
+
+    // 4. Back #1 (CLOSE): returns to piece detail, NOT studio list or home
+    act(() => {
+      result.current.navigate({ type: 'CLOSE' });
+    });
+    expect(window.location.hash).toBe('#/studio?pieceId=piece_a');
+    expect((result.current.route as MemberRoute).tab).toBe('studio');
+    expect((result.current.route as MemberRoute).studioPieceId).toBe('piece_a');
+    expect((result.current.route as MemberRoute).overlay).toBeUndefined();
+
+    // 5. Back #2 (STUDIO_PIECE clear): returns to studio list, NOT home
+    act(() => {
+      result.current.navigate({ type: 'STUDIO_PIECE' });
+    });
+    expect(window.location.hash).toBe('#/studio');
+    expect((result.current.route as MemberRoute).tab).toBe('studio');
+    expect((result.current.route as MemberRoute).studioPieceId).toBeUndefined();
+
+    // 6. Back #3 (browser back): returns to home
+    act(() => {
+      window.history.back();
+    });
+    expect(window.location.hash).toBe('#/home');
+    expect((result.current.route as MemberRoute).tab).toBe('home');
+
+    unmount();
+  });
+
+  it('REPLACE_OVERLAY preserves mcOverlay state so 1 CLOSE exits continuous suite back to studio (T3)', () => {
+    const { result, unmount } = renderHook(() => useHashRoute());
+
+    act(() => {
+      result.current.navigate({ type: 'TAB', tab: 'studio' });
+    });
+    pushStateSpy.mockClear();
+    replaceStateSpy.mockClear();
+
+    act(() => {
+      result.current.navigate({
+        type: 'OPEN',
+        overlay: { kind: 'score', pieceId: 'p1', performanceId: 'perf_1' },
+      });
+    });
+    expect(pushStateSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      result.current.navigate({
+        type: 'REPLACE_OVERLAY',
+        overlay: { kind: 'score', pieceId: 'p2', performanceId: 'perf_1' },
+      });
+    });
+    act(() => {
+      result.current.navigate({
+        type: 'REPLACE_OVERLAY',
+        overlay: { kind: 'score', pieceId: 'p3', performanceId: 'perf_1' },
+      });
+    });
+
+    expect(pushStateSpy).toHaveBeenCalledTimes(1);
+    expect(replaceStateSpy).toHaveBeenCalledTimes(2);
+    expect(window.history.state).toEqual({ mcOverlay: true });
+    expect((result.current.route as MemberRoute).overlay).toEqual({
+      kind: 'score',
+      pieceId: 'p3',
+      performanceId: 'perf_1',
+    });
+
+    // Single CLOSE exits directly to studio list
+    act(() => {
+      result.current.navigate({ type: 'CLOSE' });
+    });
+    expect(backSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#/studio');
+    expect((result.current.route as MemberRoute).overlay).toBeUndefined();
+
+    unmount();
+  });
 });
+

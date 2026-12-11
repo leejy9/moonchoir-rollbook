@@ -72,6 +72,22 @@ export function useHashRoute(): UseHashRouteResult {
       return;
     }
 
+    if (action.type === 'STUDIO_PIECE' && !action.pieceId) {
+      if (typeof window !== 'undefined' && window.history.state?.mcStudioPiece === true) {
+        window.history.back();
+        return;
+      }
+      const { route: next, history: historyAction } = navReducer(routeRef.current, action);
+      if (historyAction === 'none') return;
+      const nextHash = formatRoute(next);
+      if (typeof window !== 'undefined') {
+        window.history.replaceState(null, '', nextHash);
+      }
+      routeRef.current = next;
+      setRoute(next);
+      return;
+    }
+
     const { route: next, history: historyAction } = navReducer(routeRef.current, action);
     if (historyAction === 'none') {
       return;
@@ -81,6 +97,10 @@ export function useHashRoute(): UseHashRouteResult {
     if (typeof window !== 'undefined') {
       if (action.type === 'OPEN' && historyAction === 'push') {
         window.history.pushState({ mcOverlay: true }, '', nextHash);
+      } else if (action.type === 'STUDIO_PIECE' && historyAction === 'push') {
+        window.history.pushState({ mcStudioPiece: true }, '', nextHash);
+      } else if (action.type === 'REPLACE_OVERLAY' && historyAction === 'replace') {
+        window.history.replaceState(window.history.state, '', nextHash);
       } else if (historyAction === 'push') {
         window.history.pushState(null, '', nextHash);
       } else if (historyAction === 'replace') {

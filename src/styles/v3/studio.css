@@ -124,19 +124,50 @@
   justify-content: center;
 }
 
-/* Scope Dropdown & Play All (V25, §3-1) */
+/* Scope Dropdown, Score Suite & Play All (V25, §3-1, Plan 24) */
 .studio-scope-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
 }
 
 .studio-scope-row .studio-scope-container {
   margin-bottom: 0;
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
+}
+
+.studio-scope-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.studio-score-suite-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--brand-lavender);
+  border-radius: var(--radius-full);
+  background: var(--brand-lavender-tint);
+  color: var(--brand-lavender-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+}
+
+.studio-score-suite-btn:hover {
+  opacity: 0.9;
 }
 
 .studio-scope-container {
@@ -174,7 +205,7 @@
   gap: 6px;
   height: 44px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--radius-full);
   background: var(--brand-primary);

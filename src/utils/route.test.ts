@@ -218,4 +218,85 @@ describe('Route Pure Functions & navReducer', () => {
     expect(reset.history).toBe('replace');
     expect(reset.route).toEqual({ area: 'member', tab: 'home' });
   });
+
+  it('parses and formats studio piece detail and suite score overlays bidirectionally (T1/T3)', () => {
+    const studioRoutes: Route[] = [
+      { area: 'member', tab: 'studio', studioPieceId: 'piece_a' },
+      {
+        area: 'member',
+        tab: 'studio',
+        studioPieceId: 'piece_a',
+        overlay: { kind: 'score', pieceId: 'piece_a' },
+      },
+      {
+        area: 'member',
+        tab: 'studio',
+        studioPieceId: 'piece_a',
+        overlay: { kind: 'score', pieceId: 'piece_a', performanceId: 'perf_1' },
+      },
+      {
+        area: 'member',
+        tab: 'studio',
+        overlay: { kind: 'score', pieceId: 'piece_b', performanceId: 'perf_1' },
+      },
+    ];
+
+    for (const r of studioRoutes) {
+      const formatted = formatRoute(r);
+      expect(parseRoute(formatted)).toEqual(r);
+    }
+
+    expect(formatRoute(studioRoutes[0])).toBe('#/studio?pieceId=piece_a');
+    expect(parseRoute('#/studio?score=1&pieceId=piece_b&perf=perf_1&detail=piece_a')).toEqual({
+      area: 'member',
+      tab: 'studio',
+      studioPieceId: 'piece_a',
+      overlay: { kind: 'score', pieceId: 'piece_b', performanceId: 'perf_1' },
+    });
+  });
+
+  it('handles STUDIO_PIECE, REPLACE_OVERLAY, and TAB(studio) transitions cleanly (T1/T3)', () => {
+    const studioList: Route = { area: 'member', tab: 'studio' };
+
+    // Enter piece detail -> push
+    const toDetail = navReducer(studioList, { type: 'STUDIO_PIECE', pieceId: 'p1' });
+    expect(toDetail.history).toBe('push');
+    expect(toDetail.route).toEqual({ area: 'member', tab: 'studio', studioPieceId: 'p1' });
+
+    // Selecting the same piece is a no-op
+    const sameDetail = navReducer(toDetail.route, { type: 'STUDIO_PIECE', pieceId: 'p1' });
+    expect(sameDetail.history).toBe('none');
+
+    // Open score from piece detail -> push, preserving studioPieceId
+    const openScore = navReducer(toDetail.route, {
+      type: 'OPEN',
+      overlay: { kind: 'score', pieceId: 'p1', performanceId: 'perf_1' },
+    });
+    expect(openScore.history).toBe('push');
+    expect(openScore.route).toEqual({
+      area: 'member',
+      tab: 'studio',
+      studioPieceId: 'p1',
+      overlay: { kind: 'score', pieceId: 'p1', performanceId: 'perf_1' },
+    });
+
+    // Switch piece inside continuous suite -> replace (keeps studioPieceId)
+    const nextSuitePiece = navReducer(openScore.route, {
+      type: 'REPLACE_OVERLAY',
+      overlay: { kind: 'score', pieceId: 'p2', performanceId: 'perf_1' },
+    });
+    expect(nextSuitePiece.history).toBe('replace');
+    expect(nextSuitePiece.route).toEqual({
+      area: 'member',
+      tab: 'studio',
+      studioPieceId: 'p1',
+      overlay: { kind: 'score', pieceId: 'p2', performanceId: 'perf_1' },
+    });
+
+    // Tapping Studio tab while on piece detail clears studioPieceId
+    const backToList = navReducer(toDetail.route, { type: 'TAB', tab: 'studio' });
+    expect(backToList.history).toBe('replace');
+    expect(backToList.route).toEqual({ area: 'member', tab: 'studio' });
+  });
 });
+

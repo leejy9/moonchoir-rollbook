@@ -13,31 +13,50 @@ import { PieceListItem } from './studio/PieceListItem';
 import { ProgramScopeMenu } from './studio/ProgramScopeMenu';
 import { useAudioPlayer } from './audio/audioPlayerContext';
 import { buildPerformanceQueue } from '../utils/practiceQueue';
+import { buildScoreSuite, getFirstScorablePiece } from '../utils/scoreSuite';
 import '../styles/v3/studio.css';
 
 export interface StudioTabProps {
+  selectedPieceId?: string | null;
+  onSelectPiece?: (pieceId: string | null) => void;
   onOpenAdmin?: () => void;
-  onOpenScore?: (piece: PracticePiece) => void;
+  onOpenScore?: (piece: PracticePiece, performanceId?: string) => void;
   onOpenFullPlayer?: () => void;
 }
 
 /**
  * 단원 연습실 탭 화면 (MEMBER_UX_V3_SPEC.md §3-1, §3-2).
  * - 공연 드롭다운 (ProgramScopeMenu): 전체 곡 / 다가오는 공연 / 공연 미정 / 지난 공연
- * - 공연 선택 시 "전체 재생" 버튼 (V25, §3-1, §3-3-1)
+ * - 공연 선택 시 "전체 재생" 및 "악보 연속" 버튼 (V25, §3-1, Plan 24)
  * - 곡 이름, 작곡가, 편곡자, 공연명 실시간 검색 (searchPieces)
  * - 공연별 순서 선택 시 1부터 번호 (라벤더 색), 전체 곡/공연 미정은 created_at 내림차순
  * - 마지막 선택 범위 기기 기억 (PREFERENCE_KEYS.STUDIO_SCOPE)
  * - 단원 읽기 전용 곡 상세 (PieceDetail)
  */
-export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPlayer }) => {
+export const StudioTab: React.FC<StudioTabProps> = ({
+  selectedPieceId: controlledPieceId,
+  onSelectPiece,
+  onOpenScore,
+  onOpenFullPlayer,
+}) => {
   const audioPlayer = useAudioPlayer();
   const [catalog, setCatalog] = useState(() => sheetsService.getPracticeCatalog());
   const programCards = sheetsService.getProgramCards();
   const config = sheetsService.getConfig();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+  const [internalPieceId, setInternalPieceId] = useState<string | null>(null);
+  const selectedPieceId = onSelectPiece ? (controlledPieceId ?? null) : internalPieceId;
+  const setSelectedPieceId = useCallback(
+    (nextId: string | null) => {
+      if (onSelectPiece) {
+        onSelectPiece(nextId);
+      } else {
+        setInternalPieceId(nextId);
+      }
+    },
+    [onSelectPiece]
+  );
 
   // Preference for selected program scope
   const [selectedScopeId, setSelectedScopeId] = useState<string>(() => {
@@ -95,6 +114,23 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
   }, [isPerformanceScope, effectiveScopeId, catalog, config]);
 
   const canPlayAll = isPerformanceScope && perfQueue.length > 0;
+
+  const perfScoreSuite = useMemo(() => {
+    if (!isPerformanceScope) return null;
+    return buildScoreSuite(effectiveScopeId, catalog);
+  }, [isPerformanceScope, effectiveScopeId, catalog]);
+
+  const firstSuiteScorePiece = useMemo(
+    () => getFirstScorablePiece(perfScoreSuite),
+    [perfScoreSuite]
+  );
+
+  const canOpenScoreSuite = Boolean(isPerformanceScope && firstSuiteScorePiece && onOpenScore);
+
+  const handleOpenScoreSuite = useCallback(() => {
+    if (!isPerformanceScope || !firstSuiteScorePiece || !onOpenScore) return;
+    onOpenScore(firstSuiteScorePiece, effectiveScopeId);
+  }, [isPerformanceScope, firstSuiteScorePiece, onOpenScore, effectiveScopeId]);
 
   const handlePlayAll = useCallback(() => {
     if (!isPerformanceScope || perfQueue.length === 0) return;
@@ -186,6 +222,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
           connectedPerformanceIds={connectedPerformanceIdsByPieceId.get(selectedPiece.id) || []}
           config={config}
           mediaPublicBaseUrl={config.mediaPublicBaseUrl}
+          activePerformanceId={isPerformanceScope ? effectiveScopeId : undefined}
           onBack={() => setSelectedPieceId(null)}
           onOpenScore={onOpenScore}
         />
@@ -250,31 +287,59 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
         )}
       </div>
 
-      {/* 3. Program Scope Dropdown & Play All (V25, §3-1) */}
+      {/* 3. Program Scope Dropdown, Score Suite & Play All */}
       <div className="studio-scope-row">
         <ProgramScopeMenu
           scopes={scopes}
           selectedScopeId={effectiveScopeId}
           onSelectScope={handleSelectScope}
         />
-        {canPlayAll && (
-          <button
-            type="button"
-            className="studio-play-all-btn"
-            onClick={handlePlayAll}
-            aria-label="전체 재생"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <polygon points="5 3 19 12 5 21 5 3" />
-            </svg>
-            <span>전체 재생</span>
-          </button>
+        {(canOpenScoreSuite || canPlayAll) && (
+          <div className="studio-scope-actions">
+            {canOpenScoreSuite && (
+              <button
+                type="button"
+                className="studio-score-suite-btn"
+                onClick={handleOpenScoreSuite}
+                aria-label={perfScoreSuite && perfScoreSuite.items.length > 1 ? '모음곡 악보 연속 보기' : '악보 보기'}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+                <span>{perfScoreSuite && perfScoreSuite.items.length > 1 ? '악보 연속' : '악보 보기'}</span>
+              </button>
+            )}
+            {canPlayAll && (
+              <button
+                type="button"
+                className="studio-play-all-btn"
+                onClick={handlePlayAll}
+                aria-label="전체 재생"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                <span>전체 재생</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
