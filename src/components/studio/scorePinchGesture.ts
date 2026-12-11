@@ -61,12 +61,17 @@ export function attachScorePinchHandlers({
       if (targetScale < minAbs) scaleFactor = minAbs / viewer.currentScale;
       else if (targetScale > maxAbs) scaleFactor = maxAbs / viewer.currentScale;
 
+      const nextAbs = Math.max(minAbs, Math.min(maxAbs, targetScale));
       if (Math.abs(scaleFactor - 1.0) > 0.002) {
-        viewer.updateScale({
-          scaleFactor,
-          origin: [(p1.x + p2.x) / 2 - rect.left, (p1.y + p2.y) / 2 - rect.top],
-          drawingDelay: 400,
-        });
+        if (nextAbs < 0.1) {
+          viewer.currentScale = nextAbs;
+        } else {
+          viewer.updateScale({
+            scaleFactor,
+            origin: [(p1.x + p2.x) / 2 - rect.left, (p1.y + p2.y) / 2 - rect.top],
+            drawingDelay: 400,
+          });
+        }
         onZoomRatioChange(clampScale(viewer.currentScale / base, MIN_SCALE, MAX_SCALE));
       }
     }

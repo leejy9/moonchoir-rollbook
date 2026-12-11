@@ -41,9 +41,31 @@ export function clampScale(scale: number, min = MIN_SCALE, max = MAX_SCALE): num
   return scale;
 }
 
+export interface PageDimensions {
+  width: number;
+  height: number;
+}
+
+export const MIN_BASE_SCALE = 0.02;
+
+/**
+ * Merges dimensions across multiple pages by taking the maximum width and height
+ * so no page overflows horizontally in mixed-size PDFs (e.g. narrow cover + wide spread).
+ */
+export function mergePageDimensions(dimsList: PageDimensions[]): PageDimensions | null {
+  let maxWidth = 0;
+  let maxHeight = 0;
+  for (const d of dimsList) {
+    if (Number.isFinite(d.width) && d.width > maxWidth) maxWidth = d.width;
+    if (Number.isFinite(d.height) && d.height > maxHeight) maxHeight = d.height;
+  }
+  if (maxWidth <= 0 || maxHeight <= 0) return null;
+  return { width: maxWidth, height: maxHeight };
+}
+
 /**
  * Computes comfortable PDF.js base scale for the given page and container dimensions
- * with explicit viewport breathing room (paddingPx on each side).
+ * with explicit viewport breathing room (paddingPx on each side + 2px subpixel buffer).
  */
 export function computeFitScale(
   pageWidth: number,
@@ -56,16 +78,16 @@ export function computeFitScale(
   if (pageWidth <= 0 || pageHeight <= 0 || containerWidth <= 0) {
     return 1.0;
   }
-  const availW = Math.max(80, containerWidth - paddingPx * 2);
+  const availW = Math.max(80, containerWidth - paddingPx * 2 - 2);
   const widthScale = availW / pageWidth;
 
   if (mode === 'page-width' || containerHeight <= 0) {
-    return Math.max(0.2, widthScale);
+    return Math.max(MIN_BASE_SCALE, widthScale);
   }
 
-  const availH = Math.max(80, containerHeight - paddingPx * 2);
+  const availH = Math.max(80, containerHeight - paddingPx * 2 - 2);
   const heightScale = availH / pageHeight;
-  return Math.max(0.2, Math.min(widthScale, heightScale));
+  return Math.max(MIN_BASE_SCALE, Math.min(widthScale, heightScale));
 }
 
 /**

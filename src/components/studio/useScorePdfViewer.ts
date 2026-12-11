@@ -4,8 +4,10 @@ import {
   clampScale,
   computeFitScale,
   MAX_SCALE,
+  mergePageDimensions,
   MIN_SCALE,
   stepZoomRatio,
+  type PageDimensions,
   type ScoreFitMode,
 } from '../../utils/pinchZoom';
 import { attachScorePinchHandlers } from './scorePinchGesture';
@@ -153,6 +155,9 @@ export function useScorePdfViewer({
       baseScaleRef.current = nextBase;
       const clampedRatio = clampScale(targetRatio, MIN_SCALE, MAX_SCALE);
       viewer.currentScale = nextBase * clampedRatio;
+      if (clampedRatio <= 1.01 && container) {
+        container.scrollLeft = 0;
+      }
       zoomRatioRef.current = clampedRatio;
       setZoomRatio(clampedRatio);
     },
@@ -223,10 +228,16 @@ export function useScorePdfViewer({
         }
 
         try {
-          const firstPage = await doc.getPage(1);
-          // PDFViewer multiplies currentScale by PixelsPerInch.PDF_TO_CSS_UNITS (96 / 72)
-          const vp = firstPage.getViewport({ scale: 96 / 72 });
-          pageDimsRef.current = { width: vp.width, height: vp.height };
+          // Inspect up to 30 pages so mixed-size PDFs (narrow cover + wide spread) never clip
+          const inspectCount = Math.min(doc.numPages || 1, 30);
+          const dimsList: PageDimensions[] = [];
+          for (let pageNo = 1; pageNo <= inspectCount; pageNo++) {
+            const pageProxy = await doc.getPage(pageNo);
+            // PDFViewer multiplies currentScale by PixelsPerInch.PDF_TO_CSS_UNITS (96 / 72)
+            const vp = pageProxy.getViewport({ scale: 96 / 72 });
+            dimsList.push({ width: vp.width, height: vp.height });
+          }
+          pageDimsRef.current = mergePageDimensions(dimsList);
         } catch {
           pageDimsRef.current = null;
         }
