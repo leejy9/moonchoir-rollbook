@@ -285,18 +285,35 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
     });
   });
 
-  describe('Continuous Score Suite ("악보 연속") button (Plan 24 T3)', () => {
-    it('displays "악보 연속" button when performance scope has scorable pieces', () => {
+  describe('Continuous Score Suite ("악보 보기" / "악보 연속") button (Plan 24 T3)', () => {
+    it('displays "악보 보기" for a 1-piece performance and "악보 연속" for a multi-piece performance', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
 
-      const html = renderToString(
+      const singleHtml = renderToString(
         <AudioPlayerProvider>
           <StudioTab onOpenScore={vi.fn()} />
         </AudioPlayerProvider>
       ).replace(/<!-- -->/g, '');
 
-      expect(html).toContain('studio-score-suite-btn');
-      expect(html).toContain('악보 연속');
+      expect(singleHtml).toContain('studio-score-suite-btn');
+      expect(singleHtml).toContain('악보 보기');
+
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+        ...mockCatalog,
+        performancePieces: [
+          ...mockCatalog.performancePieces,
+          { performanceId: 'perf_1', pieceId: 'piece_unlinked', orderIndex: 1, isArchived: false },
+        ],
+      });
+
+      const multiHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(multiHtml).toContain('studio-score-suite-btn');
+      expect(multiHtml).toContain('악보 연속');
     });
 
     it('hides "악보 연속" button when scope is ALL or UNASSIGNED', () => {

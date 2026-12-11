@@ -297,6 +297,9 @@ function MainApp() {
       const parsed = parseRoute(savedHash);
       if (parsed.area === 'member') {
         navigate({ type: 'TAB', tab: parsed.tab });
+        if (parsed.tab === 'studio' && parsed.studioPieceId) {
+          navigate({ type: 'STUDIO_PIECE', pieceId: parsed.studioPieceId });
+        }
         if (parsed.overlay) {
           navigate({ type: 'OPEN', overlay: parsed.overlay });
         }

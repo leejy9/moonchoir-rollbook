@@ -40,7 +40,6 @@ export interface UseScorePdfViewerResult {
 }
 
 interface DocLoadState {
-  url: string | null;
   loading: boolean;
   error: boolean;
   numPages: number;
@@ -85,16 +84,28 @@ export function useScorePdfViewer({
   viewerDivRef,
   initialPage = 'first',
 }: UseScorePdfViewerOptions): UseScorePdfViewerResult {
+  const [prevUrl, setPrevUrl] = useState<string | null>(storageUrl);
   const [docState, setDocState] = useState<DocLoadState>({
-    url: storageUrl,
     loading: Boolean(storageUrl),
     error: !storageUrl,
     numPages: 0,
     currentPage: 1,
   });
+
+  if (prevUrl !== storageUrl) {
+    setPrevUrl(storageUrl);
+    setDocState({
+      loading: Boolean(storageUrl),
+      error: !storageUrl,
+      numPages: 0,
+      currentPage: 1,
+    });
+  }
+
   const [zoomRatio, setZoomRatio] = useState(1.0);
   const [fitMode, setFitMode] = useState<ScoreFitMode>('page-fit');
 
+  const isMountedRef = useRef<boolean>(true);
   const loadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
   const viewerInstanceRef = useRef<ViewerInstance | null>(null);
@@ -184,12 +195,13 @@ export function useScorePdfViewer({
           });
           viewerInstanceRef.current = viewer;
 
+          // Persistent listeners across piece switches: guard with mount-lifetime & active doc refs
           eventBus.on('pagesinit', () => {
-            if (isCancelled || loadSeqRef.current !== seq) return;
+            if (!isMountedRef.current || !pdfDocRef.current) return;
             applyBaseScale(fitModeRef.current, 1.0);
             const activeDoc = pdfDocRef.current;
             const targetPage =
-              initialPageRef.current === 'last' && activeDoc && activeDoc.numPages > 1
+              initialPageRef.current === 'last' && activeDoc.numPages > 1
                 ? activeDoc.numPages
                 : 1;
             if (targetPage > 1) viewer.currentPageNumber = targetPage;
@@ -197,9 +209,8 @@ export function useScorePdfViewer({
           });
 
           eventBus.on('pagechanging', (e: { pageNumber: number }) => {
-            if (!isCancelled) {
-              setDocState((prev) => ({ ...prev, currentPage: e.pageNumber }));
-            }
+            if (!isMountedRef.current || !pdfDocRef.current) return;
+            setDocState((prev) => ({ ...prev, currentPage: e.pageNumber }));
           });
         }
 
@@ -228,7 +239,6 @@ export function useScorePdfViewer({
         pdfDocRef.current = doc;
         viewerInstanceRef.current.setDocument(doc);
         setDocState({
-          url: storageUrl,
           loading: false,
           error: false,
           numPages: doc.numPages,
@@ -238,7 +248,6 @@ export function useScorePdfViewer({
         console.warn('[ScoreViewer] Failed to load PDF:', err);
         if (!isCancelled && loadSeqRef.current === seq) {
           setDocState({
-            url: storageUrl,
             loading: false,
             error: true,
             numPages: 0,
@@ -255,7 +264,9 @@ export function useScorePdfViewer({
   }, [storageUrl, containerRef, viewerDivRef, applyBaseScale]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       viewerInstanceRef.current = null;
     };
   }, []);
@@ -313,11 +324,7 @@ export function useScorePdfViewer({
     applyBaseScale(fitModeRef.current, 1.0);
   }, [applyBaseScale]);
 
-  const isCurrentUrlState = storageUrl !== null && docState.url === storageUrl;
-  const loading = storageUrl !== null && (!isCurrentUrlState || docState.loading);
-  const error = storageUrl === null || (isCurrentUrlState && docState.error);
-  const numPages = isCurrentUrlState ? docState.numPages : 0;
-  const currentPage = isCurrentUrlState ? docState.currentPage : 1;
+  const { loading, error, numPages, currentPage } = docState;
 
   const goToPage = useCallback(
     (pageNumber: number) => {

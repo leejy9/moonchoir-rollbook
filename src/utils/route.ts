@@ -40,11 +40,12 @@ function isValidDate(d: string): boolean {
 }
 
 function parseScoreOverlay(params: URLSearchParams): Overlay | undefined {
-  if (params.get('score') !== '1' || !params.get('pieceId')) return undefined;
-  const perf = params.get('perf') || undefined;
+  const pieceId = (params.get('pieceId') || '').trim();
+  if (params.get('score') !== '1' || !pieceId) return undefined;
+  const perf = (params.get('perf') || '').trim() || undefined;
   return {
     kind: 'score',
-    pieceId: params.get('pieceId')!,
+    pieceId,
     ...(perf ? { performanceId: perf } : {}),
   };
 }
@@ -90,9 +91,8 @@ export function parseRoute(hash: string): Route {
       : isPlayer
       ? { kind: 'player' }
       : undefined;
-    const studioPieceId = overlay
-      ? params.get('detail') || undefined
-      : params.get('pieceId') || undefined;
+    const rawDetail = overlay ? params.get('detail') : params.get('pieceId');
+    const studioPieceId = (rawDetail || '').trim() || undefined;
     return {
       area: 'member',
       tab: 'studio',

@@ -348,6 +348,8 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(extHtml).toContain('새 탭에서 열기');
     expect(extHtml).toContain('이전 곡');
     expect(extHtml).toContain('다음 곡');
+    // Middle non-PDF piece: footer right button must be suite-step "다음 곡 ›"
+    expect(extHtml).toContain('aria-label="다음 곡"');
 
     const emptyHtml = renderToString(
       <ScoreViewer
@@ -361,6 +363,8 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(emptyHtml).toContain('3/3');
     expect(emptyHtml).toContain('이 곡에는 등록된 악보가 없어요');
     expect(emptyHtml).toContain('이전 곡');
+    // Last non-PDF piece: footer right button must be disabled (not a dead enabled button)
+    expect(emptyHtml).toContain('disabled="" aria-label="다음 쪽"');
   });
 
   it('renders mini player spacer only when currentTrack is active in player context', () => {
@@ -434,9 +438,9 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(hasTrackHtml).toContain('score-viewer-mini-spacer');
   });
 
-  it('mounts PDFViewer, applies page-fit on pagesinit, reuses single PDFViewer across suite piece switch, and cleans up on unmount', async () => {
+  it('mounts PDFViewer, applies page-fit on pagesinit, keeps eventBus active on Piece 2+, handles PDF->non-PDF->PDF revisit, and cleans up on unmount', async () => {
     vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
-      pieces: [samplePieceWithStorage, samplePieceWithStorage2],
+      pieces: [samplePieceWithStorage, samplePieceWithStorage2, samplePieceNoScore],
       tracks: [],
       programPieces: [],
       performances: [
@@ -453,6 +457,7 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
       performancePieces: [
         { performanceId: 'perf_1', pieceId: samplePieceWithStorage.id, orderIndex: 0, isArchived: false },
         { performanceId: 'perf_1', pieceId: samplePieceWithStorage2.id, orderIndex: 1, isArchived: false },
+        { performanceId: 'perf_1', pieceId: samplePieceNoScore.id, orderIndex: 2, isArchived: false },
       ],
     });
     vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
@@ -486,7 +491,10 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     });
     expect(lastMockViewer?.currentScaleValue).toBe('page-fit');
 
-    // Switch piece inside suite -> reuses the same PDFViewer instance (T3 iOS memory safety)
+    // Switch piece inside suite -> reuses single PDFViewer and eventBus handlers STILL fire (P0 regression)
+    if (lastMockViewer) {
+      lastMockViewer.currentScaleValue = 'stale';
+    }
     await act(async () => {
       root.render(
         <ScoreViewer
@@ -503,14 +511,47 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(mockDocCleanup).toHaveBeenCalledTimes(1);
     expect(mockTaskDestroy).toHaveBeenCalledTimes(1);
 
+    // Emit pagesinit + pagechanging on Piece 2: scale MUST re-fit and pagechanging MUST not be ignored
+    act(() => {
+      lastEventBus?.emit('pagesinit');
+      lastEventBus?.emit('pagechanging', { pageNumber: 3 });
+    });
+    expect(lastMockViewer?.currentScaleValue).toBe('page-fit');
+
+    // Switch to non-PDF piece, then revisit Piece 1 (P1 #3 regression: must reload cleanly without stale docState)
+    await act(async () => {
+      root.render(
+        <ScoreViewer
+          pieceId={samplePieceNoScore.id}
+          performanceId="perf_1"
+          onChangePiece={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    await act(async () => {
+      root.render(
+        <ScoreViewer
+          pieceId={samplePieceWithStorage.id}
+          performanceId="perf_1"
+          onChangePiece={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(viewerConstructCount).toBe(1);
+
     // Unmount and verify cleanup sequence
     await act(async () => {
       root.unmount();
     });
 
     expect(lastMockViewer?.setDocument).toHaveBeenCalledWith(null);
-    expect(mockDocCleanup).toHaveBeenCalledTimes(2);
-    expect(mockTaskDestroy).toHaveBeenCalledTimes(2);
+    expect(mockDocCleanup).toHaveBeenCalledTimes(3);
+    expect(mockTaskDestroy).toHaveBeenCalledTimes(3);
 
     vi.unstubAllGlobals();
   });

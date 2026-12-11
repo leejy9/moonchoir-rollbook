@@ -256,6 +256,16 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.score-viewer-zoom-label:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
 }
 
 .score-viewer-error {

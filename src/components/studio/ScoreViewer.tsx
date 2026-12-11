@@ -56,6 +56,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
     handleZoomIn,
     handleZoomOut,
     handleToggleFitMode,
+    handleResetZoom,
     goToPage,
   } = useScorePdfViewer({
     storageUrl,
@@ -99,7 +100,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   };
 
   const isAtFirstPage = currentPage <= 1;
-  const isAtLastPage = numPages > 0 && currentPage >= numPages;
+  const isAtLastPage = numPages <= 0 || currentPage >= numPages;
   const canGoPrev = !isAtFirstPage || Boolean(isSuiteMode && prevItem);
   const canGoNext = !isAtLastPage || Boolean(isSuiteMode && nextItem);
   const prevIsPieceSwitch = isAtFirstPage && Boolean(isSuiteMode && prevItem);
@@ -200,7 +201,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
                 <button
                   type="button"
                   className="score-viewer-suite-fallback-btn"
-                  onClick={() => switchSuitePiece(prevItem.piece.id, 'first')}
+                  onClick={() => switchSuitePiece(prevItem.piece.id, 'last')}
                 >
                   ‹ 이전 곡
                 </button>
@@ -242,7 +243,15 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
           <span className="score-viewer-page-info">
             {numPages > 0 ? `${currentPage} / ${numPages}` : '—'}
             {numPages > 0 && (
-              <span className="score-viewer-zoom-label">{`${zoomPercent}%`}</span>
+              <button
+                type="button"
+                className="score-viewer-zoom-label"
+                onClick={handleResetZoom}
+                aria-label="기본 배율로 재맞춤"
+                title="기본 배율(100%)로 돌아가기"
+              >
+                {`${zoomPercent}%`}
+              </button>
             )}
           </span>
           <button

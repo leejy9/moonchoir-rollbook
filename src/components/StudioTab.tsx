@@ -301,7 +301,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 type="button"
                 className="studio-score-suite-btn"
                 onClick={handleOpenScoreSuite}
-                aria-label="모음곡 악보 연속 보기"
+                aria-label={perfScoreSuite && perfScoreSuite.items.length > 1 ? '모음곡 악보 연속 보기' : '악보 보기'}
               >
                 <svg
                   width="14"
@@ -317,7 +317,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                   <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
                   <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                 </svg>
-                <span>악보 연속</span>
+                <span>{perfScoreSuite && perfScoreSuite.items.length > 1 ? '악보 연속' : '악보 보기'}</span>
               </button>
             )}
             {canPlayAll && (
