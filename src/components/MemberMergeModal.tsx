@@ -310,7 +310,7 @@ export const MemberMergeModal: React.FC<MemberMergeModalProps> = ({
         <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', padding: '12px', marginBottom: '16px' }}>
           <p style={{ margin: 0, fontSize: '12px', color: '#166534', lineHeight: 1.5 }}>
             🛡️ <strong>원천 로그 보존 불변식 보장:</strong><br />
-            통합 시 과거의 출석 시간, GPS 인증 기록, 관리자 수동인정 메모는 전혀 삭제되지 않습니다. 선택하신 <strong>표준 ID({canonicalMember?.id})</strong>로 안전하게 외래키가 정규화되며, 통합된 보조 계정은 'MERGED(통합완료)' 상태로 구글 시트에 영구 보존됩니다.
+            통합 시 과거의 출석 시간, GPS 인증 기록, 관리자 수동인정 메모는 전혀 삭제되지 않습니다. 선택하신 <strong>표준 ID({canonicalMember?.id})</strong>로 안전하게 외래키가 정규화되며, 통합된 보조 계정은 'MERGED(통합완료)' 상태로 서버에 영구 보존됩니다.
           </p>
         </div>
 

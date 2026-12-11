@@ -52,7 +52,6 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
   }>({ adminPin: '', activeOnSitePin: '', superAdminPin: '' });
 
   // Cloud Integration State
-  const [sheetsUrlInput, setSheetsUrlInput] = useState(() => sheetsService.getConfig().sheetsWebAppUrl || '');
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
 
   // Audit Log Filters & Sorting (Excel/DB Grid)
@@ -149,25 +148,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
     onBackToHome();
   };
 
-  const handleSaveSheetsUrl = async () => {
-    setIsProcessing(true);
-    try {
-      await sheetsService.saveConfigConfirmed({
-        sheetsWebAppUrl: sheetsUrlInput.trim(),
-      });
-      onDataChanged();
-      showSuccess('Google Sheets Web App URL이 안전하게 저장되었습니다.');
-    } catch (err) {
-      showError(err instanceof Error ? err.message : '시트 URL 저장에 실패했습니다.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   const handleForceCloudSync = async () => {
     setIsProcessing(true);
     try {
-      const res = await sheetsService.fetchRemoteData(sheetsUrlInput.trim() || undefined);
+      const res = await sheetsService.fetchRemoteData();
       onDataChanged();
       showSuccess(`원격 데이터 동기화 완료! 단원 ${res.count?.members ?? 0}명, 일정 ${res.count?.schedules ?? 0}건`);
     } catch (err) {
@@ -1590,59 +1574,6 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                   }}
                 >
                   비상 로컬 캐시 초기화 & 재로드
-                </button>
-              </div>
-            </div>
-
-            {/* Google Sheets Webhook URL */}
-            <div
-              style={{
-                background: 'rgba(15, 23, 42, 0.8)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '12px',
-                padding: '16px 20px',
-              }}
-            >
-              <h3 style={{ margin: '0 0 6px', fontSize: '15px', fontWeight: 600, color: '#FFFFFF' }}>
-                Google Sheets Webhook URL 설정
-              </h3>
-              <p style={{ margin: '0 0 12px', fontSize: '12.5px', color: '#94A3B8' }}>
-                Google Apps Script Web App의 최신 exec URL을 지정합니다. (운영진 화면에서는 실수 방지를 위해 숨김 처리됨)
-              </p>
-
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <input
-                  type="text"
-                  placeholder="https://script.google.com/macros/s/.../exec"
-                  value={sheetsUrlInput}
-                  onChange={(e) => setSheetsUrlInput(e.target.value)}
-                  style={{
-                    flex: '1 1 280px',
-                    background: 'rgba(0, 0, 0, 0.3)',
-                    color: '#FFFFFF',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    fontSize: '12.5px',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveSheetsUrl}
-                  disabled={isProcessing}
-                  style={{
-                    background: '#282C48',
-                    color: '#FFFFFF',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    borderRadius: '6px',
-                    padding: '8px 16px',
-                    fontSize: '12.5px',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    minHeight: '36px',
-                  }}
-                >
-                  {isProcessing ? '저장 중...' : 'URL 저장'}
                 </button>
               </div>
             </div>

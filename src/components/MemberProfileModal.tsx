@@ -864,7 +864,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
               <p className="delete-confirm-text">
                 정말로 <strong>{formData.name}</strong> 단원을 명부에서 삭제하시겠습니까?
                 <br />
-                구글 스프레드시트 단원명부 행도 함께 삭제됩니다.
+                서버 단원명부 정보도 함께 삭제됩니다.
               </p>
               <div className="delete-confirm-btn-row">
                 <button

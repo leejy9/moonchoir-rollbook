@@ -95,7 +95,7 @@ export function useAttendanceAdmin({
     if (exists) {
       await sheetsService.updateMember(memberData.id, memberData, historyItem);
       setMemberActionMsg(
-        `단원 [${memberData.name}] 정보가 수정되었습니다.${historyItem ? ' (변경 이력 시트 기록 완료)' : ''}`
+        `단원 [${memberData.name}] 정보가 수정되었습니다.${historyItem ? ' (변경 이력 기록 완료)' : ''}`
       );
     } else {
       await sheetsService.addMember(memberData);

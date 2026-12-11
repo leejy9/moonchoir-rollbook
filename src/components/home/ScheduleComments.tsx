@@ -81,7 +81,6 @@ export const ScheduleComments: React.FC<ScheduleCommentsProps> = ({ scheduleId, 
   // 시트에서 새로 받아오면 목록을 다시 그린다
   useEffect(() => sheetsService.subscribeSync(() => setTick((t) => t + 1)), []);
 
-  const isSupabase = sheetsService.getBackendKind() === 'supabase';
   const allMembers = sheetsService.getMembers(true, true);
   const activeMembers = sheetsService.getMembers();
   const canonicalAuthorId = resolveMemberIdentity(author.id, allMembers).canonicalId;
@@ -126,19 +125,14 @@ export const ScheduleComments: React.FC<ScheduleCommentsProps> = ({ scheduleId, 
   );
   const todayStr = getKSTDateString();
 
-  const mentionCandidates =
-    mentionContext && isSupabase
-      ? filterMentionCandidates(activeMembers, mentionContext.query, canonicalAuthorId)
-      : [];
+  const mentionCandidates = mentionContext
+    ? filterMentionCandidates(activeMembers, mentionContext.query, canonicalAuthorId)
+    : [];
 
   const handleTextChange = (mode: 'new' | 'edit', nextValue: string, cursorPos: number) => {
     if (mode === 'new') setText(nextValue);
     else setEditText(nextValue);
 
-    if (!isSupabase) {
-      setMentionContext(null);
-      return;
-    }
     const trigger = detectMentionTrigger(nextValue, cursorPos);
     if (trigger) {
       setMentionContext({
@@ -225,7 +219,7 @@ export const ScheduleComments: React.FC<ScheduleCommentsProps> = ({ scheduleId, 
   const submit = () => {
     if (!text.trim() || busy) return;
     pendingEventId.current ??= createCommentEventId();
-    const pruned = isSupabase ? pruneMentions(text, mentionIds, allMembers) : undefined;
+    const pruned = pruneMentions(text, mentionIds, allMembers);
     void run(
       () =>
         sheetsService.addComment({
@@ -233,7 +227,7 @@ export const ScheduleComments: React.FC<ScheduleCommentsProps> = ({ scheduleId, 
           member: author,
           text,
           deviceId: getOrCreateDeviceId(),
-          ...(pruned !== undefined ? { mentionMemberIds: pruned } : {}),
+          mentionMemberIds: pruned,
           eventId: pendingEventId.current ?? undefined,
         }),
       () => {
@@ -247,7 +241,7 @@ export const ScheduleComments: React.FC<ScheduleCommentsProps> = ({ scheduleId, 
 
   const saveEdit = (comment: ScheduleComment) => {
     if (!editText.trim() || busy) return;
-    const pruned = isSupabase ? pruneMentions(editText, editMentionIds, allMembers) : undefined;
+    const pruned = pruneMentions(editText, editMentionIds, allMembers);
     void run(
       () =>
         sheetsService.editComment({
@@ -255,7 +249,7 @@ export const ScheduleComments: React.FC<ScheduleCommentsProps> = ({ scheduleId, 
           member: author,
           text: editText,
           deviceId: getOrCreateDeviceId(),
-          ...(pruned !== undefined ? { mentionMemberIds: pruned } : {}),
+          mentionMemberIds: pruned,
         }),
       () => {
         setEditingId(null);

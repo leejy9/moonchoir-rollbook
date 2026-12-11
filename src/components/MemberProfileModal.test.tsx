@@ -102,7 +102,6 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
   });
 
   it('ensures sheetsService.updateMember ALWAYS records and dispatches effectiveHistoryItem to DB on status change', async () => {
-    sheetsService.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/macros/s/test/exec' });
     const sendSpy = vi.spyOn(sheetsService as unknown as { sendToGoogleSheet: (...args: unknown[]) => Promise<unknown> }, 'sendToGoogleSheet')
       .mockResolvedValue({ success: true });
 

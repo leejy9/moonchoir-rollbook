@@ -205,7 +205,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     try {
       await sheetsService.addCheckInLog(log, checkInPin);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : '구글 시트에서 출석 저장을 확인하지 못했습니다.';
+      const message = err instanceof Error ? err.message : '서버에서 출석 저장을 확인하지 못했습니다.';
       setIsProcessing(false);
       const pinErrKind = classifyPinError(message);
       if (authMethod === 'MANUAL_PIN' && (pinErrKind === 'WRONG' || pinErrKind === 'LOCKED')) {
