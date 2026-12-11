@@ -103,8 +103,8 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
       defaultStartTime: cardDefaultStartTime || '19:30',
       defaultEndTime: cardDefaultEndTime || '21:30',
       targetAudienceType: cardAudienceType,
-      targetParts: cardAudienceType === 'PARTS' ? cardTargetParts : undefined,
-      targetMemberIds: cardAudienceType === 'CUSTOM_MEMBERS' ? cardTargetMemberIds : undefined,
+      targetParts: cardAudienceType === 'PARTS' ? cardTargetParts : [],
+      targetMemberIds: cardAudienceType === 'CUSTOM_MEMBERS' ? cardTargetMemberIds : [],
       isArchived: initialCard?.isArchived || false,
       createdAt: initialCard?.createdAt || getKSTTimestampString(),
     };

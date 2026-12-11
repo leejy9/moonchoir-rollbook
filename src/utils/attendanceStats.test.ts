@@ -945,5 +945,31 @@ describe('과거 UTC(Z) 체크인 기록의 지각 판정은 한국 시각 기�
     expect(reconcileSingleMemberAttendance(member, schedule, [logAt('2026-10-08 19:25:00')]).finalStatus).toBe('출석');
     expect(reconcileSingleMemberAttendance(member, schedule, [logAt('2026-10-08 19:45:00')]).finalStatus).toBe('지각');
   });
+
+  it('과거 DB 원천 로그인 [ATTENDANCE_CLEARED] 관리자 초기화도 출결 취소로 판정한다', () => {
+    const attendLog = logAt('2026-10-08 19:25:00');
+    const legacyClearedLog: RawAttendanceLog = {
+      id: 'clear_legacy_1',
+      scheduleId: schedule.id,
+      memberId: member.id,
+      memberName: member.name,
+      part: member.part,
+      timestamp: '2026-10-08 20:00:00',
+      authMethod: 'MANUAL_BY_ADMIN',
+      isVerifiedLocation: true,
+      adminNote: '[ATTENDANCE_CLEARED] 관리자 초기화',
+    };
+    const res = reconcileSingleMemberAttendance(
+      member,
+      schedule,
+      [attendLog, legacyClearedLog],
+      undefined,
+      10,
+      new Set([member.id]),
+      [member],
+      new Date('2026-10-09T00:00:00+09:00')
+    );
+    expect(res.finalStatus).toBe('결석');
+  });
 });
 

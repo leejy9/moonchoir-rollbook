@@ -66,6 +66,24 @@ describe('parseRemoteSchedules', () => {
 
     expect(schedule.targetParts).toEqual(['소프라노', '알토', '테너', '베이스']);
   });
+
+  it('maps snapshot latitude/longitude to targetLat/targetLon and preserves null as undefined', () => {
+    const snapshotRows = JSON.parse(
+      JSON.stringify([
+        { ...baseSchedule, id: 'with-lat-lon', latitude: 37.5123, longitude: 127.0456, radiusMeters: 150 },
+        { ...baseSchedule, id: 'with-target', targetLat: 37.5, targetLon: 127.0 },
+        { ...baseSchedule, id: 'with-null', latitude: null, longitude: null },
+      ])
+    );
+    const parsed = parseRemoteSchedules(snapshotRows);
+    expect(parsed[0].targetLat).toBe(37.5123);
+    expect(parsed[0].targetLon).toBe(127.0456);
+    expect(parsed[0].radiusMeters).toBe(150);
+    expect(parsed[1].targetLat).toBe(37.5);
+    expect(parsed[1].targetLon).toBe(127.0);
+    expect(parsed[2].targetLat).toBeUndefined();
+    expect(parsed[2].targetLon).toBeUndefined();
+  });
 });
 
 describe('parseRemoteSchedules - visibility', () => {

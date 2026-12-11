@@ -113,6 +113,35 @@ describe('Calendar Utility', () => {
     expect(duplicated[2].seriesIndex).toBe(3);
   });
 
+  it('preserves targetLat/targetLon parsed from snapshot latitude/longitude when duplicating a series', async () => {
+    const { parseRemoteSchedules } = await import('../services/sheetsParser');
+    const rawSnapshot = JSON.parse(
+      JSON.stringify([
+        {
+          id: 's_orig_1',
+          title: '정기연습',
+          date: '2026-10-15',
+          startTime: '19:30',
+          endTime: '21:30',
+          locationName: '제1연습실',
+          category: '정기연습',
+          seriesId: 'ser_coord',
+          seriesIndex: 1,
+          seriesTotal: 1,
+          latitude: 37.5123,
+          longitude: 127.0456,
+          radiusMeters: 150,
+        },
+      ])
+    );
+    const parsed = parseRemoteSchedules(rawSnapshot);
+    const duplicated = duplicateScheduleSeries(parsed, 'ser_coord', '2027-03-04');
+    expect(duplicated).toHaveLength(1);
+    expect(duplicated[0].targetLat).toBe(37.5123);
+    expect(duplicated[0].targetLon).toBe(127.0456);
+    expect(duplicated[0].radiusMeters).toBe(150);
+  });
+
   describe('createSchedulesMultiMode 4-mode schedule creation engine', () => {
     const base = {
       title: '프로젝트 일정',

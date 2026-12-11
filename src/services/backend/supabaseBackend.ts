@@ -66,7 +66,39 @@ export class SupabaseBackend implements RemoteBackend {
       });
 
       if (!res.ok) {
-        return { success: false, message: `Supabase 통신 오류 (HTTP ${res.status})` };
+        let errorBody: Record<string, unknown> | string | undefined;
+        try {
+          if (typeof res.text === 'function') {
+            const rawText = await res.text();
+            if (rawText) {
+              try {
+                errorBody = JSON.parse(rawText) as Record<string, unknown>;
+              } catch {
+                errorBody = rawText.slice(0, 300);
+              }
+            }
+          } else if (typeof res.json === 'function') {
+            errorBody = (await res.json()) as Record<string, unknown>;
+          }
+        } catch {
+          // Body read failed; fall back to HTTP status message below
+        }
+        console.error('[Supabase API] RPC HTTP error:', {
+          action,
+          rpcName,
+          status: res.status,
+          errorBody,
+        });
+        const errorCode =
+          errorBody && typeof errorBody === 'object' && typeof errorBody.code === 'string'
+            ? errorBody.code
+            : undefined;
+        return {
+          success: false,
+          message: `Supabase 통신 오류 (HTTP ${res.status})`,
+          ...(errorCode ? { code: errorCode } : {}),
+          ...(errorBody !== undefined ? { data: errorBody } : {}),
+        };
       }
 
       const json = (await res.json()) as BackendActionResult & { code?: string };
@@ -261,33 +293,36 @@ export class SupabaseBackend implements RemoteBackend {
           : [];
       return { p_member_ids: ids };
     }
+    if (action === 'REGISTER_AND_BIND_MEMBER') {
+      const regPayload =
+        payload && typeof payload === 'object' && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>)
+          : {};
+      const nestedMember =
+        regPayload.member && typeof regPayload.member === 'object' && !Array.isArray(regPayload.member)
+          ? (regPayload.member as Record<string, unknown>)
+          : null;
+      if (nestedMember) {
+        const flat: Record<string, unknown> = {
+          ...nestedMember,
+          deviceId:
+            (typeof regPayload.deviceId === 'string' && regPayload.deviceId) ||
+            (typeof nestedMember.boundDeviceId === 'string' && nestedMember.boundDeviceId) ||
+            '',
+        };
+        return { p_payload: this.withAdminToken(flat) };
+      }
+      return { p_payload: this.withAdminToken(regPayload) };
+    }
     if (
       action === 'UPDATE_SCHEDULE' ||
       action === 'CREATE_SCHEDULE' ||
       action === 'REGISTER_SCHEDULE'
     ) {
       const schedulePayload = { ...(payload as Record<string, unknown>) };
-      if (typeof schedulePayload.targetParts === 'string') {
-        schedulePayload.targetParts = schedulePayload.targetParts
-          ? (schedulePayload.targetParts as string)
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : [];
-      } else if (!Array.isArray(schedulePayload.targetParts)) {
-        schedulePayload.targetParts = [];
-      }
-
-      if (typeof schedulePayload.targetMemberIds === 'string') {
-        schedulePayload.targetMemberIds = schedulePayload.targetMemberIds
-          ? (schedulePayload.targetMemberIds as string)
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : [];
-      } else if (!Array.isArray(schedulePayload.targetMemberIds)) {
-        schedulePayload.targetMemberIds = [];
-      }
+      const isCreate = action === 'CREATE_SCHEDULE' || action === 'REGISTER_SCHEDULE';
+      this.normalizeScheduleArrayField(schedulePayload, 'targetParts', isCreate);
+      this.normalizeScheduleArrayField(schedulePayload, 'targetMemberIds', isCreate);
 
       if (schedulePayload.targetLat === '' || schedulePayload.targetLat === null) {
         delete schedulePayload.targetLat;
@@ -310,27 +345,62 @@ export class SupabaseBackend implements RemoteBackend {
     if (action === 'BATCH_UPDATE_SCHEDULES') {
       const batchPayload = payload as { ids?: string[]; updates?: Record<string, unknown>; schedules?: unknown[] };
       if (Array.isArray(batchPayload.schedules)) {
-        return { p_payload: this.withAdminToken(batchPayload) };
+        const schedules = batchPayload.schedules.map((item) => {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+          const u: Record<string, unknown> = { ...(item as Record<string, unknown>) };
+          this.normalizeScheduleArrayField(u, 'targetParts', false);
+          this.normalizeScheduleArrayField(u, 'targetMemberIds', false);
+          return u;
+        });
+        return { p_payload: this.withAdminToken({ ...batchPayload, schedules }) };
       }
       if (Array.isArray(batchPayload.ids) && batchPayload.updates) {
         const schedules = batchPayload.ids.map((id) => {
           const u: Record<string, unknown> = { ...(batchPayload.updates ?? {}), id };
-          if (typeof u.targetParts === 'string') {
-            u.targetParts = u.targetParts ? (u.targetParts as string).split(',').map((s) => s.trim()).filter(Boolean) : [];
-          } else if (!Array.isArray(u.targetParts)) {
-            u.targetParts = [];
-          }
-          if (typeof u.targetMemberIds === 'string') {
-            u.targetMemberIds = u.targetMemberIds ? (u.targetMemberIds as string).split(',').map((s) => s.trim()).filter(Boolean) : [];
-          } else if (!Array.isArray(u.targetMemberIds)) {
-            u.targetMemberIds = [];
-          }
+          this.normalizeScheduleArrayField(u, 'targetParts', false);
+          this.normalizeScheduleArrayField(u, 'targetMemberIds', false);
           return u;
         });
         return { p_payload: this.withAdminToken({ schedules }) };
       }
     }
     return { p_payload: this.withAdminToken(payload ?? {}) };
+  }
+
+  private normalizeScheduleArrayField(
+    obj: Record<string, unknown>,
+    key: 'targetParts' | 'targetMemberIds',
+    defaultEmptyIfMissing: boolean
+  ): void {
+    if (!(key in obj)) {
+      if (defaultEmptyIfMissing) obj[key] = [];
+      return;
+    }
+    const val = obj[key];
+    if (val === undefined) {
+      if (defaultEmptyIfMissing) {
+        obj[key] = [];
+      } else {
+        delete obj[key];
+      }
+      return;
+    }
+    if (val === null) {
+      obj[key] = [];
+      return;
+    }
+    if (typeof val === 'string') {
+      obj[key] = val
+        ? val
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+      return;
+    }
+    if (!Array.isArray(val)) {
+      obj[key] = [];
+    }
   }
 
   /**

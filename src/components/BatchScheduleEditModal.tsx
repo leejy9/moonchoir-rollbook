@@ -78,12 +78,13 @@ export const BatchScheduleEditModal: React.FC<BatchScheduleEditModalProps> = ({
     }
 
     if (changeDescription) {
-      updates.description = description.trim() || undefined;
+      updates.description = description.trim();
     }
 
     if (changeAudience) {
       updates.targetAudienceType = targetAudienceType;
-      updates.targetParts = targetAudienceType === 'PARTS' ? targetParts : undefined;
+      updates.targetParts = targetAudienceType === 'PARTS' ? targetParts : [];
+      updates.targetMemberIds = [];
     }
 
     try {

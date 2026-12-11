@@ -137,7 +137,7 @@ export const CardGroupDeleteModal: React.FC<CardGroupDeleteModalProps> = ({
                     if (target.schedules.length > 0) {
                       await sheetsService.batchUpdateSchedules(
                         target.schedules.map((s) => s.id),
-                        { programId: undefined }
+                        { programId: '' }
                       );
                     }
                     onSetSuccessMsg(

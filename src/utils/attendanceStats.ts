@@ -259,10 +259,12 @@ export function reconcileSingleMemberAttendance(
   );
   const isExempt = !isRequired;
 
-  // 1) 출결 취소(초기화) 로그인지 판별
+  // 1) 출결 취소(초기화) 로그인지 판별 (기존 DB에 저장된 [ATTENDANCE_CLEARED] 원천 로그 하위 호환 포함)
   const isCancelledLog = Boolean(
     log &&
-      (log.adminNote?.includes('취소') || log.adminNote === '관리자 출결 취소 (초기화)')
+      (log.adminNote?.includes('취소') ||
+        log.adminNote?.includes('[ATTENDANCE_CLEARED]') ||
+        log.adminNote === '관리자 출결 취소 (초기화)')
   );
 
   // 2) 관리자가 명시적으로 수동 결석 오버라이드한 경우 (취소 로그 제외)

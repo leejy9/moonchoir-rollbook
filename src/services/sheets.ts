@@ -1093,7 +1093,7 @@ export class SheetsService {
     return log;
   }
 
-  public async submitRSVP(vote: RSVPVote): Promise<RSVPVote> {
+  public async submitRSVP(vote: RSVPVote, options?: { isAdmin?: boolean }): Promise<RSVPVote> {
     if (vote.memberId && !this.members.some((m) => m.id === vote.memberId)) {
       this.members.push({
         id: vote.memberId,
@@ -1122,7 +1122,8 @@ export class SheetsService {
     saveToStorage(STORAGE_KEYS.RSVP_VOTES, this.rsvpVotes);
 
     if (this.isBackendActive()) {
-      this.syncInBackground('SUBMIT_RSVP', vote);
+      const payload = options?.isAdmin ? { ...vote, isAdmin: true } : vote;
+      this.syncInBackground('SUBMIT_RSVP', payload);
     }
 
     return vote;
@@ -1173,6 +1174,7 @@ export class SheetsService {
         memberName: targetMember?.name,
         part: targetMember?.part,
         adminNote: '관리자 출결 취소 (초기화)',
+        timestamp: cancelTimestamp,
         scheduleDate: targetSchedule?.date,
       });
     }
@@ -1556,10 +1558,19 @@ export class SheetsService {
     return schedules;
   }
 
+  private normalizeClearableScheduleUpdates(updates: Partial<Schedule>): Partial<Schedule> {
+    const normalized: Partial<Schedule> = { ...updates };
+    if ('programId' in updates && updates.programId === undefined) normalized.programId = '';
+    if ('locationId' in updates && updates.locationId === undefined) normalized.locationId = '';
+    if ('description' in updates && updates.description === undefined) normalized.description = '';
+    return normalized;
+  }
+
   public async updateSchedule(scheduleId: string, updates: Partial<Schedule>): Promise<Schedule> {
     const idx = this.schedules.findIndex((s) => s.id === scheduleId);
     if (idx < 0) throw new Error(`일정을 찾을 수 없습니다. (ID: ${scheduleId})`);
-    this.schedules[idx] = { ...this.schedules[idx], ...updates };
+    const normalizedUpdates = this.normalizeClearableScheduleUpdates(updates);
+    this.schedules[idx] = { ...this.schedules[idx], ...normalizedUpdates };
     saveToStorage(STORAGE_KEYS.SCHEDULES, this.schedules);
 
     if (this.isBackendActive()) {
@@ -1630,10 +1641,11 @@ export class SheetsService {
   public async batchUpdateSchedules(scheduleIds: string[], updates: Partial<Schedule>): Promise<Schedule[]> {
     const idSet = new Set(scheduleIds);
     const updatedSchedules: Schedule[] = [];
+    const normalizedUpdates = this.normalizeClearableScheduleUpdates(updates);
 
     this.schedules = this.schedules.map((s) => {
       if (idSet.has(s.id)) {
-        const updated = { ...s, ...updates };
+        const updated = { ...s, ...normalizedUpdates };
         updatedSchedules.push(updated);
         return updated;
       }
@@ -1644,12 +1656,12 @@ export class SheetsService {
 
     if (this.isBackendActive()) {
       const serializedUpdates = {
-        ...updates,
-        ...(updates.targetParts !== undefined
-          ? { targetParts: Array.isArray(updates.targetParts) ? updates.targetParts.join(',') : (updates.targetParts || '') }
+        ...normalizedUpdates,
+        ...(normalizedUpdates.targetParts !== undefined
+          ? { targetParts: Array.isArray(normalizedUpdates.targetParts) ? normalizedUpdates.targetParts.join(',') : (normalizedUpdates.targetParts || '') }
           : {}),
-        ...(updates.targetMemberIds !== undefined
-          ? { targetMemberIds: Array.isArray(updates.targetMemberIds) ? updates.targetMemberIds.join(',') : (updates.targetMemberIds || '') }
+        ...(normalizedUpdates.targetMemberIds !== undefined
+          ? { targetMemberIds: Array.isArray(normalizedUpdates.targetMemberIds) ? normalizedUpdates.targetMemberIds.join(',') : (normalizedUpdates.targetMemberIds || '') }
           : {}),
       };
       this.syncInBackground('BATCH_UPDATE_SCHEDULES', { ids: scheduleIds, updates: serializedUpdates });
