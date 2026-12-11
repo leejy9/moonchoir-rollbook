@@ -5,16 +5,18 @@ export type Overlay =
   | { kind: 'qr'; scheduleId: string }
   | { kind: 'rsvp'; scheduleId: string }
   | { kind: 'player' }
-  | { kind: 'score'; pieceId: string };
+  | { kind: 'score'; pieceId: string; performanceId?: string };
 
 export type Route =
-  | { area: 'member'; tab: MemberTab; month?: string; overlay?: Overlay }
+  | { area: 'member'; tab: MemberTab; month?: string; studioPieceId?: string; overlay?: Overlay }
   | { area: 'admin' }
   | { area: 'superAdmin' };
 
 export type NavAction =
   | { type: 'TAB'; tab: MemberTab; month?: string }
+  | { type: 'STUDIO_PIECE'; pieceId?: string }
   | { type: 'OPEN'; overlay: Overlay }
+  | { type: 'REPLACE_OVERLAY'; overlay: Overlay }
   | { type: 'CLOSE' }
   | { type: 'ADMIN' }
   | { type: 'SUPER' }
@@ -37,6 +39,16 @@ function isValidDate(d: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === day;
 }
 
+function parseScoreOverlay(params: URLSearchParams): Overlay | undefined {
+  if (params.get('score') !== '1' || !params.get('pieceId')) return undefined;
+  const perf = params.get('perf') || undefined;
+  return {
+    kind: 'score',
+    pieceId: params.get('pieceId')!,
+    ...(perf ? { performanceId: perf } : {}),
+  };
+}
+
 /**
  * 해시 문자열을 파싱하여 Route 객체로 변환합니다.
  * 모르는 형식, 빈 문자열은 '#/home'으로 안전 폴백합니다.
@@ -56,10 +68,10 @@ export function parseRoute(hash: string): Route {
   const params = new URLSearchParams(queryPart || '');
 
   if (path === 'profile') {
-    const isScore = params.get('score') === '1' && !!params.get('pieceId');
+    const scoreOverlay = parseScoreOverlay(params);
     const isPlayer = params.get('player') === '1';
-    const overlay: Overlay | undefined = isScore
-      ? { kind: 'score', pieceId: params.get('pieceId')! }
+    const overlay: Overlay | undefined = scoreOverlay
+      ? scoreOverlay
       : isPlayer
       ? { kind: 'player' }
       : undefined;
@@ -71,17 +83,21 @@ export function parseRoute(hash: string): Route {
   }
 
   if (path === 'studio') {
-    const isScore = params.get('score') === '1' && !!params.get('pieceId');
+    const scoreOverlay = parseScoreOverlay(params);
     const isPlayer = params.get('player') === '1';
-    const overlay: Overlay | undefined = isScore
-      ? { kind: 'score', pieceId: params.get('pieceId')! }
+    const overlay: Overlay | undefined = scoreOverlay
+      ? scoreOverlay
       : isPlayer
       ? { kind: 'player' }
       : undefined;
+    const studioPieceId = overlay
+      ? params.get('detail') || undefined
+      : params.get('pieceId') || undefined;
     return {
       area: 'member',
       tab: 'studio',
-      overlay,
+      ...(studioPieceId ? { studioPieceId } : {}),
+      ...(overlay ? { overlay } : {}),
     };
   }
 
@@ -94,14 +110,15 @@ export function parseRoute(hash: string): Route {
     const sid = params.get('sid') || undefined;
 
     let overlay: Overlay | undefined;
+    const scoreOverlay = parseScoreOverlay(params);
     if (isSheet && d) {
       overlay = { kind: 'scheduleSheet', date: d, scheduleId: sid };
     } else if (params.get('qr') === '1' && sid) {
       overlay = { kind: 'qr', scheduleId: sid };
     } else if (params.get('rsvp') === '1' && sid) {
       overlay = { kind: 'rsvp', scheduleId: sid };
-    } else if (params.get('score') === '1' && params.get('pieceId')) {
-      overlay = { kind: 'score', pieceId: params.get('pieceId')! };
+    } else if (scoreOverlay) {
+      overlay = scoreOverlay;
     } else if (params.get('player') === '1') {
       overlay = { kind: 'player' };
     }
@@ -147,12 +164,15 @@ export function formatRoute(route: Route): string {
       const q = new URLSearchParams();
       q.set('score', '1');
       q.set('pieceId', route.overlay.pieceId);
+      if (route.overlay.performanceId) q.set('perf', route.overlay.performanceId);
+      if (tab === 'studio' && route.studioPieceId) q.set('detail', route.studioPieceId);
       if (tab === 'home' && route.month) q.set('m', route.month);
       return `#/${tab}?${q.toString()}`;
     }
     if (route.overlay.kind === 'player') {
       const q = new URLSearchParams();
       q.set('player', '1');
+      if (tab === 'studio' && route.studioPieceId) q.set('detail', route.studioPieceId);
       if (route.month) q.set('m', route.month);
       return `#/${tab}?${q.toString()}`;
     }
@@ -170,6 +190,11 @@ export function formatRoute(route: Route): string {
   }
 
   if (tab === 'studio') {
+    if (route.studioPieceId) {
+      const q = new URLSearchParams();
+      q.set('pieceId', route.studioPieceId);
+      return `#/studio?${q.toString()}`;
+    }
     return '#/studio';
   }
 
@@ -193,6 +218,7 @@ export function navReducer(currentRoute: Route, action: NavAction): NavResult {
         currentRoute.area === 'member' &&
         currentRoute.tab === action.tab &&
         !currentRoute.overlay &&
+        !(action.tab === 'studio' && currentRoute.studioPieceId) &&
         (action.month === undefined || action.month === currentRoute.month)
       ) {
         return { route: currentRoute, history: 'none' };
@@ -212,6 +238,30 @@ export function navReducer(currentRoute: Route, action: NavAction): NavResult {
       };
     }
 
+    case 'STUDIO_PIECE': {
+      if (currentRoute.area !== 'member' || currentRoute.tab !== 'studio') {
+        return { route: currentRoute, history: 'none' };
+      }
+      if (!action.pieceId) {
+        if (!currentRoute.studioPieceId) {
+          return { route: currentRoute, history: 'none' };
+        }
+        const { studioPieceId: _omitted, ...rest } = currentRoute;
+        return {
+          route: rest,
+          history: 'replace',
+        };
+      }
+      if (currentRoute.studioPieceId === action.pieceId && !currentRoute.overlay) {
+        return { route: currentRoute, history: 'none' };
+      }
+      const { overlay: _ov, ...base } = currentRoute;
+      return {
+        route: { ...base, studioPieceId: action.pieceId },
+        history: currentRoute.studioPieceId ? 'replace' : 'push',
+      };
+    }
+
     case 'OPEN': {
       if (currentRoute.area !== 'member') {
         return { route: currentRoute, history: 'none' };
@@ -223,6 +273,20 @@ export function navReducer(currentRoute: Route, action: NavAction): NavResult {
       return {
         route: nextRoute,
         history: 'push',
+      };
+    }
+
+    case 'REPLACE_OVERLAY': {
+      if (currentRoute.area !== 'member') {
+        return { route: currentRoute, history: 'none' };
+      }
+      const nextRoute: Route = {
+        ...currentRoute,
+        overlay: action.overlay,
+      };
+      return {
+        route: nextRoute,
+        history: 'replace',
       };
     }
 

@@ -446,13 +446,24 @@ function MainApp() {
 
           {route.tab === 'studio' && profile && (
             <StudioTab
+              selectedPieceId={route.studioPieceId ?? null}
+              onSelectPiece={(pieceId) => {
+                navigate({ type: 'STUDIO_PIECE', pieceId: pieceId ?? undefined });
+              }}
               onOpenAdmin={handleOpenAdmin}
               onOpenFullPlayer={() => {
                 navigate({ type: 'OPEN', overlay: { kind: 'player' } });
               }}
-              onOpenScore={(piece) => {
-                if (piece.scoreStorageKey) {
-                  navigate({ type: 'OPEN', overlay: { kind: 'score', pieceId: piece.id } });
+              onOpenScore={(piece, performanceId) => {
+                if (performanceId || piece.scoreStorageKey) {
+                  navigate({
+                    type: 'OPEN',
+                    overlay: {
+                      kind: 'score',
+                      pieceId: piece.id,
+                      ...(performanceId ? { performanceId } : {}),
+                    },
+                  });
                 } else if (piece.scoreUrl) {
                   window.open(piece.scoreUrl, '_blank', 'noopener,noreferrer');
                 }
@@ -554,6 +565,21 @@ function MainApp() {
       {isBound && route.area === 'member' && route.overlay?.kind === 'score' && (
         <ScoreViewer
           pieceId={route.overlay.pieceId}
+          performanceId={route.overlay.performanceId}
+          onChangePiece={(nextPieceId) => {
+            if (route.area === 'member' && route.overlay?.kind === 'score') {
+              navigate({
+                type: 'REPLACE_OVERLAY',
+                overlay: {
+                  kind: 'score',
+                  pieceId: nextPieceId,
+                  ...(route.overlay.performanceId
+                    ? { performanceId: route.overlay.performanceId }
+                    : {}),
+                },
+              });
+            }
+          }}
           onClose={() => navigate({ type: 'CLOSE' })}
         />
       )}
