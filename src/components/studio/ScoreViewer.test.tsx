@@ -80,6 +80,7 @@ interface MockPDFViewerInstance {
 }
 
 let lastMockViewer: MockPDFViewerInstance | null = null;
+let viewerConstructCount = 0;
 let lastEventBus: { on: (event: string, handler: (data?: unknown) => void) => void; emit: (event: string, data?: unknown) => void } | null = null;
 let pdfjsLibAtViewerInit: unknown = null;
 const mockTaskDestroy = vi.fn();
@@ -128,6 +129,7 @@ vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => {
         if (!(globalThis as { pdfjsLib?: unknown }).pdfjsLib) {
           throw new TypeError("Cannot destructure property 'AbortException' of 'globalThis.pdfjsLib'");
         }
+        viewerConstructCount += 1;
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         lastMockViewer = this;
       }
@@ -173,12 +175,13 @@ function setupMockDom() {
   return { mockDoc, mockWin, container };
 }
 
-describe('ScoreViewer Component (J7)', () => {
+describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
   const originalOpen = typeof window !== 'undefined' ? window.open : undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
     lastMockViewer = null;
+    viewerConstructCount = 0;
     lastEventBus = null;
     pdfjsLibAtViewerInit = null;
     delete (globalThis as { pdfjsLib?: unknown }).pdfjsLib;
@@ -205,6 +208,16 @@ describe('ScoreViewer Component (J7)', () => {
     updatedAt: '2026-11-20T00:00:00Z',
   };
 
+  const samplePieceWithStorage2: PracticePiece = {
+    id: 'piece_storage_2',
+    title: '두번째 합창곡',
+    composer: '작곡가2',
+    scoreStorageKey: 'scores/piece_storage_2.pdf',
+    isArchived: false,
+    createdAt: '2026-11-21T00:00:00Z',
+    updatedAt: '2026-11-21T00:00:00Z',
+  };
+
   const samplePieceExternalOnly: PracticePiece = {
     id: 'piece_external_only',
     title: '외부 구글 드라이브 곡',
@@ -214,6 +227,14 @@ describe('ScoreViewer Component (J7)', () => {
     isArchived: false,
     createdAt: '2026-11-20T00:00:00Z',
     updatedAt: '2026-11-20T00:00:00Z',
+  };
+
+  const samplePieceNoScore: PracticePiece = {
+    id: 'piece_no_score',
+    title: '악보 없는 곡',
+    isArchived: false,
+    createdAt: '2026-11-22T00:00:00Z',
+    updatedAt: '2026-11-22T00:00:00Z',
   };
 
   const dummyConfig: AppConfig = {
@@ -229,7 +250,7 @@ describe('ScoreViewer Component (J7)', () => {
     performanceCategories: ['연주'],
   };
 
-  it('renders score viewer overlay with title, close button, and zoom buttons when scoreStorageKey exists', () => {
+  it('renders score viewer overlay with title, close button, fit toggle, and enabled zoom-out button at 100%', () => {
     vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
       pieces: [samplePieceWithStorage],
       tracks: [],
@@ -246,7 +267,10 @@ describe('ScoreViewer Component (J7)', () => {
     expect(html).toContain('score-viewer-overlay');
     expect(html).toContain('테스트 합창곡');
     expect(html).toContain('aria-label="닫기"');
+    expect(html).toContain('aria-label="폭 맞춤으로 전환"');
+    expect(html).toContain('>맞춤<');
     expect(html).toContain('aria-label="축소"');
+    expect(html).not.toContain('disabled="" aria-label="축소"');
     expect(html).toContain('aria-label="확대"');
     expect(html).toContain('악보를 불러오는 중...');
   });
@@ -284,6 +308,59 @@ describe('ScoreViewer Component (J7)', () => {
     );
 
     expect(html).toContain('악보를 열 수 없어요');
+  });
+
+  it('renders suite header counter and fallback next/prev piece buttons in continuous suite mode (T3)', () => {
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceWithStorage, samplePieceExternalOnly, samplePieceNoScore],
+      tracks: [],
+      programPieces: [],
+      performances: [
+        {
+          id: 'perf_suite',
+          title: '겨울 정기연주회',
+          performanceDate: '2026-12-24',
+          venue: '아트홀',
+          isArchived: false,
+          createdAt: '2026-11-20T00:00:00Z',
+          updatedAt: '2026-11-20T00:00:00Z',
+        },
+      ],
+      performancePieces: [
+        { performanceId: 'perf_suite', pieceId: samplePieceWithStorage.id, orderIndex: 0, isArchived: false },
+        { performanceId: 'perf_suite', pieceId: samplePieceExternalOnly.id, orderIndex: 1, isArchived: false },
+        { performanceId: 'perf_suite', pieceId: samplePieceNoScore.id, orderIndex: 2, isArchived: false },
+      ],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+
+    const extHtml = renderToString(
+      <ScoreViewer
+        pieceId={samplePieceExternalOnly.id}
+        performanceId="perf_suite"
+        onChangePiece={vi.fn()}
+        onClose={vi.fn()}
+      />
+    ).replace(/<!-- -->/g, '');
+
+    expect(extHtml).toContain('2/3');
+    expect(extHtml).toContain('외부 링크로 연결된 악보예요');
+    expect(extHtml).toContain('새 탭에서 열기');
+    expect(extHtml).toContain('이전 곡');
+    expect(extHtml).toContain('다음 곡');
+
+    const emptyHtml = renderToString(
+      <ScoreViewer
+        pieceId={samplePieceNoScore.id}
+        performanceId="perf_suite"
+        onChangePiece={vi.fn()}
+        onClose={vi.fn()}
+      />
+    ).replace(/<!-- -->/g, '');
+
+    expect(emptyHtml).toContain('3/3');
+    expect(emptyHtml).toContain('이 곡에는 등록된 악보가 없어요');
+    expect(emptyHtml).toContain('이전 곡');
   });
 
   it('renders mini player spacer only when currentTrack is active in player context', () => {
@@ -357,13 +434,26 @@ describe('ScoreViewer Component (J7)', () => {
     expect(hasTrackHtml).toContain('score-viewer-mini-spacer');
   });
 
-  it('mounts PDFViewer, sets document, applies page-width on pagesinit, and cleans up on unmount', async () => {
+  it('mounts PDFViewer, applies page-fit on pagesinit, reuses single PDFViewer across suite piece switch, and cleans up on unmount', async () => {
     vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
-      pieces: [samplePieceWithStorage],
+      pieces: [samplePieceWithStorage, samplePieceWithStorage2],
       tracks: [],
       programPieces: [],
-      performances: [],
-      performancePieces: [],
+      performances: [
+        {
+          id: 'perf_1',
+          title: '겨울 정기연주회',
+          performanceDate: '2026-12-24',
+          venue: '아트홀',
+          isArchived: false,
+          createdAt: '2026-11-20T00:00:00Z',
+          updatedAt: '2026-11-20T00:00:00Z',
+        },
+      ],
+      performancePieces: [
+        { performanceId: 'perf_1', pieceId: samplePieceWithStorage.id, orderIndex: 0, isArchived: false },
+        { performanceId: 'perf_1', pieceId: samplePieceWithStorage2.id, orderIndex: 1, isArchived: false },
+      ],
     });
     vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
 
@@ -371,22 +461,47 @@ describe('ScoreViewer Component (J7)', () => {
     const root = createRoot(container as unknown as Element);
 
     await act(async () => {
-      root.render(<ScoreViewer pieceId={samplePieceWithStorage.id} onClose={vi.fn()} />);
+      root.render(
+        <ScoreViewer
+          pieceId={samplePieceWithStorage.id}
+          performanceId="perf_1"
+          onChangePiece={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
     });
 
     // Wait for async pdfjs loading
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 15));
     });
 
     expect(lastMockViewer).not.toBeNull();
+    expect(viewerConstructCount).toBe(1);
     expect(lastMockViewer?.setDocument).toHaveBeenCalled();
 
-    // Trigger pagesinit on eventBus
+    // Trigger pagesinit on eventBus -> defaults to page-fit (T2)
     act(() => {
       lastEventBus?.emit('pagesinit');
     });
-    expect(lastMockViewer?.currentScaleValue).toBe('page-width');
+    expect(lastMockViewer?.currentScaleValue).toBe('page-fit');
+
+    // Switch piece inside suite -> reuses the same PDFViewer instance (T3 iOS memory safety)
+    await act(async () => {
+      root.render(
+        <ScoreViewer
+          pieceId={samplePieceWithStorage2.id}
+          performanceId="perf_1"
+          onChangePiece={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    expect(viewerConstructCount).toBe(1);
+    expect(mockDocCleanup).toHaveBeenCalledTimes(1);
+    expect(mockTaskDestroy).toHaveBeenCalledTimes(1);
 
     // Unmount and verify cleanup sequence
     await act(async () => {
@@ -394,8 +509,8 @@ describe('ScoreViewer Component (J7)', () => {
     });
 
     expect(lastMockViewer?.setDocument).toHaveBeenCalledWith(null);
-    expect(mockDocCleanup).toHaveBeenCalled();
-    expect(mockTaskDestroy).toHaveBeenCalled();
+    expect(mockDocCleanup).toHaveBeenCalledTimes(2);
+    expect(mockTaskDestroy).toHaveBeenCalledTimes(2);
 
     vi.unstubAllGlobals();
   });
@@ -447,3 +562,4 @@ describe('ScoreViewer Component (J7)', () => {
     expect(emojiRegex.test(html)).toBe(false);
   });
 });
+
