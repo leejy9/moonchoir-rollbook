@@ -273,6 +273,8 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
       return [normalSchedule, hiddenSchedule];
     });
     vi.spyOn(sheetsService, 'getRSVPVotes').mockReturnValue([]);
+    vi.spyOn(sheetsService, 'getMemberActivity').mockResolvedValue(null);
+    vi.spyOn(sheetsService, 'fetchSeenState').mockResolvedValue([]);
 
     bindDeviceProfile(
       mockProfile.memberId,

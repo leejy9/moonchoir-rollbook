@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '../types/rollbook';
 import { SheetsService, resetStorage } from './sheets';
-
-const URL = 'https://script.google.com/macros/s/test/exec';
+import { SupabaseBackend } from './backend/supabaseBackend';
+import { createOfflineBackend } from './backend/testBackend';
 
 const member = (id: string, name: string, extra: Partial<Member> = {}): Member => ({
   id,
@@ -32,25 +32,36 @@ interface FakeBackend {
   commentRows: Array<Record<string, unknown>>;
 }
 
+function rpcToAction(url: string): string {
+  if (url.endsWith('/rpc/fn_add_comment')) return 'ADD_COMMENT';
+  if (url.endsWith('/rpc/fn_edit_comment')) return 'EDIT_COMMENT';
+  if (url.endsWith('/rpc/fn_delete_comment')) return 'DELETE_COMMENT';
+  if (url.endsWith('/rpc/fn_update_member')) return 'UPDATE_MEMBER';
+  return url.split('/rpc/')[1] ?? url;
+}
+
 function installBackend(): FakeBackend {
   const backend: FakeBackend = { posts: [], failPosts: false, commentRows: [] };
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
-      if (init?.method === 'POST') {
-        const body = JSON.parse(init.body ?? '{}') as Posted;
-        backend.posts.push(body);
-        if (backend.failPosts) return { ok: false, status: 500, json: async () => ({}) };
-        return { ok: true, status: 200, json: async () => ({ success: true }) };
+    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      if (String(url).endsWith('/rpc/fn_get_initial_snapshot')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { members: [kim, lee], schedules: [], logs: [], comments: backend.commentRows },
+          }),
+        };
       }
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          data: { members: [kim, lee], schedules: [], logs: [], comments: backend.commentRows },
-        }),
-      };
+      const parsed = JSON.parse(init?.body ?? '{}') as { p_payload?: Record<string, unknown> };
+      backend.posts.push({
+        action: rpcToAction(String(url)),
+        data: parsed.p_payload ?? {},
+      });
+      if (backend.failPosts) return { ok: false, status: 500, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ success: true }) };
     })
   );
   return backend;
@@ -63,8 +74,9 @@ describe('SheetsService 일정 댓글', () => {
   beforeEach(() => {
     resetStorage();
     backend = installBackend();
-    service = new SheetsService();
-    service.updateConfig({ sheetsWebAppUrl: URL });
+    service = new SheetsService(
+      new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'test-anon-key' })
+    );
     service.seedTestData({ members: [kim, lee] });
   });
 
@@ -190,9 +202,8 @@ describe('SheetsService 일정 댓글', () => {
     expect(service.getComments('s1')[0]).toMatchObject({ memberName: '떠난단원', part: '테너' });
   });
 
-  it('시트 주소가 없으면(로컬 시험) 요청 없이 이 기기에만 저장한다', async () => {
-    const local = new SheetsService();
-    local.updateConfig({ sheetsWebAppUrl: '' });
+  it('오프라인 백엔드(로컬 시험)에서는 요청 없이 이 기기에만 저장한다', async () => {
+    const local = new SheetsService(createOfflineBackend());
     local.seedTestData({ members: [kim] });
     await local.addComment({ scheduleId: 's1', member: kim, text: '로컬 댓글' });
 

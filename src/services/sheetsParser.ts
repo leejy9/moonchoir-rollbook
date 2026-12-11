@@ -61,21 +61,6 @@ function toOptionalNumber(val: unknown): number | undefined {
   return undefined;
 }
 
-export function serializeScheduleForSheet(schedule: Schedule): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...schedule };
-  if (schedule.targetParts !== undefined) {
-    result.targetParts = Array.isArray(schedule.targetParts)
-      ? schedule.targetParts.join(',')
-      : schedule.targetParts || '';
-  }
-  if (schedule.targetMemberIds !== undefined) {
-    result.targetMemberIds = Array.isArray(schedule.targetMemberIds)
-      ? schedule.targetMemberIds.join(',')
-      : schedule.targetMemberIds || '';
-  }
-  return result;
-}
-
 export function parseRemoteMembers(
   rawMembers: Member[],
   rawMemberHistory?: MemberStatusHistory[]

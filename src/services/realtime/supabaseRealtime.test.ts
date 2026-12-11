@@ -15,7 +15,7 @@ import {
   getBackupPollingIntervalMs,
 } from './supabaseRealtime';
 import { SheetsService } from '../sheets';
-import { GasBackend } from '../backend/gasBackend';
+import { createOfflineBackend } from '../backend/testBackend';
 import { SupabaseBackend } from '../backend/supabaseBackend';
 
 class MockWebSocket {
@@ -323,7 +323,7 @@ describe('supabaseRealtime', () => {
 
   describe('SupabaseRealtimeClient', () => {
     it('connects, sends phx_join, and starts heartbeat on interval', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const client = new SupabaseRealtimeClient(
         {
           url: 'https://example.supabase.co',
@@ -368,7 +368,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for attendance_logs to service.mergeRealtimeAttendanceLog', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeLogSpy = vi.spyOn(mockService, 'mergeRealtimeAttendanceLog');
 
       const client = new SupabaseRealtimeClient(
@@ -423,7 +423,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for schedule_comment_events to service.mergeRealtimeCommentEvent', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeCommentSpy = vi.spyOn(mockService, 'mergeRealtimeCommentEvent');
 
       const client = new SupabaseRealtimeClient(
@@ -476,7 +476,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for schedules to service.mergeRealtimeSchedule', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeScheduleSpy = vi.spyOn(mockService, 'mergeRealtimeSchedule');
 
       const client = new SupabaseRealtimeClient(
@@ -532,7 +532,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for members to service.mergeRealtimeMember', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeMemberSpy = vi.spyOn(mockService, 'mergeRealtimeMember');
 
       const client = new SupabaseRealtimeClient(
@@ -580,7 +580,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for locations to service.mergeRealtimeLocation', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeLocationSpy = vi.spyOn(mockService, 'mergeRealtimeLocation');
 
       const client = new SupabaseRealtimeClient(
@@ -625,7 +625,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for program_cards to service.mergeRealtimeProgramCard', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeProgramCardSpy = vi.spyOn(mockService, 'mergeRealtimeProgramCard');
 
       const client = new SupabaseRealtimeClient(
@@ -672,7 +672,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('routes incoming postgres_changes for rsvp_votes to service.mergeRealtimeRsvpVote', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const mergeRsvpSpy = vi.spyOn(mockService, 'mergeRealtimeRsvpVote');
 
       const client = new SupabaseRealtimeClient(
@@ -735,7 +735,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('reconnects with exponential backoff on close', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const client = new SupabaseRealtimeClient(
         {
           url: 'https://example.supabase.co',
@@ -772,7 +772,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('checkAndReconnect triggers reconnection if socket is disconnected', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const client = new SupabaseRealtimeClient(
         {
           url: 'https://example.supabase.co',
@@ -795,7 +795,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('checkAndReconnect closes and reconnects stale zombie socket (>60s inactivity)', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const client = new SupabaseRealtimeClient(
         {
           url: 'https://example.supabase.co',
@@ -821,7 +821,7 @@ describe('supabaseRealtime', () => {
     });
 
     it('keeps socket alive and avoids zombie reconnection when phoenix heartbeat/reply messages arrive', () => {
-      const mockService = new SheetsService(new GasBackend(() => ''));
+      const mockService = new SheetsService(createOfflineBackend());
       const client = new SupabaseRealtimeClient(
         {
           url: 'https://example.supabase.co',

@@ -34,7 +34,8 @@ export interface BackendActionResult {
 }
 
 export interface RemoteBackend {
-  readonly kind: 'gas' | 'supabase';
-  requestSnapshot(targetUrl?: string): Promise<RemoteSnapshot>;
-  callAction(action: string, payload: unknown, targetUrl?: string): Promise<BackendActionResult>;
+  readonly kind: 'supabase';
+  isActive?(): boolean;
+  requestSnapshot(): Promise<RemoteSnapshot>;
+  callAction(action: string, payload: unknown): Promise<BackendActionResult>;
 }

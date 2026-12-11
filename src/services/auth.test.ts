@@ -9,7 +9,6 @@ import {
 } from './auth';
 import { sheetsService } from './sheets';
 import { SupabaseBackend } from './backend/supabaseBackend';
-import { GasBackend } from './backend/gasBackend';
 import { getAdminToken, setAdminToken } from './adminSession';
 
 describe('Device Binding & Authentication Service', () => {
@@ -44,7 +43,6 @@ describe('Device Binding & Authentication Service', () => {
 
     afterEach(() => {
       setAdminLoggedIn(false);
-      sheetsService.setBackend(new GasBackend(() => sheetsService.getConfig().sheetsWebAppUrl));
       vi.restoreAllMocks();
     });
 
@@ -73,27 +71,41 @@ describe('Device Binding & Authentication Service', () => {
   });
 
   it('manages admin session state', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 })
+    );
     expect(isAdminLoggedIn()).toBe(false);
+    setAdminToken('admin', 'd'.repeat(64));
     setAdminLoggedIn(true);
     expect(isAdminLoggedIn()).toBe(true);
     setAdminLoggedIn(false);
     expect(isAdminLoggedIn()).toBe(false);
+    vi.restoreAllMocks();
   });
 
   it('expires the admin session after 15 minutes without activity', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-20T12:00:00'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 })
+    );
+    setAdminToken('admin', 'e'.repeat(64));
     setAdminLoggedIn(true);
 
     vi.advanceTimersByTime(15 * 60 * 1000 - 1);
     expect(isAdminLoggedIn()).toBe(true);
     vi.advanceTimersByTime(1);
     expect(isAdminLoggedIn()).toBe(false);
+    vi.restoreAllMocks();
   });
 
   it('extends the admin session when activity is recorded', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-20T12:00:00'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 })
+    );
+    setAdminToken('admin', 'f'.repeat(64));
     setAdminLoggedIn(true);
 
     vi.advanceTimersByTime(14 * 60 * 1000);
@@ -101,5 +113,6 @@ describe('Device Binding & Authentication Service', () => {
     vi.advanceTimersByTime(14 * 60 * 1000);
 
     expect(isAdminLoggedIn()).toBe(true);
+    vi.restoreAllMocks();
   });
 });

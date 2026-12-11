@@ -130,9 +130,7 @@ function MainApp() {
 
   // Supabase 실시간 리스너 연결 및 해제
   useEffect(() => {
-    if (sheetsService.getBackendKind() === 'supabase') {
-      startSupabaseRealtime();
-    }
+    startSupabaseRealtime();
     return () => {
       stopSupabaseRealtime();
     };
@@ -142,16 +140,12 @@ function MainApp() {
   useEffect(() => {
     const refreshWhenVisible = () => {
       if (document.visibilityState === 'visible') {
-        if (sheetsService.getBackendKind() === 'supabase') {
-          getActiveSupabaseRealtime()?.checkAndReconnect();
-        }
+        getActiveSupabaseRealtime()?.checkAndReconnect();
         void sheetsService.refreshRemoteData({ force: true });
       }
     };
     const refreshWhenOnline = () => {
-      if (sheetsService.getBackendKind() === 'supabase') {
-        getActiveSupabaseRealtime()?.checkAndReconnect();
-      }
+      getActiveSupabaseRealtime()?.checkAndReconnect();
       void sheetsService.refreshRemoteData({ force: true });
     };
     document.addEventListener('visibilitychange', refreshWhenVisible);
@@ -160,7 +154,7 @@ function MainApp() {
     // Supabase 환경: 실시간 웹소켓 연결 시 5분, 연결 끊김 시 30초 간격으로 백업 동기화
     let lastBackupFetchAt = Date.now();
     const backupTimer = setInterval(() => {
-      if (document.visibilityState !== 'visible' || sheetsService.getBackendKind() !== 'supabase') {
+      if (document.visibilityState !== 'visible') {
         return;
       }
       const isConnected = getActiveSupabaseRealtime()?.getIsConnected() ?? false;
@@ -343,10 +337,9 @@ function MainApp() {
   const activityModel = useMemberActivityModel(profile, activityRefreshSignal);
   const identity = resolveMemberIdentity(activityModel.currentMember.id, activityModel.members);
   const seenState = useSeenState();
-  const isSupabase = sheetsService.getBackendKind() === 'supabase';
 
   const news = useNewsItems({
-    enabled: Boolean(isBound && isSupabase && profile),
+    enabled: Boolean(isBound && profile),
     canonicalId: identity.canonicalId,
     aliasIds: identity.aliasIds,
     currentMember: activityModel.currentMember,
@@ -362,7 +355,7 @@ function MainApp() {
   });
 
   const unseenStickers =
-    isBound && isSupabase && activityModel.isDataReady && seenState.status === 'ready'
+    isBound && activityModel.isDataReady && seenState.status === 'ready'
       ? pickUnseenStickers(activityModel.evaluatedStickers, seenState.seen)
       : [];
   const alreadySeenEarnedCount = activityModel.evaluatedStickers.filter(
@@ -420,7 +413,7 @@ function MainApp() {
           onOpenAdmin={handleOpenAdmin}
           onOpenSuperAdmin={handleOpenSuperAdmin}
           showAdminEntry={showAdminEntry}
-          showNews={isSupabase}
+          showNews={true}
           newsUnreadCount={news.unread.length}
           onOpenNews={() => setNewsOpen(true)}
         />

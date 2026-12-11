@@ -53,7 +53,6 @@ import {
   parseRemoteRSVPVotes,
   parseRemoteSchedules,
   resolveScheduleLocationFromPresets,
-  serializeScheduleForSheet,
 } from './sheetsParser';
 import { parseMemberActivity } from '../utils/activityParser';
 import {
@@ -65,27 +64,29 @@ import {
 } from './sheetsStorage';
 import type { RemoteBackend, RemoteSnapshot } from './backend/types';
 import { normalizeAppConfig } from './configNormalize';
-import { GasBackend } from './backend/gasBackend';
 import { SupabaseBackend, type SupabaseConfig } from './backend/supabaseBackend';
 import { extractIssuedToken, getAdminToken, setAdminToken, type AdminTier } from './adminSession';
 
 export { resetStorage, clearDataCache };
 export type { RemoteBackend, RemoteSnapshot, SupabaseConfig };
 
-function createDefaultBackend(getUrl: () => string | undefined): RemoteBackend {
+function createDefaultBackend(): RemoteBackend {
   const isTest = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.MODE === 'test' : false;
-  const backendKind = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_BACKEND : undefined;
-  const supaUrl = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_URL : undefined) || 'https://hvsftdbqwxjbpfogoldw.supabase.co';
-  const supaKey = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_ANON_KEY : undefined) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2c2Z0ZGJxd3hqYnBmb2dvbGR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNDk2NjksImV4cCI6MjExMDYyNTY2OX0.Pg5U9ger1SD9mrjmKf404--AkKF5RRfU2E7va5EepjQ';
+  if (isTest) {
+    return new SupabaseBackend({
+      url: 'https://test.supabase.co',
+      anonKey: 'test-anon-key',
+    });
+  }
 
-  // In production/dev runtime, default to Supabase unless explicitly configured as 'gas'
-  if (!isTest && backendKind !== 'gas' && supaUrl && supaKey) {
-    return new SupabaseBackend({ url: supaUrl, anonKey: supaKey });
-  }
-  if (backendKind === 'supabase' && supaUrl && supaKey) {
-    return new SupabaseBackend({ url: supaUrl, anonKey: supaKey });
-  }
-  return new GasBackend(getUrl);
+  const supaUrl =
+    (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_URL : undefined) ||
+    'https://hvsftdbqwxjbpfogoldw.supabase.co';
+  const supaKey =
+    (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_ANON_KEY : undefined) ||
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2c2Z0ZGJxd3hqYnBmb2dvbGR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNDk2NjksImV4cCI6MjExMDYyNTY2OX0.Pg5U9ger1SD9mrjmKf404--AkKF5RRfU2E7va5EepjQ';
+
+  return new SupabaseBackend({ url: supaUrl, anonKey: supaKey });
 }
 
 export class ExistingMemberConflictError extends Error {
@@ -114,7 +115,7 @@ export interface SheetsNotice {
 }
 
 /** 같은 요청이 이 간격 안에 다시 오면 새로 받아오지 않는다(각 기기 안에서만 적용). */
-export const MIN_REFRESH_INTERVAL_MS = 20_000;
+export const MIN_REFRESH_INTERVAL_MS = 5_000;
 const REFRESH_AFTER_WRITE_DELAY_MS = 1_500;
 const NOTICE_DEDUPE_MS = 4_000;
 
@@ -198,11 +199,7 @@ export class SheetsService {
   constructor(backend?: RemoteBackend) {
     const storedConfig = loadFromStorage(STORAGE_KEYS.CONFIG, { ...INITIAL_CONFIG, locationPresets: [] });
     this.config = { ...INITIAL_CONFIG, locationPresets: [], ...normalizeAppConfig(storedConfig) };
-    if (!this.config.sheetsWebAppUrl && INITIAL_CONFIG.sheetsWebAppUrl) {
-      this.config.sheetsWebAppUrl = INITIAL_CONFIG.sheetsWebAppUrl;
-      saveToStorage(STORAGE_KEYS.CONFIG, this.config);
-    }
-    this.backend = backend || createDefaultBackend(() => this.config.sheetsWebAppUrl);
+    this.backend = backend || createDefaultBackend();
     this.members = loadFromStorage(STORAGE_KEYS.MEMBERS, []);
     this.schedules = loadFromStorage(STORAGE_KEYS.SCHEDULES, []);
     this.rsvpVotes = loadFromStorage(STORAGE_KEYS.RSVP_VOTES, []);
@@ -221,8 +218,7 @@ export class SheetsService {
   }
 
   public isBackendActive(): boolean {
-    if (this.backend.kind === 'supabase') return true;
-    return Boolean(this.config.sheetsWebAppUrl);
+    return this.backend.isActive ? this.backend.isActive() : true;
   }
 
   public canSync(): boolean {
@@ -233,7 +229,7 @@ export class SheetsService {
     return this.backend;
   }
 
-  public getBackendKind(): 'gas' | 'supabase' {
+  public getBackendKind(): 'supabase' {
     return this.backend.kind;
   }
 
@@ -406,7 +402,7 @@ export class SheetsService {
     if (this.isBackendActive()) {
       const result = await this.sendToGoogleSheet(action, event);
       if (!result.success) {
-        throw new Error(result.message || '댓글이 시트에서 확인되지 않았습니다. 네트워크를 확인하고 다시 시도해 주세요.');
+        throw new Error(result.message || '댓글이 서버에서 확인되지 않았습니다. 네트워크를 확인하고 다시 시도해 주세요.');
       }
     }
     this.commentEvents.push(event);
@@ -563,7 +559,7 @@ export class SheetsService {
     saveToStorage(STORAGE_KEYS.REACTIONS, this.reactionEvents);
     this.notifySyncListeners();
 
-    if (this.getBackendKind() !== 'supabase') {
+    if (!this.isBackendActive()) {
       this.pendingLocalReactionIds.delete(event.id);
       return Promise.resolve(true);
     }
@@ -618,7 +614,7 @@ export class SheetsService {
   }
 
   public async fetchSeenState(aliasIds: string[]): Promise<SeenStateRow[] | null> {
-    if (this.getBackendKind() !== 'supabase') return null;
+    if (!this.isBackendActive()) return null;
     if (aliasIds.length === 0) return [];
     const result = await this.sendToGoogleSheet('GET_SEEN_STATE', {
       memberIds: aliasIds.slice(0, 20),
@@ -641,7 +637,7 @@ export class SheetsService {
   }
 
   public async markSeen(memberId: string, items: SeenStateItem[]): Promise<boolean> {
-    if (this.getBackendKind() !== 'supabase') return false;
+    if (!this.isBackendActive()) return false;
     if (items.length === 0) return true;
     const canonId = this.toCanonicalId(memberId);
     const result = await this.sendToGoogleSheet('MARK_SEEN', {
@@ -748,10 +744,6 @@ export class SheetsService {
   }
 
   public async refreshPracticeCatalog(): Promise<PracticeCatalog> {
-    if (this.backend.kind === 'gas') {
-      return { pieces: [], tracks: [], programPieces: [], performances: [], performancePieces: [] };
-    }
-
     const result = await this.sendToGoogleSheet('GET_PRACTICE_CATALOG', { includeArchived: true });
     if (!result.success) {
       throw new Error(result.message || '연습곡 목록을 불러오지 못했습니다.');
@@ -987,9 +979,6 @@ export class SheetsService {
   }
 
   public async getMediaUsage(): Promise<MediaUsage | null> {
-    if (this.backend.kind === 'gas') {
-      return null;
-    }
     const result = await this.sendToGoogleSheet('GET_MEDIA_USAGE', {});
     if (!result.success || !result.data) {
       return null;
@@ -1003,17 +992,11 @@ export class SheetsService {
   }
 
   public async logListenSession(payload: ListenSessionPayload): Promise<boolean> {
-    if (this.backend.kind === 'gas') {
-      return false;
-    }
     const result = await this.sendToGoogleSheet('LOG_LISTEN_SESSION', payload);
     return result.success;
   }
 
   public async getMemberActivity(memberIds: string[] | string): Promise<MemberActivity | null> {
-    if (this.backend.kind === 'gas') {
-      return null;
-    }
     const requestedIds = Array.isArray(memberIds) ? memberIds : [memberIds];
     if (requestedIds.length === 0) {
       return null;
@@ -1059,8 +1042,8 @@ export class SheetsService {
         throw new Error(
           result.message ||
             (log.authMethod === 'MANUAL_PIN'
-              ? '현장 PIN 출석이 시트에서 확인되지 않았습니다.'
-              : '출석이 시트에서 확인되지 않았습니다. 네트워크를 확인하고 다시 시도해 주세요.')
+              ? '현장 PIN 출석이 서버에서 확인되지 않았습니다.'
+              : '출석이 서버에서 확인되지 않았습니다. 네트워크를 확인하고 다시 시도해 주세요.')
         );
       }
     }
@@ -1210,7 +1193,7 @@ export class SheetsService {
       throw new ExistingMemberConflictError(result.existingMemberId);
     }
     if (!result.success) {
-      throw new Error(result.message || '단원 등록이 Google Sheets에서 확인되지 않았습니다.');
+      throw new Error(result.message || '단원 등록이 서버에서 확인되지 않았습니다.');
     }
 
     this.commitMember(newMember);
@@ -1387,10 +1370,10 @@ export class SheetsService {
 
     const result = await this.sendToGoogleSheet('BIND_DEVICE', { memberId, deviceId });
     if (!result.success) {
-      throw new Error(result.message || '기기 연동이 구글 시트에서 확인되지 않았습니다.');
+      throw new Error(result.message || '기기 연동이 서버에서 확인되지 않았습니다.');
     }
 
-    // 여러 브라우저 허용(임시): 시트에 이미 연동 기기가 있으면 그 값을 유지한다.
+    // 여러 브라우저 허용(임시): 서버에 이미 연동 기기가 있으면 그 값을 유지한다.
     const sheetDeviceId =
       typeof result.boundDeviceId === 'string' && result.boundDeviceId
         ? result.boundDeviceId
@@ -1414,7 +1397,7 @@ export class SheetsService {
 
     const result = await this.sendToGoogleSheet('UNBIND_DEVICE', { memberId });
     if (!result.success) {
-      throw new Error(result.message || '기기 연동 해제가 구글 시트에서 확인되지 않았습니다.');
+      throw new Error(result.message || '기기 연동 해제가 서버에서 확인되지 않았습니다.');
     }
 
     const updated = {
@@ -1539,7 +1522,7 @@ export class SheetsService {
     saveToStorage(STORAGE_KEYS.SCHEDULES, this.schedules);
 
     if (this.isBackendActive()) {
-      this.syncInBackground('CREATE_SCHEDULE', serializeScheduleForSheet(schedule));
+      this.syncInBackground('CREATE_SCHEDULE', schedule);
     }
 
     return schedule;
@@ -1551,7 +1534,7 @@ export class SheetsService {
 
     if (this.isBackendActive()) {
       for (const sch of schedules) {
-        this.syncInBackground('CREATE_SCHEDULE', serializeScheduleForSheet(sch));
+        this.syncInBackground('CREATE_SCHEDULE', sch);
       }
     }
 
@@ -1574,7 +1557,7 @@ export class SheetsService {
     saveToStorage(STORAGE_KEYS.SCHEDULES, this.schedules);
 
     if (this.isBackendActive()) {
-      this.syncInBackground('UPDATE_SCHEDULE', serializeScheduleForSheet(this.schedules[idx]));
+      this.syncInBackground('UPDATE_SCHEDULE', this.schedules[idx]);
     }
 
     return this.schedules[idx];
@@ -1655,16 +1638,10 @@ export class SheetsService {
     saveToStorage(STORAGE_KEYS.SCHEDULES, this.schedules);
 
     if (this.isBackendActive()) {
-      const serializedUpdates = {
-        ...normalizedUpdates,
-        ...(normalizedUpdates.targetParts !== undefined
-          ? { targetParts: Array.isArray(normalizedUpdates.targetParts) ? normalizedUpdates.targetParts.join(',') : (normalizedUpdates.targetParts || '') }
-          : {}),
-        ...(normalizedUpdates.targetMemberIds !== undefined
-          ? { targetMemberIds: Array.isArray(normalizedUpdates.targetMemberIds) ? normalizedUpdates.targetMemberIds.join(',') : (normalizedUpdates.targetMemberIds || '') }
-          : {}),
-      };
-      this.syncInBackground('BATCH_UPDATE_SCHEDULES', { ids: scheduleIds, updates: serializedUpdates });
+      this.syncInBackground('BATCH_UPDATE_SCHEDULES', {
+        ids: scheduleIds,
+        updates: normalizedUpdates,
+      });
     }
 
     return updatedSchedules;
@@ -1745,26 +1722,12 @@ export class SheetsService {
   }
 
   public async saveConfigConfirmed(newConfig: Partial<AppConfig> | Record<string, unknown>): Promise<AppConfig> {
-    const rawUrl = 'sheetsWebAppUrl' in newConfig && typeof newConfig.sheetsWebAppUrl === 'string' ? newConfig.sheetsWebAppUrl : undefined;
-    const nextEndpoint =
-      rawUrl !== undefined
-        ? rawUrl.trim()
-        : this.config.sheetsWebAppUrl;
-    const endpoint = this.config.sheetsWebAppUrl || nextEndpoint;
-    if (this.backend.kind === 'gas' && (!endpoint || !nextEndpoint)) {
-      throw new Error('구글 시트 Web App URL이 설정되지 않았습니다.');
-    }
-
-    const result = await this.sendToGoogleSheet(
-      'SAVE_CONFIG',
-      { config: newConfig },
-      endpoint || undefined
-    );
+    const result = await this.sendToGoogleSheet('SAVE_CONFIG', { config: newConfig });
     if (!result.success) {
-      throw new Error(result.message || '설정 저장이 구글 시트에서 확인되지 않았습니다.');
+      throw new Error(result.message || '설정 저장이 서버에서 확인되지 않았습니다.');
     }
 
-    this.config = { ...this.config, ...normalizeAppConfig(newConfig), sheetsWebAppUrl: nextEndpoint };
+    this.config = { ...this.config, ...normalizeAppConfig(newConfig) };
     saveToStorage(STORAGE_KEYS.CONFIG, this.config);
     return { ...this.config };
   }
@@ -1772,7 +1735,7 @@ export class SheetsService {
   public async verifyOnSitePin(pin: string): Promise<void> {
     const result = await this.sendToGoogleSheet('VERIFY_ON_SITE_PIN', { pin });
     if (!result.success) {
-      throw new Error(result.message || '현장 PIN을 시트에서 확인할 수 없습니다.');
+      throw new Error(result.message || '현장 PIN을 서버에서 확인할 수 없습니다.');
     }
   }
 
@@ -1812,25 +1775,23 @@ export class SheetsService {
       throw new Error(result.message || `${label} PIN 번호가 일치하지 않습니다.`);
     }
 
-    if (this.backend.kind === 'supabase') {
-      const issued = extractIssuedToken(result.data);
-      if (!issued || issued.tier !== tier) {
-        throw new Error(`${label} 세션을 발급받지 못했습니다. 서버 보안 업데이트가 적용됐는지 확인해 주세요.`);
-      }
-      setAdminToken(tier, issued.token);
+    const issued = extractIssuedToken(result.data);
+    if (!issued || issued.tier !== tier) {
+      throw new Error(`${label} 세션을 발급받지 못했습니다. 서버 보안 업데이트가 적용됐는지 확인해 주세요.`);
     }
+    setAdminToken(tier, issued.token);
   }
 
-  /** Supabase 백엔드에서는 관리자 화면에 서버 발급 토큰이 필요하다. */
+  /** 관리자 화면은 서버 발급 토큰이 필요하다. */
   public requiresAdminToken(): boolean {
-    return this.backend.kind === 'supabase';
+    return true;
   }
 
   /** 서버 쪽 세션도 함께 폐기한다(실패해도 로컬 토큰은 지운다). */
   public logoutAdminSession(tier: AdminTier): void {
     const token = getAdminToken(tier);
     setAdminToken(tier, null);
-    if (token && this.backend.kind === 'supabase') {
+    if (token) {
       void this.backend.callAction('ADMIN_LOGOUT', { token }).catch((err) => {
         console.warn('[SheetsService] Admin logout request failed:', err);
       });
@@ -1842,34 +1803,27 @@ export class SheetsService {
    * 알 수 없는 값은 빈 문자열로 둔다(기본 PIN 값을 화면에 지어내지 않는다).
    */
   public async getAdminSecrets(): Promise<{ adminPin: string; activeOnSitePin: string; superAdminPin: string }> {
-    if (this.backend.kind === 'supabase') {
-      try {
-        const res = await this.backend.callAction('GET_ADMIN_SECRETS', {});
-        if (res.success && res.data && typeof res.data === 'object') {
-          const secrets = res.data as { adminPin?: string; activeOnSitePin?: string; superAdminPin?: string };
-          if (secrets.activeOnSitePin) {
-            this.config = { ...this.config, activeOnSitePin: secrets.activeOnSitePin };
-          }
-          if (secrets.adminPin) {
-            this.config = { ...this.config, adminPin: secrets.adminPin };
-          }
-          saveToStorage(STORAGE_KEYS.CONFIG, this.config);
-          return {
-            adminPin: secrets.adminPin ?? '',
-            activeOnSitePin: secrets.activeOnSitePin ?? '',
-            superAdminPin: secrets.superAdminPin ?? '',
-          };
+    try {
+      const res = await this.backend.callAction('GET_ADMIN_SECRETS', {});
+      if (res.success && res.data && typeof res.data === 'object') {
+        const secrets = res.data as { adminPin?: string; activeOnSitePin?: string; superAdminPin?: string };
+        if (secrets.activeOnSitePin) {
+          this.config = { ...this.config, activeOnSitePin: secrets.activeOnSitePin };
         }
-      } catch (err) {
-        console.warn('[Sheets] Failed to fetch server secrets:', err);
+        if (secrets.adminPin) {
+          this.config = { ...this.config, adminPin: secrets.adminPin };
+        }
+        saveToStorage(STORAGE_KEYS.CONFIG, this.config);
+        return {
+          adminPin: secrets.adminPin ?? '',
+          activeOnSitePin: secrets.activeOnSitePin ?? '',
+          superAdminPin: secrets.superAdminPin ?? '',
+        };
       }
-      return { adminPin: '', activeOnSitePin: this.config.activeOnSitePin ?? '', superAdminPin: '' };
+    } catch (err) {
+      console.warn('[Sheets] Failed to fetch server secrets:', err);
     }
-    return {
-      adminPin: this.config.adminPin ?? '',
-      activeOnSitePin: this.config.activeOnSitePin ?? '',
-      superAdminPin: '',
-    };
+    return { adminPin: '', activeOnSitePin: this.config.activeOnSitePin ?? '', superAdminPin: '' };
   }
 
   // --- Field Emergency Controls (GPS Bypass) ---
@@ -2079,35 +2033,30 @@ export class SheetsService {
     });
   }
 
-  // --- Remote Google Sheets API Handler ---
-  public async fetchRemoteData(overrideUrl?: string): Promise<{ success: boolean; message: string; count?: { members: number; schedules: number; logs: number; locations?: number; programCards?: number } }> {
-    const targetUrl = overrideUrl || this.config.sheetsWebAppUrl;
-    if (this.backend.kind === 'gas' && !targetUrl) {
-      throw new Error('구글 시트 Web App URL이 설정되지 않았습니다.');
-    }
-
-    const data = await this.loadSnapshotAfterPendingWrites(targetUrl || '');
+  // --- Remote Backend API Handler ---
+  public async fetchRemoteData(): Promise<{ success: boolean; message: string; count?: { members: number; schedules: number; logs: number; locations?: number; programCards?: number } }> {
+    const data = await this.loadSnapshotAfterPendingWrites();
     if (!data) {
       throw new Error('저장 중인 변경이 있어 동기화를 잠시 미뤘습니다. 잠시 후 다시 시도해 주세요.');
     }
-    return this.applyRemoteSnapshot(data, targetUrl || '');
+    return this.applyRemoteSnapshot(data);
   }
 
-  private async requestRemoteSnapshot(targetUrl: string): Promise<RemoteSnapshot> {
-    return this.backend.requestSnapshot(targetUrl);
+  private async requestRemoteSnapshot(): Promise<RemoteSnapshot> {
+    return this.backend.requestSnapshot();
   }
 
   /**
-   * 전송 중인 쓰기가 모두 끝난 뒤에 시트를 읽는다. 읽는 동안 새 쓰기가 시작되면 그 응답은 쓰기보다
+   * 전송 중인 쓰기가 모두 끝난 뒤에 서버를 읽는다. 읽는 동안 새 쓰기가 시작되면 그 응답은 쓰기보다
    * 오래된 데이터일 수 있어 버리고 다시 읽는다. 계속 실패하면 null(반영하지 않음).
    */
-  private async loadSnapshotAfterPendingWrites(targetUrl: string): Promise<RemoteSnapshot | null> {
+  private async loadSnapshotAfterPendingWrites(): Promise<RemoteSnapshot | null> {
     for (let attempt = 0; attempt < 3; attempt++) {
       while (this.inFlightWrites.size > 0) {
         await Promise.allSettled([...this.inFlightWrites]);
       }
       const epoch = this.writeEpoch;
-      const snapshot = await this.requestRemoteSnapshot(targetUrl);
+      const snapshot = await this.requestRemoteSnapshot();
       if (epoch === this.writeEpoch && this.inFlightWrites.size === 0) {
         return snapshot;
       }
@@ -2115,7 +2064,7 @@ export class SheetsService {
     return null;
   }
 
-  private applyRemoteSnapshot(data: RemoteSnapshot, targetUrl: string): { success: boolean; message: string; count?: { members: number; schedules: number; logs: number; locations?: number; programCards?: number } } {
+  private applyRemoteSnapshot(data: RemoteSnapshot): { success: boolean; message: string; count?: { members: number; schedules: number; logs: number; locations?: number; programCards?: number } } {
     if (Array.isArray(data.members)) {
       this.members = parseRemoteMembers(data.members, data.memberHistory);
       saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
@@ -2142,7 +2091,6 @@ export class SheetsService {
       this.config = {
         ...this.config,
         ...normalizeAppConfig(data.config),
-        sheetsWebAppUrl: targetUrl || this.config.sheetsWebAppUrl,
       };
       saveToStorage(STORAGE_KEYS.CONFIG, this.config);
     }
@@ -2176,7 +2124,7 @@ export class SheetsService {
 
     return {
       success: true,
-      message: '구글 스프레드시트와 성공적으로 동기화되었습니다.',
+      message: '서버와 성공적으로 동기화되었습니다.',
       count: {
         members: this.members.length,
         schedules: this.schedules.length,
@@ -2542,8 +2490,7 @@ export class SheetsService {
   public refreshRemoteData(options: { force?: boolean } = {}): Promise<boolean> {
     if (!this.isBackendActive()) return Promise.resolve(false);
     if (this.refreshPromise) return this.refreshPromise;
-    const minInterval = this.backend.kind === 'supabase' ? 5_000 : MIN_REFRESH_INTERVAL_MS;
-    if (!options.force && Date.now() - this.syncState.lastSyncedAt < minInterval) {
+    if (!options.force && Date.now() - this.syncState.lastSyncedAt < MIN_REFRESH_INTERVAL_MS) {
       return Promise.resolve(false);
     }
 
@@ -2572,8 +2519,8 @@ export class SheetsService {
   }
 
   /**
-   * 화면에 먼저 반영한 변경을 뒤에서 시트에 저장한다. 실패하면 알림을 띄우고,
-   * 시트에 저장된 상태로 화면을 되돌리기 위해 즉시 다시 읽어 온다.
+   * 화면에 먼저 반영한 변경을 뒤에서 서버에 저장한다. 실패하면 알림을 띄우고,
+   * 서버에 저장된 상태로 화면을 되돌리기 위해 즉시 다시 읽어 온다.
    */
   private syncInBackground(action: string, payload: unknown): void {
     void this.sendToGoogleSheet(action, payload)
@@ -2586,7 +2533,7 @@ export class SheetsService {
           `write:${action}`,
           result.code === 'ADMIN_AUTH_REQUIRED'
             ? `[${label}] 관리자 세션이 만료되었습니다. 다시 로그인한 후 변경해 주세요.`
-            : `[${label}] 저장하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요. 화면은 시트에 저장된 상태로 되돌립니다.`
+            : `[${label}] 저장하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요. 화면은 서버에 저장된 상태로 되돌립니다.`
         );
         void this.refreshRemoteData({ force: true });
       })
@@ -2601,27 +2548,18 @@ export class SheetsService {
   }
 
   /**
-   * 시트로 보내는 모든 요청의 단일 통로. 전송 중인 요청을 추적해 새로고침이 저장보다 먼저
+   * 서버로 보내는 모든 요청의 단일 통로. 전송 중인 요청을 추적해 새로고침이 저장보다 먼저
    * 도착한 옛 데이터로 화면을 덮어쓰지 않게 하고, 저장이 확정되면 최신 데이터 반영을 예약한다.
    */
   public sendToGoogleSheet(
     action: string,
-    payload: unknown,
-    endpointUrl?: string
+    payload: unknown
   ): Promise<{ success: boolean; message?: string; code?: string; existingMemberId?: string; boundDeviceId?: string; data?: unknown }> {
-    const targetUrl = endpointUrl || this.config.sheetsWebAppUrl;
-    if (this.backend.kind === 'gas' && !targetUrl) {
-      return Promise.resolve({
-        success: false,
-        message: 'Google Apps Script Web App URL이 설정되지 않아 서버에 반영되지 않았습니다.',
-      });
-    }
-
     const isMutating = !NON_MUTATING_ACTIONS.has(action);
     if (isMutating) {
       this.writeEpoch += 1;
     }
-    const request = this.postToGoogleSheet(action, payload, targetUrl);
+    const request = this.postToGoogleSheet(action, payload);
     if (isMutating) {
       const track = request.then(
         () => undefined,
@@ -2633,7 +2571,7 @@ export class SheetsService {
       });
     }
     return request.then((result) => {
-      if (result.success && !endpointUrl && isMutating) {
+      if (result.success && isMutating) {
         this.scheduleRefreshAfterWrite();
       }
       return result;
@@ -2642,10 +2580,9 @@ export class SheetsService {
 
   private async postToGoogleSheet(
     action: string,
-    payload: unknown,
-    endpointUrl?: string
+    payload: unknown
   ): Promise<{ success: boolean; message?: string; code?: string; existingMemberId?: string; boundDeviceId?: string; data?: unknown }> {
-    return this.backend.callAction(action, payload, endpointUrl || this.config.sheetsWebAppUrl);
+    return this.backend.callAction(action, payload);
   }
 }
 

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member, RawAttendanceLog } from '../types/rollbook';
 import { MIN_REFRESH_INTERVAL_MS, SheetsService, resetStorage, type SheetsNotice } from './sheets';
-
-const URL = 'https://script.google.com/macros/s/test/exec';
+import { SupabaseBackend } from './backend/supabaseBackend';
+import { createOfflineBackend } from './backend/testBackend';
 
 const member: Member = {
   id: 'mem_a',
@@ -43,27 +43,29 @@ function installBackend(): FakeBackend {
   const backend: FakeBackend = { logs: [], gets: 0, posts: 0, failPosts: false, failGets: false };
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
-      if (init?.method === 'POST') {
-        backend.posts += 1;
-        const body = JSON.parse(init.body ?? '{}') as { action: string; data: RawAttendanceLog };
-        if (backend.holdPost) await backend.holdPost;
-        if (backend.failPosts) return { ok: false, status: 500, json: async () => ({}) };
-        if (body.action === 'RECORD_ATTENDANCE') backend.logs.push(body.data);
-        return { ok: true, status: 200, json: async () => ({ success: true }) };
+    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      if (String(url).endsWith('/rpc/fn_get_initial_snapshot')) {
+        backend.gets += 1;
+        const snapshotAtRequest = backend.logs.map((l) => ({ ...l }));
+        if (backend.holdGet) await backend.holdGet;
+        if (backend.failGets) return { ok: false, status: 500, json: async () => ({}) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { members: [member], schedules: [], logs: snapshotAtRequest },
+          }),
+        };
       }
-      backend.gets += 1;
-      const snapshotAtRequest = backend.logs.map((l) => ({ ...l }));
-      if (backend.holdGet) await backend.holdGet;
-      if (backend.failGets) return { ok: false, status: 500, json: async () => ({}) };
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          data: { members: [member], schedules: [], logs: snapshotAtRequest },
-        }),
-      };
+      backend.posts += 1;
+      const body = JSON.parse(init?.body ?? '{}') as { p_payload?: RawAttendanceLog };
+      if (backend.holdPost) await backend.holdPost;
+      if (backend.failPosts) return { ok: false, status: 500, json: async () => ({}) };
+      if (String(url).endsWith('/rpc/fn_record_attendance') && body.p_payload) {
+        backend.logs.push(body.p_payload);
+      }
+      return { ok: true, status: 200, json: async () => ({ success: true }) };
     })
   );
   return backend;
@@ -76,8 +78,9 @@ describe('SheetsService refresh & write confirmation', () => {
   beforeEach(() => {
     resetStorage();
     backend = installBackend();
-    service = new SheetsService();
-    service.updateConfig({ sheetsWebAppUrl: URL });
+    service = new SheetsService(
+      new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'test-anon-key' })
+    );
   });
 
   afterEach(() => {
@@ -85,7 +88,7 @@ describe('SheetsService refresh & write confirmation', () => {
     vi.unstubAllGlobals();
   });
 
-  it('refreshRemoteData는 이 기기에서 20초 안에 다시 요청하지 않고, force는 건너뛰지 않는다', async () => {
+  it('refreshRemoteData는 이 기기에서 MIN_REFRESH_INTERVAL_MS(5초) 안에 다시 요청하지 않고, force는 건너뛰지 않는다', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-22T19:00:00'));
     backend.gets = 0;
@@ -206,9 +209,8 @@ describe('SheetsService refresh & write confirmation', () => {
     expect(service.getSyncState().status).toBe('IDLE');
   });
 
-  it('시트 URL이 없으면 새로고침하지 않는다', async () => {
-    const offline = new SheetsService();
-    offline.updateConfig({ sheetsWebAppUrl: '' });
+  it('오프라인 백엔드에서는 새로고침하지 않는다', async () => {
+    const offline = new SheetsService(createOfflineBackend());
     backend.gets = 0;
     expect(await offline.refreshRemoteData({ force: true })).toBe(false);
     expect(backend.gets).toBe(0);
