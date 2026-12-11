@@ -89,13 +89,14 @@ export function useAttendanceAdmin({
 
   const handleSaveMemberProfile = async (
     memberData: Member,
-    historyItem?: MemberStatusHistory
+    historyItem?: MemberStatusHistory,
+    historyItems?: MemberStatusHistory[]
   ) => {
     const exists = members.some((m) => m.id === memberData.id);
     if (exists) {
-      await sheetsService.updateMember(memberData.id, memberData, historyItem);
+      await sheetsService.updateMember(memberData.id, memberData, historyItem, historyItems);
       setMemberActionMsg(
-        `단원 [${memberData.name}] 정보가 수정되었습니다.${historyItem ? ' (변경 이력 기록 완료)' : ''}`
+        `단원 [${memberData.name}] 정보가 수정되었습니다.${historyItem || (historyItems && historyItems.length > 0) ? ' (변경 이력 기록 완료)' : ''}`
       );
     } else {
       await sheetsService.addMember(memberData);

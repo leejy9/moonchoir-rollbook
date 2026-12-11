@@ -754,6 +754,19 @@ export class SheetsService {
     return this.getPracticeCatalog();
   }
 
+  private extractReturnedId(
+    result: { data?: unknown } & Record<string, unknown>,
+    fallbackId: string
+  ): string {
+    const dataObj =
+      result.data && typeof result.data === 'object'
+        ? (result.data as { id?: unknown })
+        : undefined;
+    if (typeof dataObj?.id === 'string' && dataObj.id) return dataObj.id;
+    if (typeof result.id === 'string' && result.id) return result.id;
+    return fallbackId;
+  }
+
   public async savePracticePiece(
     piece: Partial<PracticePiece> & { title: string }
   ): Promise<PracticePiece> {
@@ -777,7 +790,7 @@ export class SheetsService {
       throw new Error(result.message || '연습곡 저장에 실패했습니다.');
     }
 
-    const finalId = (result as { id?: string }).id || target.id;
+    const finalId = this.extractReturnedId(result, target.id);
     target.id = finalId;
 
     const idx = this.practiceCatalog.pieces.findIndex((p) => p.id === finalId);
@@ -835,7 +848,7 @@ export class SheetsService {
       throw new Error(result.message || '트랙 저장에 실패했습니다.');
     }
 
-    const finalId = (result as { id?: string }).id || target.id;
+    const finalId = this.extractReturnedId(result, target.id);
     target.id = finalId;
 
     const idx = this.practiceCatalog.tracks.findIndex((t) => t.id === finalId);
@@ -1276,7 +1289,8 @@ export class SheetsService {
   public async updateMember(
     memberId: string,
     updates: Partial<Member>,
-    historyItem?: MemberStatusHistory
+    historyItem?: MemberStatusHistory,
+    historyItems?: MemberStatusHistory[]
   ): Promise<Member> {
     const idx = this.members.findIndex((m) => m.id === memberId);
     if (idx < 0) {
@@ -1284,17 +1298,34 @@ export class SheetsService {
     }
 
     let currentHistory = this.members[idx].statusHistory ? [...this.members[idx].statusHistory!] : [];
-    let effectiveHistoryItem = historyItem;
-    if (historyItem) {
-      // 새 이력이 시작하는 날짜 이전으로 기존 오픈 이력(2999-12-31) 마감
-      const prevDay = addDaysKST(historyItem.startDate, -1);
-      currentHistory = currentHistory.map((h) => {
-        if (h.endDate >= historyItem.startDate) {
-          return { ...h, endDate: h.startDate < historyItem.startDate ? prevDay : historyItem.startDate };
+    const incomingItems: MemberStatusHistory[] =
+      historyItems && historyItems.length > 0
+        ? historyItems
+        : historyItem
+        ? [historyItem]
+        : [];
+    let effectiveItems: MemberStatusHistory[] = [];
+
+    if (incomingItems.length > 0) {
+      const sortedIncoming = [...incomingItems].sort((a, b) =>
+        (a.startDate || '').localeCompare(b.startDate || '')
+      );
+      for (const item of sortedIncoming) {
+        const prevDay = addDaysKST(item.startDate, -1);
+        currentHistory = currentHistory.map((h) => {
+          if (h.id !== item.id && h.endDate >= item.startDate) {
+            return { ...h, endDate: h.startDate < item.startDate ? prevDay : item.startDate };
+          }
+          return h;
+        });
+        const existingIdx = currentHistory.findIndex((h) => h.id === item.id);
+        if (existingIdx >= 0) {
+          currentHistory[existingIdx] = item;
+        } else {
+          currentHistory.push(item);
         }
-        return h;
-      });
-      currentHistory.push(historyItem);
+      }
+      effectiveItems = sortedIncoming;
     } else if (updates.memberStatus && updates.memberStatus !== this.members[idx].memberStatus) {
       // historyItem 없이 memberStatus만 바뀐 경우에도 오픈 이력 마감 및 최신 상태 등록
       const today = getKSTDateString();
@@ -1305,7 +1336,7 @@ export class SheetsService {
         }
         return h;
       });
-      effectiveHistoryItem = {
+      const fallbackItem: MemberStatusHistory = {
         id: `hist_${Date.now()}`,
         memberId,
         status: updates.memberStatus,
@@ -1315,7 +1346,8 @@ export class SheetsService {
         reason: `상태를 [${updates.memberStatus}]으로 변경`,
         createdAt: getKSTTimestampString(),
       };
-      currentHistory.push(effectiveHistoryItem);
+      currentHistory.push(fallbackItem);
+      effectiveItems = [fallbackItem];
     }
 
     this.members[idx] = {
@@ -1328,7 +1360,8 @@ export class SheetsService {
     if (this.isBackendActive()) {
       this.syncInBackground('UPDATE_MEMBER', {
         ...this.members[idx],
-        historyItem: effectiveHistoryItem,
+        historyItem: effectiveItems[0],
+        ...(effectiveItems.length > 0 ? { historyItems: effectiveItems } : {}),
       });
     }
 
@@ -1362,33 +1395,6 @@ export class SheetsService {
         this.syncInBackground('DELETE_MEMBER', { id: memberId });
       }
     }
-  }
-
-  public async bindMemberDevice(memberId: string, deviceId: string): Promise<Member> {
-    const member = this.members.find((m) => m.id === memberId);
-    if (!member) throw new Error('단원을 찾을 수 없습니다.');
-
-    const result = await this.sendToGoogleSheet('BIND_DEVICE', { memberId, deviceId });
-    if (!result.success) {
-      throw new Error(result.message || '기기 연동이 서버에서 확인되지 않았습니다.');
-    }
-
-    // 여러 브라우저 허용(임시): 서버에 이미 연동 기기가 있으면 그 값을 유지한다.
-    const sheetDeviceId =
-      typeof result.boundDeviceId === 'string' && result.boundDeviceId
-        ? result.boundDeviceId
-        : member.boundDeviceId || deviceId;
-    const updated = {
-      ...member,
-      boundDeviceId: sheetDeviceId,
-      boundDeviceAt:
-        sheetDeviceId === member.boundDeviceId
-          ? member.boundDeviceAt
-          : getKSTTimestampString(),
-    };
-    this.members[this.members.findIndex((m) => m.id === memberId)] = updated;
-    saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
-    return updated;
   }
 
   public async unbindMemberDevice(memberId: string): Promise<Member> {
@@ -1507,9 +1513,19 @@ export class SheetsService {
       canonical.boundDeviceId = secondary.boundDeviceId;
       canonical.boundDeviceAt = secondary.boundDeviceAt;
     }
-    // Carry over phone number if canonical didn't have full phone
+    // Carry over phone number and phoneLast4 if canonical didn't have them
     if (!canonical.phone && secondary.phone) {
       canonical.phone = secondary.phone;
+    }
+    const canonicalLast4 = String(canonical.phoneLast4 || '').trim();
+    const secondaryLast4 = String(secondary.phoneLast4 || '').trim();
+    if (
+      (!canonicalLast4 || canonicalLast4 === '0000' || canonicalLast4 === '----') &&
+      secondaryLast4 &&
+      secondaryLast4 !== '0000' &&
+      secondaryLast4 !== '----'
+    ) {
+      canonical.phoneLast4 = secondaryLast4;
     }
 
     saveToStorage(STORAGE_KEYS.MEMBERS, this.members);

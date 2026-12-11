@@ -124,6 +124,31 @@ const contracts = [
     clientKeys: ['schedules'],
     legacyKeys: ['ids', 'updates'],
   },
+  {
+    rpc: 'fn_bind_existing_member',
+    clientKeys: ['memberId', 'deviceId', 'phone', 'phoneLast4'],
+    legacyKeys: [],
+  },
+  {
+    rpc: 'fn_register_member__impl',
+    clientKeys: ['id', 'name', 'part', 'phone', 'phoneLast4', 'role', 'status', 'joinedAt', 'memberStatus', 'note'],
+    legacyKeys: [],
+  },
+  {
+    rpc: 'fn_update_member__body',
+    clientKeys: ['id', 'name', 'part', 'phone', 'phoneLast4', 'memberStatus', 'historyItem', 'historyItems'],
+    legacyKeys: [],
+  },
+  {
+    rpc: 'fn_save_location__impl',
+    clientKeys: ['id', 'name', 'address', 'detailAddress', 'entranceNote', 'latitude', 'longitude', 'radiusMeters', 'isDefault'],
+    legacyKeys: [],
+  },
+  {
+    rpc: 'fn_delete_location__impl',
+    clientKeys: ['id'],
+    legacyKeys: [],
+  },
 ] as const;
 
 describe('Supabase RPC payload contracts', () => {

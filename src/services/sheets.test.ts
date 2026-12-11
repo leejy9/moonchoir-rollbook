@@ -610,50 +610,143 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
     expect(service.getSchedules()).toContainEqual(schedule);
   });
 
-  it('allows several browsers per member and keeps the first bound device id', async () => {
+  it('allows unbindMemberDevice and subsequent bindExistingMember rebinding', async () => {
     const memberId = 'mem_s01'; // 김하은
     const device1 = 'device_uuid_phone_1';
     const device2 = 'device_uuid_phone_2';
     const sendSpy = vi.spyOn(service, 'sendToGoogleSheet');
 
-    // 1st device binding: sheet stores it
     sendSpy.mockResolvedValueOnce({ success: true, boundDeviceId: device1 });
-    const bound = await service.bindMemberDevice(memberId, device1);
+    const bound = await service.bindExistingMember(memberId, device1, '010-1111-1234', '1234');
     expect(bound.boundDeviceId).toBe(device1);
     expect(bound.boundDeviceAt).toBeTruthy();
 
-    // 2nd browser: accepted, sheet keeps the first device id and the cache follows the sheet
-    sendSpy.mockResolvedValueOnce({ success: true, boundDeviceId: device1 });
-    const second = await service.bindMemberDevice(memberId, device2);
-    expect(second.boundDeviceId).toBe(device1);
-    expect(second.boundDeviceAt).toBe(bound.boundDeviceAt);
-
-    // Admin reset still clears the reference value; a later browser can fill it again
     sendSpy.mockResolvedValueOnce({ success: true });
     await service.unbindMemberDevice(memberId);
     expect(service.getMembers().find((m) => m.id === memberId)?.boundDeviceId).toBeUndefined();
 
     sendSpy.mockResolvedValueOnce({ success: true, boundDeviceId: device2 });
-    const rebound = await service.bindMemberDevice(memberId, device2);
+    const rebound = await service.bindExistingMember(memberId, device2, '010-1111-1234', '1234');
     expect(rebound.boundDeviceId).toBe(device2);
   });
 
-  it('does not touch the cached device binding when the server request fails', async () => {
-    const memberId = 'mem_s01';
-    const member = service.getMembers().find((m) => m.id === memberId)!;
-    const sendSpy = vi.spyOn(service, 'sendToGoogleSheet').mockResolvedValue({
-      success: false,
-      message: '시트 통신 실패',
+  it('persists both period change and [자동복귀] historyItems through updateMember', async () => {
+    const onlineService = new SheetsService(
+      new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'test-anon-key' })
+    );
+    const sendSpy = vi.spyOn(onlineService, 'sendToGoogleSheet').mockResolvedValue({ success: true });
+    const member: Member = {
+      id: 'mem_auto_ret',
+      name: '김복귀',
+      part: '소프라노',
+      phoneLast4: '1234',
+      role: 'MEMBER',
+      status: 'ACTIVE',
+      createdAt: '2026-01-01T00:00:00+09:00',
+      joinedAt: '2026-01-01',
+      memberStatus: '정단원',
+      statusHistory: [
+        {
+          id: 'h_init',
+          memberId: 'mem_auto_ret',
+          status: '정단원',
+          part: '소프라노',
+          startDate: '2026-01-01',
+          endDate: '2999-12-31',
+          reason: '초기',
+          createdAt: '2026-01-01 00:00:00',
+        },
+      ],
+    };
+    onlineService.seedTestData({ members: [member], schedules: [], logs: [], rsvpVotes: [] });
+
+    const h1 = {
+      id: 'h_leave',
+      memberId: 'mem_auto_ret',
+      status: '휴단원' as const,
+      part: '소프라노' as const,
+      startDate: '2026-12-01',
+      endDate: '2027-02-28',
+      reason: '휴단',
+      createdAt: '2026-12-01 00:00:00',
+    };
+    const h2 = {
+      id: 'h_return',
+      memberId: 'mem_auto_ret',
+      status: '정단원' as const,
+      part: '소프라노' as const,
+      startDate: '2027-03-01',
+      endDate: '2999-12-31',
+      reason: '[자동복귀]',
+      createdAt: '2026-12-01 00:00:00',
+    };
+
+    const updated = await onlineService.updateMember('mem_auto_ret', { memberStatus: '휴단원' }, h1, [h1, h2]);
+    expect(updated.statusHistory?.find((h) => h.id === 'h_init')?.endDate).toBe('2026-11-30');
+    expect(updated.statusHistory?.find((h) => h.id === 'h_leave')?.endDate).toBe('2027-02-28');
+    expect(updated.statusHistory?.find((h) => h.id === 'h_return')?.startDate).toBe('2027-03-01');
+    expect(sendSpy).toHaveBeenCalledWith(
+      'UPDATE_MEMBER',
+      expect.objectContaining({
+        id: 'mem_auto_ret',
+        historyItem: h1,
+        historyItems: [h1, h2],
+      })
+    );
+  });
+
+  it('reads server-returned id from result.data.id in savePracticePiece and savePracticeTrack', async () => {
+    const sendSpy = vi.spyOn(service, 'sendToGoogleSheet');
+    sendSpy.mockResolvedValueOnce({
+      success: true,
+      data: { success: true, id: 'piece_srv_1' },
+    });
+    const piece = await service.savePracticePiece({ title: '서버ID곡' });
+    expect(piece.id).toBe('piece_srv_1');
+
+    sendSpy.mockResolvedValueOnce({
+      success: true,
+      data: { success: true, id: 'track_srv_1' },
+    });
+    const track = await service.savePracticeTrack({ pieceId: 'piece_srv_1', label: '합창 MR' });
+    expect(track.id).toBe('track_srv_1');
+  });
+
+  it('carries over phoneLast4 when merging secondary into canonical with unset 0000', async () => {
+    service.seedTestData({
+      members: [
+        {
+          id: 'rep_1',
+          name: '김병합',
+          part: '테너',
+          phoneLast4: '0000',
+          phone: '',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01T00:00:00+09:00',
+        },
+        {
+          id: 'sec_1',
+          name: '김병합',
+          part: '테너',
+          phoneLast4: '7788',
+          phone: '010-5555-7788',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          createdAt: '2026-01-02T00:00:00+09:00',
+          boundDeviceId: 'dev_sec',
+        },
+      ],
+      schedules: [],
+      logs: [],
+      rsvpVotes: [],
     });
 
-    await expect(service.bindMemberDevice(memberId, 'device_second')).rejects.toThrow('시트 통신 실패');
-    expect(sendSpy).toHaveBeenCalledWith('BIND_DEVICE', {
-      memberId,
-      deviceId: 'device_second',
-    });
-    expect(service.getMembers().find((m) => m.id === memberId)?.boundDeviceId).toBe(
-      member.boundDeviceId
-    );
+    await service.mergeDuplicateMembers('rep_1', 'sec_1');
+    const rep = service.getMembers().find((m) => m.id === 'rep_1')!;
+    expect(rep.phone).toBe('010-5555-7788');
+    expect(rep.phoneLast4).toBe('7788');
+    expect(rep.boundDeviceId).toBe('dev_sec');
   });
 
   it('binds an existing member from a second browser without replacing the first device id', async () => {

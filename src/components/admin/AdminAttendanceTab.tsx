@@ -17,7 +17,11 @@ export interface AdminAttendanceTabProps {
   setIsProfileModalOpen: (open: boolean) => void;
   handleOpenAddMemberModal: () => void;
   handleOpenEditMemberModal: (member: Member) => void;
-  handleSaveMemberProfile: (memberData: Member, historyItem?: MemberStatusHistory) => Promise<void>;
+  handleSaveMemberProfile: (
+    memberData: Member,
+    historyItem?: MemberStatusHistory,
+    historyItems?: MemberStatusHistory[]
+  ) => Promise<void>;
   handleDeleteMemberProfile: (memberId: string) => Promise<void>;
 }
 
