@@ -1,5 +1,6 @@
 import React from 'react';
 import { LEVEL_TIERS, type MemberLevelInfo } from '../../utils/memberProgress';
+import { LevelTierEmblem } from './LevelTierEmblem';
 
 export interface LevelLineageSheetProps {
   levelInfo: MemberLevelInfo;
@@ -13,6 +14,11 @@ export const LevelLineageSheet: React.FC<LevelLineageSheetProps> = ({
   onClose,
 }) => {
   const partText = (part || '').trim() || '단원';
+  const totalTiers = LEVEL_TIERS.length;
+  const isMaxLevel = levelInfo.nextMin === null;
+  const rangeLabel = isMaxLevel
+    ? `${levelInfo.minAttendance}회 이상`
+    : `${levelInfo.minAttendance}회 ~ ${levelInfo.nextMin}회`;
 
   return (
     <div
@@ -24,7 +30,7 @@ export const LevelLineageSheet: React.FC<LevelLineageSheetProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="profile-sheet-content">
+      <div className="profile-sheet-content level-lineage-sheet">
         <div className="profile-sheet-header">
           <h2 id="level-lineage-title" className="profile-sheet-title">
             내 레벨 계보
@@ -39,37 +45,56 @@ export const LevelLineageSheet: React.FC<LevelLineageSheetProps> = ({
           </button>
         </div>
 
-        {/* Current Level Summary Box */}
-        <div className="level-lineage-current-box">
-          <div className="level-lineage-current-header">
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-lavender-text)' }}>
-              현재 단계
-            </span>
-            {levelInfo.summaryText && (
-              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--brand-lavender-text)' }}>
-                {levelInfo.summaryText}
-              </span>
-            )}
+        {/* Current Level Hero Box */}
+        <div className={`level-lineage-current-box${isMaxLevel ? ' is-max' : ''}`}>
+          <div className="level-lineage-hero-top">
+            <div className={`level-lineage-hero-emblem${isMaxLevel ? ' is-max' : ''}`}>
+              <LevelTierEmblem level={levelInfo.level} size={24} />
+            </div>
+            <div className="level-lineage-hero-meta">
+              <div className="level-lineage-current-header">
+                <span className="level-lineage-step-label">
+                  {`현재 단계 · ${levelInfo.level}/${totalTiers}`}
+                </span>
+                <span className={`level-lineage-remaining-pill${isMaxLevel ? ' is-max' : ''}`}>
+                  {levelInfo.summaryText || '최고 단계 달성'}
+                </span>
+              </div>
+              <div className="level-lineage-current-title">
+                {`Lv.${levelInfo.level} ${levelInfo.name}`}
+              </div>
+            </div>
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)' }}>
-            {`Lv.${levelInfo.level} ${levelInfo.name}`}
-          </div>
-          <div className="profile-level-progress-bg" style={{ background: 'rgba(0,0,0,0.08)' }}>
+
+          <div className="level-lineage-progress-block">
             <div
-              className="profile-level-progress-bar"
-              style={{
-                width: `${levelInfo.progressPercent}%`,
-                background: 'var(--brand-lavender)',
-              }}
-            />
+              className="level-lineage-progress-track"
+              role="progressbar"
+              aria-valuenow={levelInfo.progressPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="현재 레벨 진행률"
+            >
+              <div
+                className={`level-lineage-progress-fill${isMaxLevel ? ' is-max' : ''}`}
+                style={{ width: `${levelInfo.progressPercent}%` }}
+              />
+            </div>
+            <div className="level-lineage-progress-meta">
+              <span>{rangeLabel}</span>
+              <span className="level-lineage-progress-pct">{`${levelInfo.progressPercent}%`}</span>
+            </div>
           </div>
         </div>
 
-        {/* 6 Tiers List */}
-        <div className="level-lineage-list">
-          {LEVEL_TIERS.map((tier) => {
+        {/* 6 Tiers Vertical Growth Timeline */}
+        <ol className="level-lineage-timeline" aria-label="레벨 성장 단계">
+          {LEVEL_TIERS.map((tier, idx) => {
             const isDone = levelInfo.level > tier.level;
             const isCurrent = levelInfo.level === tier.level;
+            const state = isDone ? 'done' : isCurrent ? 'current' : 'locked';
+            const isMaxTier = tier.nextMin === null;
+            const hasNext = idx < totalTiers - 1;
             const tierTitle = tier.titleTemplate.replace('{파트}', partText);
             const conditionText =
               tier.nextMin !== null
@@ -77,33 +102,54 @@ export const LevelLineageSheet: React.FC<LevelLineageSheetProps> = ({
                 : `${tier.min}회 이상 출석`;
 
             return (
-              <div
-                key={tier.level}
-                className={`level-lineage-item ${isCurrent ? 'current' : ''}`}
-              >
-                <div style={{ width: '40px', display: 'flex', justifyContent: 'center' }}>
-                  {isDone ? (
-                    <span className="level-lineage-badge done">달성</span>
-                  ) : isCurrent ? (
-                    <span className="level-lineage-badge current">지금</span>
-                  ) : (
-                    <span className="level-lineage-badge locked">○</span>
+              <li key={tier.level} className={`level-lineage-row ${state}`}>
+                <div className="level-lineage-rail" aria-hidden="true">
+                  <div
+                    className={`level-lineage-node ${state}${isMaxTier ? ' is-max' : ''}`}
+                  >
+                    <LevelTierEmblem level={tier.level} size={20} />
+                  </div>
+                  {hasNext && (
+                    <div
+                      className={`level-lineage-connector ${isDone ? 'is-done' : 'is-locked'}`}
+                    />
                   )}
                 </div>
 
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: isCurrent ? 700 : 600, color: 'var(--text-main)' }}>
-                    {`Lv.${tier.level} ${tierTitle}`}
+                <div
+                  className={`level-lineage-item ${state}${isMaxTier ? ' is-max' : ''}`}
+                >
+                  <div className="level-lineage-item-top">
+                    <div className="level-lineage-item-title">
+                      {`Lv.${tier.level} ${tierTitle}`}
+                    </div>
+                    <span
+                      className={`level-lineage-badge ${state}${isMaxTier && !isDone ? ' is-max' : ''}`}
+                    >
+                      {isDone ? '달성' : isCurrent ? '지금' : '예정'}
+                    </span>
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-sub)' }}>
-                    {conditionText}
+
+                  <div className="level-lineage-item-sub">
+                    <span>{conditionText}</span>
+                    {isCurrent && levelInfo.summaryText && (
+                      <span className="level-lineage-item-hint">
+                        {levelInfo.summaryText}
+                      </span>
+                    )}
+                    {isCurrent && isMaxTier && (
+                      <span className="level-lineage-item-hint is-max">
+                        최고 단계
+                      </span>
+                    )}
                   </div>
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </div>
     </div>
   );
 };
+
