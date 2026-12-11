@@ -102,24 +102,29 @@ describe('HomeTab Component (V3-03)', () => {
   });
 
   it('card 1 shows the voting button and the card corner label for today', () => {
-    const today = new Date();
-    const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(today);
-    vi.spyOn(sheetsService, 'getSchedulesForMember').mockReturnValue([
-      { ...mockSchedules[0], id: 'sch_today', date: dateStr, startTime: '23:00', endTime: '23:59' },
-    ]);
-    const html = renderToString(
-      <HomeTab
-        profile={mockProfile}
-        onNavigate={() => {}}
-        onOpenQRScanner={() => {}}
-        onOpenRSVP={() => {}}
-      />
-    );
-    expect(html).toContain('참석 투표하기');
-    expect(html).toContain('home-card-corner is-warning');
-    expect(html).toContain('투표 전');
-    expect(html).toContain('첫 댓글을 남겨 보세요');
-    expect(html).not.toContain('상세 보기');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-11T03:00:00Z')); // 12:00 KST (before 23:00 check-in window)
+      const dateStr = '2026-12-11';
+      vi.spyOn(sheetsService, 'getSchedulesForMember').mockReturnValue([
+        { ...mockSchedules[0], id: 'sch_today', date: dateStr, startTime: '23:00', endTime: '23:59' },
+      ]);
+      const html = renderToString(
+        <HomeTab
+          profile={mockProfile}
+          onNavigate={() => {}}
+          onOpenQRScanner={() => {}}
+          onOpenRSVP={() => {}}
+        />
+      );
+      expect(html).toContain('참석 투표하기');
+      expect(html).toContain('home-card-corner is-warning');
+      expect(html).toContain('투표 전');
+      expect(html).toContain('첫 댓글을 남겨 보세요');
+      expect(html).not.toContain('상세 보기');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('calendar check mark (V3-22: finalStatus는 한국어 값)', () => {
