@@ -510,7 +510,7 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
               className="btn-primary-large"
               disabled={isSubmitting}
             >
-              {isSubmitting ? '구글 시트에 회원 정보를 저장하는 중...' : '신규 등록하고 폰 인증하기'}
+              {isSubmitting ? '회원 정보를 저장하는 중...' : '신규 등록하고 폰 인증하기'}
             </button>
           </form>
         )}

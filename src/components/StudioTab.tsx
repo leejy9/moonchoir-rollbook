@@ -35,7 +35,6 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
   const [catalog, setCatalog] = useState(() => sheetsService.getPracticeCatalog());
   const programCards = sheetsService.getProgramCards();
   const config = sheetsService.getConfig();
-  const backendKind = sheetsService.getBackendKind();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
@@ -51,9 +50,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
 
   const todayStr = useMemo(() => getKSTDateString(), []);
 
-  // Remote catalog refresh on tab mount (Supabase mode only)
+  // Remote catalog refresh on tab mount
   useEffect(() => {
-    if (backendKind === 'gas') return;
     let isCancelled = false;
     sheetsService
       .refreshPracticeCatalog()
@@ -69,7 +67,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
     return () => {
       isCancelled = true;
     };
-  }, [backendKind]);
+  }, []);
 
   // Build performance scopes (V18)
   const scopes = useMemo(() => {
@@ -173,31 +171,6 @@ export const StudioTab: React.FC<StudioTabProps> = ({ onOpenScore, onOpenFullPla
     if (!selectedPieceId) return null;
     return catalog.pieces.find((p) => p.id === selectedPieceId) || null;
   }, [catalog.pieces, selectedPieceId]);
-
-  if (backendKind === 'gas') {
-    return (
-      <div className="tab-container studio-tab" style={{ padding: '24px 16px', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '12px', color: 'var(--text-main)' }}>
-          연습실
-        </h2>
-        <div
-          style={{
-            padding: '24px 16px',
-            backgroundColor: 'var(--bg-card)',
-            borderRadius: '8px',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-muted)',
-            fontSize: '14px',
-            lineHeight: 1.6,
-          }}
-        >
-          연습실 기능은 준비 중입니다.
-          <br />
-          음원 스트리밍 서비스 연동 후 제공될 예정입니다.
-        </div>
-      </div>
-    );
-  }
 
   // Piece Detail View
   if (selectedPiece) {

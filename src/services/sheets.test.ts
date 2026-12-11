@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member, RawAttendanceLog, RSVPVote } from '../types/rollbook';
 import { SheetsService, resetStorage } from './sheets';
-import { GasBackend } from './backend/gasBackend';
+import { createOfflineBackend } from './backend/testBackend';
 import { SupabaseBackend } from './backend/supabaseBackend';
 import { clearAllAdminTokens, getAdminToken } from './adminSession';
 import {
@@ -11,13 +11,15 @@ import {
   TEST_MOCK_PROGRAM_CARDS,
 } from './mockData';
 
+const createTestSupabaseBackend = () =>
+  new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'test-anon-key' });
+
 describe('Sheets Adapter & Attendance Reconciliation', () => {
   let service: SheetsService;
 
   beforeEach(() => {
     resetStorage();
-    service = new SheetsService();
-    service.updateConfig({ sheetsWebAppUrl: '' });
+    service = new SheetsService(createOfflineBackend());
     service.seedTestData({
       schedules: TEST_MOCK_SCHEDULES,
       logs: TEST_MOCK_LOGS,
@@ -27,7 +29,6 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
   });
 
   const addMemberConfirmed = async (member: Member): Promise<Member> => {
-    service.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/test' });
     vi.spyOn(service, 'sendToGoogleSheet').mockResolvedValue({ success: true });
     return service.addMember(member);
   };
@@ -101,8 +102,8 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
     expect(service.getProgramCards()).toContainEqual(originalCard);
   });
 
-  it('does not report success when the Sheets response is not valid JSON', async () => {
-    service.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/test' });
+  it('does not report success when the server response is not valid JSON', async () => {
+    service.setBackend(createTestSupabaseBackend());
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('invalid JSON', { status: 200 }));
 
     await expect(
@@ -110,31 +111,35 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
     ).resolves.toMatchObject({ success: false });
   });
 
-  it('checks administrator PIN against the server without downloading sheet data', async () => {
-    service.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/test' });
+  it('checks administrator PIN against the server without downloading full snapshot', async () => {
+    service.setBackend(createTestSupabaseBackend());
+    const token = 'a'.repeat(64);
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ success: true, message: '관리자 PIN 확인 완료' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      new Response(
+        JSON.stringify({
+          success: true,
+          message: '관리자 PIN 확인 완료',
+          data: { token, tier: 'admin' },
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      )
     );
 
     await service.verifyAdminPin('8642');
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://script.google.com/test',
+      'https://test.supabase.co/rest/v1/rpc/fn_verify_admin_pin',
       expect.objectContaining({
-        body: JSON.stringify({
-          action: 'VERIFY_ADMIN_PIN',
-          data: { pin: '8642' },
-          payload: { pin: '8642' },
-        }),
+        body: JSON.stringify({ p_pin: '8642' }),
       })
     );
+    clearAllAdminTokens();
   });
 
-  it('persists config locally only after Sheets confirms the update', async () => {
-    service.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/test' });
+  it('persists config locally only after server confirms the update', async () => {
     const sendSpy = vi.spyOn(service, 'sendToGoogleSheet').mockResolvedValue({
       success: true,
       message: '환경설정 저장 완료',
@@ -142,31 +147,20 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
 
     await service.saveConfigConfirmed({ adminPin: '8642' });
 
-    expect(sendSpy).toHaveBeenCalledWith(
-      'SAVE_CONFIG',
-      { config: { adminPin: '8642' } },
-      'https://script.google.com/test'
-    );
+    expect(sendSpy).toHaveBeenCalledWith('SAVE_CONFIG', { config: { adminPin: '8642' } });
     expect(service.getConfig().adminPin).toBe('8642');
   });
 
-  it('saves a changed Web App URL through the currently configured endpoint', async () => {
-    service.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/old' });
+  it('persists updated lateGraceMinutes after server confirmation', async () => {
     const sendSpy = vi.spyOn(service, 'sendToGoogleSheet').mockResolvedValue({
       success: true,
       message: '환경설정 저장 완료',
     });
 
-    await service.saveConfigConfirmed({
-      sheetsWebAppUrl: 'https://script.google.com/new',
-    });
+    await service.saveConfigConfirmed({ lateGraceMinutes: 15 });
 
-    expect(sendSpy).toHaveBeenCalledWith(
-      'SAVE_CONFIG',
-      { config: { sheetsWebAppUrl: 'https://script.google.com/new' } },
-      'https://script.google.com/old'
-    );
-    expect(service.getConfig().sheetsWebAppUrl).toBe('https://script.google.com/new');
+    expect(sendSpy).toHaveBeenCalledWith('SAVE_CONFIG', { config: { lateGraceMinutes: 15 } });
+    expect(service.getConfig().lateGraceMinutes).toBe(15);
   });
 
   it('does not change the local config when Sheets rejects a setting update', async () => {
@@ -354,13 +348,14 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
       }
     };
 
+    service.setBackend(createTestSupabaseBackend());
     globalThis.fetch = (async () => ({
       ok: true,
       json: async () => mockApiResponse,
     })) as unknown as typeof fetch;
 
     try {
-      const result = await service.fetchRemoteData('https://script.google.com/macros/s/TEST/exec');
+      const result = await service.fetchRemoteData();
       expect(result.success).toBe(true);
       expect(result.count?.members).toBe(1);
       expect(service.getMembers()[0].name).toBe('원격대원');
@@ -372,6 +367,7 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
 
   it('normalizes string config values from the server snapshot (late grace "15" becomes 15)', async () => {
     const originalFetch = globalThis.fetch;
+    service.setBackend(createTestSupabaseBackend());
     const mockApiResponse = {
       success: true,
       data: {
@@ -384,7 +380,7 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
     };
     globalThis.fetch = (async () => ({ ok: true, json: async () => mockApiResponse })) as unknown as typeof fetch;
     try {
-      await service.fetchRemoteData('https://script.google.com/macros/s/TEST/exec');
+      await service.fetchRemoteData();
       expect(service.getConfig().lateGraceMinutes).toBe(15);
       expect(service.getConfig().customParts).toEqual(['소프라노', '테너']);
     } finally {
@@ -614,50 +610,143 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
     expect(service.getSchedules()).toContainEqual(schedule);
   });
 
-  it('allows several browsers per member and keeps the first bound device id', async () => {
+  it('allows unbindMemberDevice and subsequent bindExistingMember rebinding', async () => {
     const memberId = 'mem_s01'; // 김하은
     const device1 = 'device_uuid_phone_1';
     const device2 = 'device_uuid_phone_2';
     const sendSpy = vi.spyOn(service, 'sendToGoogleSheet');
 
-    // 1st device binding: sheet stores it
     sendSpy.mockResolvedValueOnce({ success: true, boundDeviceId: device1 });
-    const bound = await service.bindMemberDevice(memberId, device1);
+    const bound = await service.bindExistingMember(memberId, device1, '010-1111-1234', '1234');
     expect(bound.boundDeviceId).toBe(device1);
     expect(bound.boundDeviceAt).toBeTruthy();
 
-    // 2nd browser: accepted, sheet keeps the first device id and the cache follows the sheet
-    sendSpy.mockResolvedValueOnce({ success: true, boundDeviceId: device1 });
-    const second = await service.bindMemberDevice(memberId, device2);
-    expect(second.boundDeviceId).toBe(device1);
-    expect(second.boundDeviceAt).toBe(bound.boundDeviceAt);
-
-    // Admin reset still clears the reference value; a later browser can fill it again
     sendSpy.mockResolvedValueOnce({ success: true });
     await service.unbindMemberDevice(memberId);
     expect(service.getMembers().find((m) => m.id === memberId)?.boundDeviceId).toBeUndefined();
 
     sendSpy.mockResolvedValueOnce({ success: true, boundDeviceId: device2 });
-    const rebound = await service.bindMemberDevice(memberId, device2);
+    const rebound = await service.bindExistingMember(memberId, device2, '010-1111-1234', '1234');
     expect(rebound.boundDeviceId).toBe(device2);
   });
 
-  it('does not touch the cached device binding when the server request fails', async () => {
-    const memberId = 'mem_s01';
-    const member = service.getMembers().find((m) => m.id === memberId)!;
-    const sendSpy = vi.spyOn(service, 'sendToGoogleSheet').mockResolvedValue({
-      success: false,
-      message: '시트 통신 실패',
+  it('persists both period change and [자동복귀] historyItems through updateMember', async () => {
+    const onlineService = new SheetsService(
+      new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'test-anon-key' })
+    );
+    const sendSpy = vi.spyOn(onlineService, 'sendToGoogleSheet').mockResolvedValue({ success: true });
+    const member: Member = {
+      id: 'mem_auto_ret',
+      name: '김복귀',
+      part: '소프라노',
+      phoneLast4: '1234',
+      role: 'MEMBER',
+      status: 'ACTIVE',
+      createdAt: '2026-01-01T00:00:00+09:00',
+      joinedAt: '2026-01-01',
+      memberStatus: '정단원',
+      statusHistory: [
+        {
+          id: 'h_init',
+          memberId: 'mem_auto_ret',
+          status: '정단원',
+          part: '소프라노',
+          startDate: '2026-01-01',
+          endDate: '2999-12-31',
+          reason: '초기',
+          createdAt: '2026-01-01 00:00:00',
+        },
+      ],
+    };
+    onlineService.seedTestData({ members: [member], schedules: [], logs: [], rsvpVotes: [] });
+
+    const h1 = {
+      id: 'h_leave',
+      memberId: 'mem_auto_ret',
+      status: '휴단원' as const,
+      part: '소프라노' as const,
+      startDate: '2026-12-01',
+      endDate: '2027-02-28',
+      reason: '휴단',
+      createdAt: '2026-12-01 00:00:00',
+    };
+    const h2 = {
+      id: 'h_return',
+      memberId: 'mem_auto_ret',
+      status: '정단원' as const,
+      part: '소프라노' as const,
+      startDate: '2027-03-01',
+      endDate: '2999-12-31',
+      reason: '[자동복귀]',
+      createdAt: '2026-12-01 00:00:00',
+    };
+
+    const updated = await onlineService.updateMember('mem_auto_ret', { memberStatus: '휴단원' }, h1, [h1, h2]);
+    expect(updated.statusHistory?.find((h) => h.id === 'h_init')?.endDate).toBe('2026-11-30');
+    expect(updated.statusHistory?.find((h) => h.id === 'h_leave')?.endDate).toBe('2027-02-28');
+    expect(updated.statusHistory?.find((h) => h.id === 'h_return')?.startDate).toBe('2027-03-01');
+    expect(sendSpy).toHaveBeenCalledWith(
+      'UPDATE_MEMBER',
+      expect.objectContaining({
+        id: 'mem_auto_ret',
+        historyItem: h1,
+        historyItems: [h1, h2],
+      })
+    );
+  });
+
+  it('reads server-returned id from result.data.id in savePracticePiece and savePracticeTrack', async () => {
+    const sendSpy = vi.spyOn(service, 'sendToGoogleSheet');
+    sendSpy.mockResolvedValueOnce({
+      success: true,
+      data: { success: true, id: 'piece_srv_1' },
+    });
+    const piece = await service.savePracticePiece({ title: '서버ID곡' });
+    expect(piece.id).toBe('piece_srv_1');
+
+    sendSpy.mockResolvedValueOnce({
+      success: true,
+      data: { success: true, id: 'track_srv_1' },
+    });
+    const track = await service.savePracticeTrack({ pieceId: 'piece_srv_1', label: '합창 MR' });
+    expect(track.id).toBe('track_srv_1');
+  });
+
+  it('carries over phoneLast4 when merging secondary into canonical with unset 0000', async () => {
+    service.seedTestData({
+      members: [
+        {
+          id: 'rep_1',
+          name: '김병합',
+          part: '테너',
+          phoneLast4: '0000',
+          phone: '',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01T00:00:00+09:00',
+        },
+        {
+          id: 'sec_1',
+          name: '김병합',
+          part: '테너',
+          phoneLast4: '7788',
+          phone: '010-5555-7788',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          createdAt: '2026-01-02T00:00:00+09:00',
+          boundDeviceId: 'dev_sec',
+        },
+      ],
+      schedules: [],
+      logs: [],
+      rsvpVotes: [],
     });
 
-    await expect(service.bindMemberDevice(memberId, 'device_second')).rejects.toThrow('시트 통신 실패');
-    expect(sendSpy).toHaveBeenCalledWith('BIND_DEVICE', {
-      memberId,
-      deviceId: 'device_second',
-    });
-    expect(service.getMembers().find((m) => m.id === memberId)?.boundDeviceId).toBe(
-      member.boundDeviceId
-    );
+    await service.mergeDuplicateMembers('rep_1', 'sec_1');
+    const rep = service.getMembers().find((m) => m.id === 'rep_1')!;
+    expect(rep.phone).toBe('010-5555-7788');
+    expect(rep.phoneLast4).toBe('7788');
+    expect(rep.boundDeviceId).toBe('dev_sec');
   });
 
   it('binds an existing member from a second browser without replacing the first device id', async () => {
@@ -901,13 +990,14 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
       }
     };
 
+    service.setBackend(createTestSupabaseBackend());
     globalThis.fetch = (async () => ({
       ok: true,
       json: async () => mockApiResponse,
     })) as unknown as typeof fetch;
 
     try {
-      await service.fetchRemoteData('https://script.google.com/macros/s/TEST/exec');
+      await service.fetchRemoteData();
 
       const votes = service.getRSVPVotes('sch_test_canon');
       expect(votes.length).toBe(1);
@@ -1329,6 +1419,7 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
       } as Response)
     );
 
+    service.setBackend(createTestSupabaseBackend());
     await service.fetchRemoteData();
 
     const members = service.getMembers();
@@ -1894,12 +1985,12 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
     });
 
     it('rejects formerly hardcoded fallback PINs when the server cannot be reached', async () => {
-      const gasService = new SheetsService(new GasBackend(() => ''));
-      gasService.updateConfig({ sheetsWebAppUrl: '' });
+      const supaService = new SheetsService(createTestSupabaseBackend());
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
       for (const pin of ['1004', '1234', '2315', '2325']) {
-        await expect(gasService.verifyAdminPin(pin)).rejects.toThrow();
-        await expect(gasService.verifySuperAdminPin(pin)).rejects.toThrow();
+        await expect(supaService.verifyAdminPin(pin)).rejects.toThrow();
+        await expect(supaService.verifySuperAdminPin(pin)).rejects.toThrow();
       }
     });
 
@@ -1969,17 +2060,11 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
       expect(supaService.canSync()).toBe(true);
     });
 
-    it('isBackendActive and canSync reflect sheetsWebAppUrl presence for GasBackend', () => {
-      const gasBackend = new GasBackend(() => '');
-      const gasService = new SheetsService(gasBackend);
-      gasService.updateConfig({ sheetsWebAppUrl: '' });
+    it('isBackendActive and canSync reflect offline backend state', () => {
+      const offlineService = new SheetsService(createOfflineBackend());
 
-      expect(gasService.isBackendActive()).toBe(false);
-      expect(gasService.canSync()).toBe(false);
-
-      gasService.updateConfig({ sheetsWebAppUrl: 'https://script.google.com/test' });
-      expect(gasService.isBackendActive()).toBe(true);
-      expect(gasService.canSync()).toBe(true);
+      expect(offlineService.isBackendActive()).toBe(false);
+      expect(offlineService.canSync()).toBe(false);
     });
 
     it('Supabase backend fetches remote snapshot without requiring sheetsWebAppUrl', async () => {
@@ -2021,28 +2106,12 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
 
       expect(callActionSpy).toHaveBeenCalledWith(
         'RECORD_ATTENDANCE',
-        expect.objectContaining({ id: 'log_supa_1', checkInPin: '1234' }),
-        ''
+        expect.objectContaining({ id: 'log_supa_1', checkInPin: '1234' })
       );
     });
   });
 
   describe('Practice Catalog & Media Management (P2a-04)', () => {
-    it('refreshPracticeCatalog returns empty catalog in GAS mode without making network requests', async () => {
-      const gasBackend = new GasBackend(() => 'https://script.google.com/test');
-      const gasService = new SheetsService(gasBackend);
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      const catalog = await gasService.refreshPracticeCatalog();
-      expect(catalog).toEqual({
-        pieces: [],
-        tracks: [],
-        programPieces: [],
-        performances: [],
-        performancePieces: [],
-      });
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
 
     it('refreshPracticeCatalog updates and caches catalog in Supabase mode', async () => {
       const supaBackend = new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'anon-key' });
@@ -2169,11 +2238,7 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
       );
     });
 
-    it('getMediaUsage parses usage stats on Supabase and returns null on gas backend', async () => {
-      const gasBackend = new GasBackend(() => 'https://script.google.com/test');
-      const gasService = new SheetsService(gasBackend);
-      expect(await gasService.getMediaUsage()).toBeNull();
-
+    it('getMediaUsage parses usage stats on Supabase', async () => {
       const supaBackend = new SupabaseBackend({ url: 'https://test.supabase.co', anonKey: 'anon-key' });
       const supaService = new SheetsService(supaBackend);
       vi.spyOn(supaService, 'sendToGoogleSheet').mockResolvedValue({

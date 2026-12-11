@@ -52,16 +52,13 @@ export function resolveScheduleLocationFromPresets(
   };
 }
 
-export function serializeScheduleForSheet(schedule: Schedule): Record<string, unknown> {
-  return {
-    ...schedule,
-    targetParts: Array.isArray(schedule.targetParts)
-      ? schedule.targetParts.join(',')
-      : schedule.targetParts || '',
-    targetMemberIds: Array.isArray(schedule.targetMemberIds)
-      ? schedule.targetMemberIds.join(',')
-      : schedule.targetMemberIds || '',
-  };
+function toOptionalNumber(val: unknown): number | undefined {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
 }
 
 export function parseRemoteMembers(
@@ -115,6 +112,7 @@ export function parseRemoteMembers(
 
 export function parseRemoteSchedules(rawSchedules: Schedule[]): Schedule[] {
   return rawSchedules.map((s) => {
+    const raw = s as unknown as Record<string, unknown>;
     const normalizedDate = s.date ? normalizeDateToYYYYMMDD(s.date) : s.date;
     let startTime = s.startTime || '19:30';
     let endTime = s.endTime || '21:30';
@@ -132,14 +130,14 @@ export function parseRemoteSchedules(rawSchedules: Schedule[]): Schedule[] {
         endTime = kst.toISOString().slice(11, 16);
       }
     }
-    const rawParts = (s as unknown as Record<string, unknown>).targetParts;
+    const rawParts = raw.targetParts;
     const targetParts =
       typeof rawParts === 'string'
         ? (rawParts.split(',').map((p: string) => p.trim()).filter(Boolean) as PartType[])
         : Array.isArray(rawParts)
         ? (rawParts as PartType[])
         : undefined;
-    const rawMembers = (s as unknown as Record<string, unknown>).targetMemberIds;
+    const rawMembers = raw.targetMemberIds;
     const targetMemberIds =
       typeof rawMembers === 'string'
         ? rawMembers.split(',').map((id: string) => id.trim()).filter(Boolean)
@@ -157,19 +155,25 @@ export function parseRemoteSchedules(rawSchedules: Schedule[]): Schedule[] {
 
     const isCancelled =
       s.isCancelled === true ||
-      String((s as unknown as Record<string, unknown>).isCancelled).toUpperCase() === 'TRUE';
+      String(raw.isCancelled).toUpperCase() === 'TRUE';
     const isArchived =
       s.isArchived === true ||
-      String((s as unknown as Record<string, unknown>).isArchived).toUpperCase() === 'TRUE';
+      String(raw.isArchived).toUpperCase() === 'TRUE';
 
-    const rawVisibility = String((s as unknown as Record<string, unknown>).visibility ?? '').trim().toUpperCase();
+    const rawVisibility = String(raw.visibility ?? '').trim().toUpperCase();
     const visibility: ScheduleVisibility = rawVisibility === 'TARGETS_ONLY' ? 'TARGETS_ONLY' : 'ALL';
+    const targetLat = toOptionalNumber(raw.targetLat ?? raw.latitude);
+    const targetLon = toOptionalNumber(raw.targetLon ?? raw.longitude);
+    const radiusMeters = toOptionalNumber(raw.radiusMeters);
 
     return {
       ...s,
       date: normalizedDate,
       startTime,
       endTime,
+      targetLat,
+      targetLon,
+      ...(radiusMeters !== undefined ? { radiusMeters } : {}),
       visibility,
       targetAudienceType,
       targetParts,

@@ -87,13 +87,6 @@ class SeenStateStore {
     aliasIds: string[],
     lastSyncedAt: number
   ): Promise<void> {
-    if (sheetsService.getBackendKind() !== 'supabase') {
-      if (this.status !== 'notReady') {
-        this.reset();
-      }
-      return;
-    }
-
     if (!canonicalId || lastSyncedAt <= 0) return;
 
     if (this.currentCanonicalId !== canonicalId) {
@@ -174,10 +167,6 @@ class SeenStateStore {
     }
     if (this.status === 'ready') {
       this.rebuildSnapshot();
-    }
-
-    if (sheetsService.getBackendKind() !== 'supabase') {
-      return false;
     }
 
     const ok = await sheetsService.markSeen(canonicalId, items);

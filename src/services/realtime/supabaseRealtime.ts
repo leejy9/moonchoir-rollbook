@@ -572,6 +572,10 @@ export function startSupabaseRealtime(
   config?: SupabaseRealtimeConfig,
   service: SheetsService = sheetsService
 ): SupabaseRealtimeClient | null {
+  if (!config && typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') {
+    return null;
+  }
+
   if (activeClient) {
     activeClient.checkAndReconnect();
     return activeClient;

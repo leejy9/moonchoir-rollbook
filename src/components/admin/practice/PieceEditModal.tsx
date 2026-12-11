@@ -334,6 +334,9 @@ export const PieceEditModal: React.FC<PieceEditModalProps> = ({
             if (isNew) {
               setStagedTracks((prev) => [...prev, { id: `staged_yt_${Date.now()}`, kind: 'youtube', label: ytTitle, url: ytUrl }]);
             } else if (currentPiece.id) {
+              const existingTrack = youtubeModal.id
+                ? (catalog.tracks || []).find((t) => t.id === youtubeModal.id)
+                : undefined;
               await sheetsService.savePracticeTrack({
                 id: youtubeModal.id,
                 pieceId: currentPiece.id,
@@ -341,7 +344,7 @@ export const PieceEditModal: React.FC<PieceEditModalProps> = ({
                 kind: '참고영상',
                 source: 'youtube',
                 url: ytUrl,
-                orderIndex: pieceTracks.length,
+                orderIndex: existingTrack?.orderIndex ?? pieceTracks.length,
               });
               onSaved();
             }

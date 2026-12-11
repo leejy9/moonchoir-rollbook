@@ -76,7 +76,6 @@ export const CommentReactions: React.FC<CommentReactionsProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isSupabase = sheetsService.getBackendKind() === 'supabase';
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -100,7 +99,6 @@ export const CommentReactions: React.FC<CommentReactionsProps> = ({
   }, []);
 
   const handleToggle = async (emoji: ReactionEmoji) => {
-    if (!isSupabase) return;
     setErrorMsg('');
     const ok = await sheetsService.toggleReaction({
       commentId,
@@ -121,10 +119,6 @@ export const CommentReactions: React.FC<CommentReactionsProps> = ({
     return bucket && bucket.memberAt.size > 0;
   });
 
-  if (!isSupabase && activeChips.length === 0) {
-    return null;
-  }
-
   return (
     <div className="rxn-wrap" ref={wrapRef}>
       <div className="rxn-row">
@@ -137,15 +131,14 @@ export const CommentReactions: React.FC<CommentReactionsProps> = ({
               emoji={emoji}
               count={bucket.memberAt.size}
               isMine={isMine}
-              disabled={!isSupabase}
+              disabled={false}
               onToggle={() => void handleToggle(emoji)}
               onLongPress={() => onOpenReactors(emoji)}
             />
           );
         })}
 
-        {isSupabase && (
-          <div className="rxn-add-anchor">
+        <div className="rxn-add-anchor">
             <button
               type="button"
               className="rxn-add-btn"
@@ -178,7 +171,6 @@ export const CommentReactions: React.FC<CommentReactionsProps> = ({
               </div>
             )}
           </div>
-        )}
       </div>
 
       {errorMsg && (

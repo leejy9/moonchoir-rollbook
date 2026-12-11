@@ -224,20 +224,6 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
     expect(emojiRegex.test(html)).toBe(false);
   });
 
-  it('renders "준비 중" notice in GAS backend mode and does not fetch', () => {
-    vi.spyOn(sheetsService, 'getBackendKind').mockReturnValue('gas');
-    const refreshSpy = vi.spyOn(sheetsService, 'refreshPracticeCatalog');
-
-    const html = renderToString(
-      <AudioPlayerProvider>
-        <StudioTab />
-      </AudioPlayerProvider>
-    ).replace(/<!-- -->/g, '');
-
-    expect(html).toContain('연습실 기능은 준비 중입니다');
-    expect(refreshSpy).not.toHaveBeenCalled();
-  });
-
   describe('Play All ("전체 재생") button (V25, §3-1, §3-3-1)', () => {
     it('displays "전체 재생" button when scope is a performance with representative audio tracks', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');

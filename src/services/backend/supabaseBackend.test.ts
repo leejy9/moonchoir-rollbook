@@ -191,7 +191,7 @@ describe('SupabaseBackend', () => {
       });
     });
 
-    it('normalizes BATCH_UPDATE_SCHEDULES ids and updates into schedules array', async () => {
+    it('normalizes BATCH_UPDATE_SCHEDULES ids and updates into schedules array without injecting omitted array keys', async () => {
       const backend = new SupabaseBackend(mockConfig);
       setAdminToken('admin', 'a'.repeat(64));
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(okResponse());
@@ -204,11 +204,82 @@ describe('SupabaseBackend', () => {
       const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
       expect(body.p_payload).toEqual({
         schedules: [
-          { id: 's1', category: '정기연습', targetParts: ['테너', '베이스'], targetMemberIds: [] },
-          { id: 's2', category: '정기연습', targetParts: ['테너', '베이스'], targetMemberIds: [] },
+          { id: 's1', category: '정기연습', targetParts: ['테너', '베이스'] },
+          { id: 's2', category: '정기연습', targetParts: ['테너', '베이스'] },
         ],
         adminToken: 'a'.repeat(64),
       });
+    });
+
+    it('preserves omitted targetParts/targetMemberIds on partial BATCH_UPDATE_SCHEDULES and UPDATE_SCHEDULE', async () => {
+      const backend = new SupabaseBackend(mockConfig);
+      setAdminToken('admin', 'a'.repeat(64));
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(okResponse()));
+
+      await backend.callAction('BATCH_UPDATE_SCHEDULES', {
+        ids: ['s1'],
+        updates: { isArchived: true, programId: '' },
+      });
+      const batchBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+      expect(batchBody.p_payload.schedules[0]).toEqual({
+        id: 's1',
+        isArchived: true,
+        programId: '',
+      });
+      expect('targetParts' in batchBody.p_payload.schedules[0]).toBe(false);
+      expect('targetMemberIds' in batchBody.p_payload.schedules[0]).toBe(false);
+
+      await backend.callAction('UPDATE_SCHEDULE', { id: 's1', description: '' });
+      const singleBody = JSON.parse(String(fetchSpy.mock.calls[1][1]?.body));
+      expect('targetParts' in singleBody.p_payload).toBe(false);
+      expect('targetMemberIds' in singleBody.p_payload).toBe(false);
+      expect(singleBody.p_payload.description).toBe('');
+    });
+
+    it('flattens nested { member, deviceId } payload for REGISTER_AND_BIND_MEMBER', async () => {
+      clearAllAdminTokens();
+      const backend = new SupabaseBackend(mockConfig);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(okResponse());
+
+      await backend.callAction('REGISTER_AND_BIND_MEMBER', {
+        member: {
+          id: 'mem_new_1',
+          name: '김신규',
+          part: '테너',
+          phone: '010-1234-5678',
+          phoneLast4: '5678',
+          role: 'MEMBER',
+        },
+        deviceId: 'dev_top',
+      });
+
+      const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+      expect(body.p_payload).toMatchObject({
+        id: 'mem_new_1',
+        name: '김신규',
+        part: '테너',
+        phone: '010-1234-5678',
+        phoneLast4: '5678',
+        deviceId: 'dev_top',
+      });
+      expect('member' in body.p_payload).toBe(false);
+    });
+
+    it('parses and logs HTTP 400 error payload without throwing when response lacks text()', async () => {
+      const backend = new SupabaseBackend(mockConfig);
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: '23502', message: 'null value in column "name"' }), {
+          status: 400,
+        })
+      );
+
+      const res = await backend.callAction('REGISTER_AND_BIND_MEMBER', { name: '' });
+      expect(res.success).toBe(false);
+      expect(res.message).toBe('Supabase 통신 오류 (HTTP 400)');
+      expect(res.code).toBe('23502');
+      expect(res.data).toEqual({ code: '23502', message: 'null value in column "name"' });
+      expect(errSpy).toHaveBeenCalled();
     });
   });
 

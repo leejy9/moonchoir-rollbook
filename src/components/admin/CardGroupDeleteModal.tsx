@@ -107,7 +107,7 @@ export const CardGroupDeleteModal: React.FC<CardGroupDeleteModalProps> = ({
                 🔥 카드 및 소속 일정({cardGroupToDelete.schedules.length}개) 모두 일괄 삭제 (권장)
               </span>
               <span style={{ fontSize: '11px', color: '#B91C1C', fontWeight: 400 }}>
-                구글 시트의 [일정카드] 및 [일정] 탭에서 모두 삭제되어 카드가 완전히 제거됩니다.
+                서버의 일정카드 및 소속 일정에서 모두 삭제되어 카드가 완전히 제거됩니다.
               </span>
             </button>
 
@@ -137,7 +137,7 @@ export const CardGroupDeleteModal: React.FC<CardGroupDeleteModalProps> = ({
                     if (target.schedules.length > 0) {
                       await sheetsService.batchUpdateSchedules(
                         target.schedules.map((s) => s.id),
-                        { programId: undefined }
+                        { programId: '' }
                       );
                     }
                     onSetSuccessMsg(

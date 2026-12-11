@@ -149,8 +149,8 @@ export function useScheduleAdmin({
               childSchedules.map((s) => s.id),
               {
                 targetAudienceType: cardData.targetAudienceType,
-                targetParts: cardData.targetParts,
-                targetMemberIds: cardData.targetMemberIds,
+                targetParts: cardData.targetParts ?? [],
+                targetMemberIds: cardData.targetMemberIds ?? [],
               }
             );
           }

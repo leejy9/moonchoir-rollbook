@@ -308,16 +308,19 @@ export const AdminMatrixGrid: React.FC<AdminMatrixGridProps> = ({
           adminNote: customNote || '관리자 지각 처리',
         });
       } else if (targetStatus === '사유결석') {
-        await sheetsService.submitRSVP({
-          id: `vote_admin_${Date.now()}`,
-          scheduleId: schedule.id,
-          memberId: member.id,
-          memberName: member.name,
-          part: member.part,
-          status: 'ABSENT',
-          reason: customNote || '관리자 지정 사유결석',
-          timestamp: getKSTTimestampString(),
-        });
+        await sheetsService.submitRSVP(
+          {
+            id: `vote_admin_${Date.now()}`,
+            scheduleId: schedule.id,
+            memberId: member.id,
+            memberName: member.name,
+            part: member.part,
+            status: 'ABSENT',
+            reason: customNote || '관리자 지정 사유결석',
+            timestamp: getKSTTimestampString(),
+          },
+          { isAdmin: true }
+        );
       } else if (targetStatus === '결석') {
         // 관리자 결석/노쇼 처리
         await sheetsService.addCheckInLog({

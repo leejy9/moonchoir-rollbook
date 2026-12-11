@@ -17,7 +17,11 @@ interface MemberProfileModalProps {
   member: Member | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updated: Member, historyItem?: MemberStatusHistory) => Promise<void>;
+  onSave: (
+    updated: Member,
+    historyItem?: MemberStatusHistory,
+    historyItems?: MemberStatusHistory[]
+  ) => Promise<void>;
   onDelete?: (memberId: string) => Promise<void>;
   schedules?: Schedule[];
   logs?: RawAttendanceLog[];
@@ -273,6 +277,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
     const finalPart = isCustomPart ? (customPartInput.trim() || '기타') : formData.part;
 
     let newHistoryItem: MemberStatusHistory | undefined;
+    let pendingHistoryItems: MemberStatusHistory[] = [];
     let currentHistories = formData.statusHistory ? [...formData.statusHistory] : [];
     const isStatusChanged = formData.memberStatus !== initialData.memberStatus;
     const isPartChanged = finalPart !== initialData.part;
@@ -290,6 +295,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
         return h;
       });
 
+      const newHistoryItems: MemberStatusHistory[] = [];
       newHistoryItem = {
         id: `hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         memberId: formData.id,
@@ -301,6 +307,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
         createdAt: getKSTTimestampString(),
       };
       currentHistories.push(newHistoryItem);
+      newHistoryItems.push(newHistoryItem);
 
       // 기간이 명시적으로 종료되는 경우: 기간 종료 익일부로 기존 상태(예: 정단원)로의 자동 복귀 이력도 함께 생성
       if (targetEnd < '2999-12-31') {
@@ -317,7 +324,9 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
           createdAt: getKSTTimestampString(),
         };
         currentHistories.push(returnItem);
+        newHistoryItems.push(returnItem);
       }
+      pendingHistoryItems = newHistoryItems;
     } else if (isStatusChanged || isPartChanged) {
       // 2. 토글이 꺼져 있어도 상태나 파트가 변경된 경우: DB기록에는 항상 100% 무조건 누적 저장!
       // 과거의 무한 열린 이력(2999-12-31)이 미래 일정을 가로막지 않도록 어제 날짜로 자동 마감하고 새 상태 등록
@@ -342,6 +351,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
         createdAt: getKSTTimestampString(),
       };
       currentHistories.push(newHistoryItem);
+      pendingHistoryItems = [newHistoryItem];
     }
 
     const updatedMember: Member = {
@@ -357,7 +367,11 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
     try {
       setIsSubmitting(true);
       setErrorMessage('');
-      await onSave(updatedMember, newHistoryItem);
+      await onSave(
+        updatedMember,
+        newHistoryItem,
+        pendingHistoryItems.length > 0 ? pendingHistoryItems : undefined
+      );
       onClose();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
@@ -864,7 +878,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
               <p className="delete-confirm-text">
                 정말로 <strong>{formData.name}</strong> 단원을 명부에서 삭제하시겠습니까?
                 <br />
-                구글 스프레드시트 단원명부 행도 함께 삭제됩니다.
+                서버 단원명부 정보도 함께 삭제됩니다.
               </p>
               <div className="delete-confirm-btn-row">
                 <button

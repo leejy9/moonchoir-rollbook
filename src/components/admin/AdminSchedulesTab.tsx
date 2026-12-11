@@ -850,7 +850,7 @@ export const AdminSchedulesTab: React.FC<AdminSchedulesTabProps> = ({
                   members={members}
                   programCards={programCards}
                   onAssignProgramCard={async (scheduleId, cardId) => {
-                    await sheetsService.updateSchedule(scheduleId, { programId: cardId });
+                    await sheetsService.updateSchedule(scheduleId, { programId: cardId ?? '' });
                     const cardTitle = cardId
                       ? programCards.find((c) => c.id === cardId)?.title || '선택한 카드'
                       : '단일 일정(카드 해제)';

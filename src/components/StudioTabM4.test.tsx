@@ -254,7 +254,7 @@ describe('StudioTab M4 - Play All Click Integration', () => {
     vi.spyOn(sheetsService, 'getProgramCards').mockReturnValue(mockProgramCards);
     vi.spyOn(sheetsService, 'getSchedules').mockReturnValue(mockSchedules);
     vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(mockCatalog);
-    vi.spyOn(sheetsService, 'getBackendKind').mockReturnValue('supabase');
+    vi.spyOn(sheetsService, 'refreshPracticeCatalog').mockResolvedValue(mockCatalog);
   });
 
   afterEach(() => {

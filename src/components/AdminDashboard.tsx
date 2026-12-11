@@ -246,16 +246,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-          <a
-            href="https://docs.google.com/spreadsheets/d/1VYT0HgsrR82ORbd4bxq8doVXvyBvwobgIv3kjE3flX8/edit"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-open-sheet-header"
-            title="구글 스프레드시트 열기"
-            style={{ whiteSpace: 'nowrap' }}
-          >
-            시트 ↗
-          </a>
           <button
             type="button"
             className="btn-logout"
