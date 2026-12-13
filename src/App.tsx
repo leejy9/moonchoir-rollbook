@@ -407,7 +407,10 @@ function MainApp() {
 
   // Phase 1 DB 미적용 환경(hasPin === undefined)에서는 알림을 띄우지 않는다.
   const needsPinSetup = Boolean(
-    isBound && hasConfirmedRosterSync && activityModel.currentMember.hasPin === false
+    isBound &&
+      hasConfirmedRosterSync &&
+      (activityModel.currentMember.hasPin === false ||
+        activityModel.currentMember.pinMustReset === true)
   );
   const showPinSetupBanner =
     needsPinSetup &&

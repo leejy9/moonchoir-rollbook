@@ -27,6 +27,7 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
   }>({});
 
   const isAuthEnforced = sheetsService.getConfig().memberAuthEnforced === 'true';
+  const effectiveMode: AuthMode = isAuthEnforced && mode === 'LEGACY' ? 'LOGIN' : mode;
 
   const handleSwitchToClaim = (prefill?: {
     name?: string;
@@ -55,20 +56,20 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
           />
           <div className="modal-badge">문콰이어 단원 인증</div>
           <h2 className="modal-title">
-            {mode === 'LOGIN'
+            {effectiveMode === 'LOGIN'
               ? '단원 PIN 로그인'
-              : mode === 'INVITE'
+              : effectiveMode === 'INVITE'
                 ? '초대 코드 신규 가입'
-                : mode === 'CLAIM'
+                : effectiveMode === 'CLAIM'
                   ? '기존 단원 PIN 만들기'
                   : '기존 전화번호 연동'}
           </h2>
           <p className="modal-desc">
-            {mode === 'LOGIN'
+            {effectiveMode === 'LOGIN'
               ? '이름, 전화번호와 6자리 PIN으로 로그인해 주세요.'
-              : mode === 'INVITE'
+              : effectiveMode === 'INVITE'
                 ? '운영진에게 받은 초대 코드로 새 단원 계정을 만듭니다.'
-                : mode === 'CLAIM'
+                : effectiveMode === 'CLAIM'
                   ? '이미 명부에 등록된 단원이라면 6자리 PIN을 새로 설정할 수 있습니다.'
                   : '명부에서 이름을 선택하고 전화번호로 연동합니다.'}
           </p>
@@ -76,13 +77,13 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
 
         <InstallAppCard compact />
 
-        {mode !== 'LEGACY' && (
+        {effectiveMode !== 'LEGACY' && (
           <div className="ma-mode-tabs" role="tablist" aria-label="인증 방식 선택">
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'LOGIN'}
-              className={`ma-mode-tab${mode === 'LOGIN' ? ' is-active' : ''}`}
+              aria-selected={effectiveMode === 'LOGIN'}
+              className={`ma-mode-tab${effectiveMode === 'LOGIN' ? ' is-active' : ''}`}
               onClick={() => setMode('LOGIN')}
             >
               PIN 로그인
@@ -90,8 +91,8 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'INVITE'}
-              className={`ma-mode-tab${mode === 'INVITE' ? ' is-active' : ''}`}
+              aria-selected={effectiveMode === 'INVITE'}
+              className={`ma-mode-tab${effectiveMode === 'INVITE' ? ' is-active' : ''}`}
               onClick={() => setMode('INVITE')}
             >
               초대 코드 가입
@@ -99,8 +100,8 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'CLAIM'}
-              className={`ma-mode-tab${mode === 'CLAIM' ? ' is-active' : ''}`}
+              aria-selected={effectiveMode === 'CLAIM'}
+              className={`ma-mode-tab${effectiveMode === 'CLAIM' ? ' is-active' : ''}`}
               onClick={() => setMode('CLAIM')}
             >
               PIN 처음 만들기
@@ -108,21 +109,21 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
           </div>
         )}
 
-        {mode === 'LOGIN' && (
+        {effectiveMode === 'LOGIN' && (
           <MemberPinLoginForm
             onSuccess={onSuccess}
             onSwitchToClaim={handleSwitchToClaim}
           />
         )}
 
-        {mode === 'INVITE' && (
+        {effectiveMode === 'INVITE' && (
           <MemberInviteSignupForm
             onSuccess={onSuccess}
             onSwitchToClaim={handleSwitchToClaim}
           />
         )}
 
-        {mode === 'CLAIM' && (
+        {effectiveMode === 'CLAIM' && (
           <MemberClaimPinForm
             key={`${claimPrefill.name || ''}-${claimPrefill.phone || ''}-${claimPrefill.requireClaimCode ? '1' : '0'}`}
             initialName={claimPrefill.name}
@@ -132,14 +133,14 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
           />
         )}
 
-        {mode === 'LEGACY' && (
+        {effectiveMode === 'LEGACY' && (
           <LegacyPhoneBindingForm
             onSuccess={onSuccess}
             onBack={() => setMode('LOGIN')}
           />
         )}
 
-        {!isAuthEnforced && mode !== 'LEGACY' && (
+        {!isAuthEnforced && effectiveMode !== 'LEGACY' && (
           <button
             type="button"
             className="ma-btn ma-btn-link"

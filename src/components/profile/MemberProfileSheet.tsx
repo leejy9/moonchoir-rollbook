@@ -27,8 +27,11 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
 }) => {
   const [sessionToken, setSessionToken] = useState<string | null>(() => getMemberSessionToken());
   const [pinJustClaimed, setPinJustClaimed] = useState(false);
+  const [forceClaimReset, setForceClaimReset] = useState(false);
 
-  const isPinUnset = !pinJustClaimed && (member.hasPin === false || member.pinMustReset === true);
+  const isPinUnset =
+    !pinJustClaimed &&
+    (forceClaimReset || member.hasPin === false || member.pinMustReset === true);
   const canEdit = !isPinUnset && Boolean(sessionToken);
 
   // Editable fields (locked when !canEdit)
@@ -325,7 +328,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
                 initialName={member.name}
                 initialPhone={member.phone || ''}
                 readOnlyName={true}
-                requireClaimCode={member.pinMustReset === true}
+                requireClaimCode={forceClaimReset || member.pinMustReset === true}
                 onSuccess={handleAuthCompleted}
               />
             </div>
@@ -338,6 +341,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
                 initialPhone={member.phone || ''}
                 readOnlyIdentity={true}
                 onSuccess={handleAuthCompleted}
+                onSwitchToClaim={() => setForceClaimReset(true)}
               />
             </div>
           )}

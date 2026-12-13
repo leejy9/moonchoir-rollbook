@@ -295,7 +295,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         onChangeThemeMode={onChangeThemeMode}
         onChangeBinding={onChangeBinding}
         onOpenMemberProfile={() => setActiveSheet('MEMBER_PROFILE')}
-        needsPinSetup={currentMember.hasPin === false}
+        needsPinSetup={currentMember.hasPin === false || currentMember.pinMustReset === true}
         onLogout={onLogout ? handleLogoutAction : undefined}
         isLoggingOut={isLoggingOut}
       />
