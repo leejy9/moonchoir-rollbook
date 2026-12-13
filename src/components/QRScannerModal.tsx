@@ -143,7 +143,9 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
       lon = position.longitude;
       accuracyMeters = position.accuracyMeters;
       distanceMeters = calculateDistanceMeters(lat, lon, targetLat, targetLon);
-      isVerifiedLocation = isWithinRadius(lat, lon, targetLat, targetLon, radiusMeters) || isEmergencyGpsBypassed;
+      isVerifiedLocation =
+        isWithinRadius(lat, lon, targetLat, targetLon, radiusMeters, accuracyMeters) ||
+        isEmergencyGpsBypassed;
 
       if (isEmergencyGpsBypassed) {
         setGeoStatus({ kind: 'bypass_measured' });

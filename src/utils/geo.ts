@@ -23,13 +23,35 @@ export function calculateDistanceMeters(
   return Math.round(R * c);
 }
 
+export const MAX_ACCURACY_BUFFER_METERS = 35;
+export const ACCURACY_BUFFER_RATIO = 0.5;
+
+export function computeEffectiveRadius(
+  radiusMeters: number,
+  accuracyMeters?: number
+): number {
+  if (
+    typeof accuracyMeters !== 'number' ||
+    !Number.isFinite(accuracyMeters) ||
+    accuracyMeters <= 0
+  ) {
+    return radiusMeters;
+  }
+  const buffer = Math.min(
+    Math.round(accuracyMeters * ACCURACY_BUFFER_RATIO),
+    MAX_ACCURACY_BUFFER_METERS
+  );
+  return radiusMeters + buffer;
+}
+
 export function isWithinRadius(
   userLat: number,
   userLon: number,
   targetLat: number,
   targetLon: number,
-  radiusMeters: number
+  radiusMeters: number,
+  accuracyMeters?: number
 ): boolean {
   const distance = calculateDistanceMeters(userLat, userLon, targetLat, targetLon);
-  return distance <= radiusMeters;
+  return distance <= computeEffectiveRadius(radiusMeters, accuracyMeters);
 }
