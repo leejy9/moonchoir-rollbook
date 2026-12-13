@@ -32,10 +32,20 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({
       setErrorMessage('연습 시작 1시간 전부터는 사전 투표를 변경하거나 취소할 수 없습니다.');
       return;
     }
+    setErrorMessage(null);
     setIsSubmitting(true);
-    await sheetsService.cancelRSVP(schedule.id, currentVote.memberId);
-    setIsSubmitting(false);
-    onSuccess();
+    try {
+      await sheetsService.cancelRSVP(schedule.id, currentVote.memberId);
+      onSuccess();
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : '투표 취소 중 오류가 발생했습니다. 다시 시도해 주세요.';
+      setErrorMessage(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const currentMember = sheetsService.getMembers().find((m) => m.id === profile.memberId);
@@ -48,27 +58,39 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({
       setErrorMessage('연습 시작 1시간 전부터는 사전 투표를 변경할 수 없습니다.');
       return;
     }
+    setErrorMessage(null);
     setIsSubmitting(true);
 
     const isAliasVote = Boolean(currentVote && currentVote.memberId !== profile.memberId);
-    if (isAliasVote && currentVote) {
-      await sheetsService.cancelRSVP(schedule.id, currentVote.memberId);
+    let aliasCancelled = false;
+    try {
+      if (isAliasVote && currentVote) {
+        await sheetsService.cancelRSVP(schedule.id, currentVote.memberId);
+        aliasCancelled = true;
+      }
+
+      const vote: RSVPVote = {
+        id: isAliasVote ? `vote_${Date.now()}` : currentVote?.id || `vote_${Date.now()}`,
+        scheduleId: schedule.id,
+        memberId: profile.memberId,
+        memberName: currentName,
+        part: currentPart,
+        status,
+        reason: status === 'ABSENT' ? reason.trim() : undefined,
+        timestamp: getKSTTimestampString(),
+      };
+
+      await sheetsService.submitRSVP(vote);
+      onSuccess(vote);
+    } catch (err) {
+      const fallback = aliasCancelled
+        ? '기존 투표는 취소되었으나 새 투표 저장에 실패했습니다. 다시 제출해 주세요.'
+        : '투표 저장 중 오류가 발생했습니다. 다시 시도해 주세요.';
+      const msg = err instanceof Error && err.message ? err.message : fallback;
+      setErrorMessage(msg);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const vote: RSVPVote = {
-      id: isAliasVote ? `vote_${Date.now()}` : currentVote?.id || `vote_${Date.now()}`,
-      scheduleId: schedule.id,
-      memberId: profile.memberId,
-      memberName: currentName,
-      part: currentPart,
-      status,
-      reason: status === 'ABSENT' ? reason.trim() : undefined,
-      timestamp: getKSTTimestampString(),
-    };
-
-    await sheetsService.submitRSVP(vote);
-    setIsSubmitting(false);
-    onSuccess(vote);
   };
 
   return (

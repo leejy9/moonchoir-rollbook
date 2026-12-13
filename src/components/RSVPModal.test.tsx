@@ -489,4 +489,57 @@ describe('RSVPModal merged alias vote handling (T3)', () => {
     expect(submitSpy.mock.calls[0][0].memberId).toBe('mem_canon');
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
+
+  it('unlocks modal buttons and displays role="alert" message when submitRSVP or cancelRSVP rejects (P1)', async () => {
+    vi.spyOn(sheetsService, 'cancelRSVP').mockRejectedValueOnce(new Error('네트워크 오류'));
+    vi.spyOn(sheetsService, 'submitRSVP').mockRejectedValueOnce(new Error('저장 실패'));
+    const onSuccess = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <RSVPModal
+          schedule={openSchedule}
+          profile={canonicalProfile}
+          currentVote={aliasVote}
+          onClose={() => {}}
+          onSuccess={onSuccess}
+        />
+      );
+    });
+
+    // 1. Cancel rejection -> alert rendered, modal unlocked
+    const cancelBtn = findNodes(
+      container,
+      (n) => n.tagName === 'BUTTON' && getAllText(n).includes('투표 취소')
+    )[0];
+    await act(async () => {
+      await getReactProps(cancelBtn)?.onClick?.({
+        preventDefault: () => {},
+        stopPropagation: () => {},
+      });
+    });
+
+    expect(onSuccess).not.toHaveBeenCalled();
+    const cancelAlerts = findNodes(container, (n) => n.role === 'alert');
+    expect(cancelAlerts).toHaveLength(1);
+    expect(getAllText(cancelAlerts[0])).toContain('네트워크 오류');
+    expect(Boolean(cancelBtn.disabled)).toBe(false);
+
+    // 2. Submit rejection -> alert rendered, modal unlocked
+    vi.spyOn(sheetsService, 'cancelRSVP').mockResolvedValueOnce(true);
+    const form = findNodes(container, (n) => n.tagName === 'FORM')[0];
+    await act(async () => {
+      await getReactProps(form)?.onSubmit?.({
+        preventDefault: () => {},
+        stopPropagation: () => {},
+      });
+    });
+
+    expect(onSuccess).not.toHaveBeenCalled();
+    const submitAlerts = findNodes(container, (n) => n.role === 'alert');
+    expect(submitAlerts).toHaveLength(1);
+    expect(getAllText(submitAlerts[0])).toContain('저장 실패');
+    expect(Boolean(cancelBtn.disabled)).toBe(false);
+  });
 });
+
