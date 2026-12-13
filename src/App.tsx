@@ -52,6 +52,8 @@ import { FullPlayer } from './components/audio/FullPlayer';
 import { useBlockingOverlay, useIsAnyOverlayOpen } from './hooks/useBlockingOverlay';
 import { seenStateStore, useSeenState } from './services/seenStateStore';
 import { resolveMemberIdentity } from './utils/memberIdentity';
+import { resolveMergedMemberIds } from './utils/attendanceStats';
+import { findMyVote } from './utils/myVote';
 import { pickUnseenStickers } from './utils/seenState';
 import type { EvaluatedSticker } from './utils/praiseStickerDefinitions';
 import { useMemberActivityModel } from './components/profile/useMemberActivityModel';
@@ -646,7 +648,10 @@ function MainApp() {
         <RSVPModal
           schedule={targetRsvpSchedule}
           profile={profile}
-          currentVote={sheetsService.getRSVPVotes(targetRsvpSchedule.id).find((v) => v.memberId === profile.memberId)}
+          currentVote={findMyVote(
+            sheetsService.getRSVPVotes(targetRsvpSchedule.id),
+            resolveMergedMemberIds(profile.memberId, sheetsService.getMembers(true))
+          )}
           onClose={() => navigate({ type: 'CLOSE' })}
           onSuccess={() => {
             navigate({ type: 'CLOSE' });

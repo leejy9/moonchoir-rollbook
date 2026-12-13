@@ -33,7 +33,7 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({
       return;
     }
     setIsSubmitting(true);
-    await sheetsService.cancelRSVP(schedule.id, profile.memberId);
+    await sheetsService.cancelRSVP(schedule.id, currentVote.memberId);
     setIsSubmitting(false);
     onSuccess();
   };
@@ -50,8 +50,13 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({
     }
     setIsSubmitting(true);
 
+    const isAliasVote = Boolean(currentVote && currentVote.memberId !== profile.memberId);
+    if (isAliasVote && currentVote) {
+      await sheetsService.cancelRSVP(schedule.id, currentVote.memberId);
+    }
+
     const vote: RSVPVote = {
-      id: currentVote?.id || `vote_${Date.now()}`,
+      id: isAliasVote ? `vote_${Date.now()}` : currentVote?.id || `vote_${Date.now()}`,
       scheduleId: schedule.id,
       memberId: profile.memberId,
       memberName: currentName,
