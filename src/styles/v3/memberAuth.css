@@ -1,22 +1,8 @@
 /* Moonchoir Rollbook — Plan 26 Member PIN Auth, Signup, Profile & Super Admin Styles */
 
-.ma-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.ma-stack-sm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ma-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+.ma-stack { display: flex; flex-direction: column; gap: 14px; }
+.ma-stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.ma-field { display: flex; flex-direction: column; gap: 6px; }
 
 .ma-label {
   font-size: 13px;
@@ -52,17 +38,8 @@
   box-sizing: border-box;
 }
 
-.ma-input:focus {
-  border-color: var(--border-focus);
-  background: var(--bg-card);
-}
-
-.ma-input:disabled,
-.ma-input[readonly] {
-  opacity: 0.65;
-  cursor: not-allowed;
-  background: var(--bg-subtle);
-}
+.ma-input:focus { border-color: var(--border-focus); background: var(--bg-card); }
+.ma-input:disabled, .ma-input[readonly] { opacity: 0.65; cursor: not-allowed; background: var(--bg-subtle); }
 
 .ma-input-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -73,11 +50,7 @@
   font-size: 18px;
 }
 
-.ma-hint {
-  font-size: 12px;
-  color: var(--text-sub);
-  line-height: 1.45;
-}
+.ma-hint { font-size: 12px; color: var(--text-sub); line-height: 1.45; }
 
 /* Alerts & Banners */
 .ma-alert {
@@ -89,30 +62,10 @@
   align-items: flex-start;
   gap: 8px;
 }
-
-.ma-alert-error {
-  background: var(--status-danger-light);
-  color: var(--status-danger);
-  border: 1px solid var(--status-danger);
-}
-
-.ma-alert-success {
-  background: var(--status-success-light);
-  color: var(--status-success);
-  border: 1px solid var(--status-success);
-}
-
-.ma-alert-warning {
-  background: var(--status-warning-light);
-  color: var(--status-warning);
-  border: 1px solid var(--status-warning);
-}
-
-.ma-alert-info {
-  background: var(--brand-lavender-tint);
-  color: var(--brand-lavender-text);
-  border: 1px solid var(--brand-lavender);
-}
+.ma-alert-error { background: var(--status-danger-light); color: var(--status-danger); border: 1px solid var(--status-danger); }
+.ma-alert-success { background: var(--status-success-light); color: var(--status-success); border: 1px solid var(--status-success); }
+.ma-alert-warning { background: var(--status-warning-light); color: var(--status-warning); border: 1px solid var(--status-warning); }
+.ma-alert-info { background: var(--brand-lavender-tint); color: var(--brand-lavender-text); border: 1px solid var(--brand-lavender); }
 
 /* Buttons */
 .ma-btn {
@@ -130,56 +83,15 @@
   border: 1px solid transparent;
   box-sizing: border-box;
 }
-
-.ma-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ma-btn-primary {
-  background: var(--brand-primary);
-  color: var(--text-white);
-  width: 100%;
-}
-
-.ma-btn-primary:hover:not(:disabled) {
-  background: var(--brand-primary-hover);
-}
-
-.ma-btn-secondary {
-  background: var(--bg-subtle);
-  color: var(--text-main);
-  border-color: var(--border-default);
-}
-
-.ma-btn-secondary:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-.ma-btn-danger {
-  background: var(--status-danger-light);
-  color: var(--status-danger);
-  border-color: var(--status-danger);
-}
-
-.ma-btn-link {
-  background: transparent;
-  color: var(--brand-lavender-text);
-  font-size: 13px;
-  font-weight: 600;
-  min-height: 44px;
-  padding: 6px 10px;
-}
-
-.ma-btn-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.ma-btn-row > .ma-btn {
-  flex: 1;
-}
+.ma-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ma-btn-primary { background: var(--brand-primary); color: var(--text-white); width: 100%; }
+.ma-btn-primary:hover:not(:disabled) { background: var(--brand-primary-hover); }
+.ma-btn-secondary { background: var(--bg-subtle); color: var(--text-main); border-color: var(--border-default); }
+.ma-btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+.ma-btn-danger { background: var(--status-danger-light); color: var(--status-danger); border-color: var(--status-danger); }
+.ma-btn-link { background: transparent; color: var(--brand-lavender-text); font-size: 13px; font-weight: 600; min-height: 44px; padding: 6px 10px; }
+.ma-btn-row { display: flex; gap: 8px; align-items: center; }
+.ma-btn-row > .ma-btn { flex: 1; }
 
 /* Mode Tabs & Stepper */
 .ma-mode-tabs {
@@ -202,21 +114,9 @@
   text-align: center;
   transition: background var(--transition-fast), color var(--transition-fast);
 }
+.ma-mode-tab.is-active { background: var(--bg-card); color: var(--text-main); box-shadow: var(--shadow-sm); }
 
-.ma-mode-tab.is-active {
-  background: var(--bg-card);
-  color: var(--text-main);
-  box-shadow: var(--shadow-sm);
-}
-
-.ma-stepper {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
+.ma-stepper { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
 .ma-step-pill {
   flex: 1;
   font-size: 11.5px;
@@ -228,26 +128,11 @@
   color: var(--text-muted);
   border: 1px solid var(--border-subtle);
 }
-
-.ma-step-pill.is-active {
-  background: var(--brand-lavender-tint);
-  color: var(--brand-lavender-text);
-  border-color: var(--brand-lavender);
-}
-
-.ma-step-pill.is-done {
-  background: var(--status-success-light);
-  color: var(--status-success);
-  border-color: var(--status-success);
-}
+.ma-step-pill.is-active { background: var(--brand-lavender-tint); color: var(--brand-lavender-text); border-color: var(--brand-lavender); }
+.ma-step-pill.is-done { background: var(--status-success-light); color: var(--status-success); border-color: var(--status-success); }
 
 /* PIN Keypad */
-.ma-pin-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
+.ma-pin-wrap { display: flex; flex-direction: column; gap: 10px; }
 .ma-pin-dots {
   display: flex;
   justify-content: center;
@@ -258,12 +143,7 @@
   border: 1.5px solid var(--border-subtle);
   cursor: text;
 }
-
-.ma-pin-dots.is-error {
-  border-color: var(--status-danger);
-  background: var(--status-danger-light);
-}
-
+.ma-pin-dots.is-error { border-color: var(--status-danger); background: var(--status-danger-light); }
 .ma-pin-dot {
   width: 14px;
   height: 14px;
@@ -272,27 +152,10 @@
   background: transparent;
   transition: transform var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
 }
+.ma-pin-dot.is-filled { background: var(--brand-primary); border-color: var(--brand-primary); transform: scale(1.08); }
+.ma-pin-hidden-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
-.ma-pin-dot.is-filled {
-  background: var(--brand-primary);
-  border-color: var(--brand-primary);
-  transform: scale(1.08);
-}
-
-.ma-pin-hidden-input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-
-.ma-keypad-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
+.ma-keypad-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ma-keypad-key {
   min-height: 56px;
   border-radius: var(--radius-md);
@@ -307,18 +170,8 @@
   box-shadow: var(--shadow-sm);
   user-select: none;
 }
-
-.ma-keypad-key:active:not(:disabled) {
-  background: var(--bg-hover);
-  transform: scale(0.97);
-}
-
-.ma-keypad-key.is-action {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-sub);
-  background: var(--bg-subtle);
-}
+.ma-keypad-key:active:not(:disabled) { background: var(--bg-hover); transform: scale(0.97); }
+.ma-keypad-key.is-action { font-size: 13px; font-weight: 600; color: var(--text-sub); background: var(--bg-subtle); }
 
 /* Privacy Consent Box */
 .ma-privacy-box {
@@ -330,26 +183,9 @@
   flex-direction: column;
   gap: 10px;
 }
-
-.ma-privacy-title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-.ma-privacy-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-sub);
-  line-height: 1.5;
-}
-
-.ma-privacy-list strong {
-  color: var(--text-main);
-}
+.ma-privacy-title { font-size: 13.5px; font-weight: 700; color: var(--text-main); }
+.ma-privacy-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-sub); line-height: 1.5; }
+.ma-privacy-list strong { color: var(--text-main); }
 
 .ma-checkbox-row {
   display: flex;
@@ -365,21 +201,10 @@
   font-weight: 600;
   color: var(--text-main);
 }
+.ma-checkbox-row input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--brand-accent); flex-shrink: 0; }
 
-.ma-checkbox-row input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--brand-accent);
-  flex-shrink: 0;
-}
-
-/* Chips for part / gender */
-.ma-chip-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
+/* Chips */
+.ma-chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .ma-chip {
   min-height: 44px;
   padding: 6px 12px;
@@ -390,14 +215,9 @@
   font-size: 13px;
   font-weight: 600;
 }
+.ma-chip.is-selected { background: var(--brand-lavender-tint); color: var(--brand-lavender-text); border-color: var(--brand-lavender); }
 
-.ma-chip.is-selected {
-  background: var(--brand-lavender-tint);
-  color: var(--brand-lavender-text);
-  border-color: var(--brand-lavender);
-}
-
-/* Notification Badge & PIN Setup Prompt */
+/* Notification Badge & PIN Setup Banner */
 .ma-nav-badge {
   position: absolute;
   top: 6px;
@@ -408,7 +228,6 @@
   background: var(--status-danger);
   border: 1.5px solid var(--bg-card);
 }
-
 .ma-settings-badge {
   display: inline-flex;
   align-items: center;
@@ -420,7 +239,6 @@
   color: var(--status-danger);
   margin-left: 8px;
 }
-
 .ma-pin-banner {
   margin: 8px 16px 0;
   padding: 12px 14px;
@@ -432,26 +250,9 @@
   flex-direction: column;
   gap: 10px;
 }
-
-.ma-pin-banner-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ma-pin-banner-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-.ma-pin-banner-desc {
-  font-size: 12.5px;
-  color: var(--text-sub);
-  line-height: 1.45;
-  margin-top: 2px;
-}
+.ma-pin-banner-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ma-pin-banner-title { font-size: 14px; font-weight: 700; color: var(--text-main); }
+.ma-pin-banner-desc { font-size: 12.5px; color: var(--text-sub); line-height: 1.45; margin-top: 2px; }
 
 /* Super Admin Panels */
 .ma-super-card {
@@ -461,7 +262,6 @@
   padding: 16px;
   color: var(--text-main);
 }
-
 .ma-code-reveal {
   padding: 14px;
   border-radius: var(--radius-md);
@@ -471,7 +271,6 @@
   flex-direction: column;
   gap: 8px;
 }
-
 .ma-code-value {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 22px;
@@ -479,7 +278,6 @@
   letter-spacing: 0.16em;
   color: var(--text-main);
 }
-
 .ma-list-card {
   display: flex;
   flex-direction: column;
@@ -489,32 +287,8 @@
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
 }
-
-.ma-status-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.ma-status-pill.is-active {
-  background: var(--status-success-light);
-  color: var(--status-success);
-}
-
-.ma-status-pill.is-warn {
-  background: var(--status-warning-light);
-  color: var(--status-warning);
-}
-
-.ma-status-pill.is-muted {
-  background: var(--bg-hover);
-  color: var(--text-sub);
-}
-
-.ma-status-pill.is-danger {
-  background: var(--status-danger-light);
-  color: var(--status-danger);
-}
+.ma-status-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-full); font-size: 11px; font-weight: 700; }
+.ma-status-pill.is-active { background: var(--status-success-light); color: var(--status-success); }
+.ma-status-pill.is-warn { background: var(--status-warning-light); color: var(--status-warning); }
+.ma-status-pill.is-muted { background: var(--bg-hover); color: var(--text-sub); }
+.ma-status-pill.is-danger { background: var(--status-danger-light); color: var(--status-danger); }

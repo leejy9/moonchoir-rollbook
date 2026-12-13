@@ -25,11 +25,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
 }) => {
   const availableParts = useMemo(() => sheetsService.getParts(), []);
   const [step, setStep] = useState<1 | 2 | 3>(1);
-
-  // Step 1
   const [inviteCode, setInviteCode] = useState('');
-
-  // Step 2
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>(availableParts[0] || '소프라노');
@@ -39,11 +35,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
   const [pinPhase, setPinPhase] = useState<'FIRST' | 'CONFIRM'>('FIRST');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
-
-  // Step 3
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
-
-  // Feedback
   const [errorMsg, setErrorMsg] = useState('');
   const [alreadyMember, setAlreadyMember] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -72,27 +64,17 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
   const handleNextFromStep2 = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!name.trim()) {
-      setErrorMsg('이름(실명)을 입력해 주세요.');
-      return;
-    }
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length < 10) {
-      setErrorMsg('휴대폰 전체 번호(10~11자리)를 입력해 주세요.');
-      return;
+    if (!name.trim()) return setErrorMsg('이름(실명)을 입력해 주세요.');
+    if (phone.replace(/\D/g, '').length < 10) {
+      return setErrorMsg('휴대폰 전체 번호(10~11자리)를 입력해 주세요.');
     }
     if (selectedPart === '기타' && !customPart.trim()) {
-      setErrorMsg('기타 파트명을 입력해 주세요.');
-      return;
+      return setErrorMsg('기타 파트명을 입력해 주세요.');
     }
-    if (!/^\d{6}$/.test(pin)) {
-      setErrorMsg('사용할 6자리 숫자 PIN을 입력해 주세요.');
-      return;
-    }
+    if (!/^\d{6}$/.test(pin)) return setErrorMsg('사용할 6자리 숫자 PIN을 입력해 주세요.');
     if (pin !== confirmPin) {
-      setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다.');
       setConfirmPin('');
-      return;
+      return setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다.');
     }
     setStep(3);
   };
@@ -102,11 +84,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
     if (isSubmitting) return;
     setErrorMsg('');
     setAlreadyMember(false);
-
-    if (!privacyAgreed) {
-      setErrorMsg('개인정보 수집 및 이용에 동의해 주세요.');
-      return;
-    }
+    if (!privacyAgreed) return setErrorMsg('개인정보 수집 및 이용에 동의해 주세요.');
 
     const digits = phone.replace(/\D/g, '');
     setIsSubmitting(true);
@@ -124,9 +102,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
       if (!res.success || !res.token || !res.member) {
         if (res.code === 'ALREADY_MEMBER') {
           setAlreadyMember(true);
-          setErrorMsg(
-            res.message || '이미 등록된 단원입니다. 기존 단원 PIN 만들기로 이동해 주세요.'
-          );
+          setErrorMsg(res.message || '이미 등록된 단원입니다. 기존 단원 PIN 만들기로 이동해 주세요.');
           return;
         }
         setErrorMsg(res.message || '신규 가입에 실패했습니다. 입력 내용을 확인해 주세요.');
@@ -134,21 +110,13 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
       }
 
       const deviceId = getOrCreateDeviceId();
-      bindDeviceProfile(
-        res.member.id,
-        res.member.name,
-        res.member.part,
-        res.member.phoneLast4,
-        deviceId
-      );
+      bindDeviceProfile(res.member.id, res.member.name, res.member.part, res.member.phoneLast4, deviceId);
       setMemberSessionToken(res.token);
       await sheetsService.refreshRemoteData({ force: true });
       sheetsService.getMembers(true);
 
       const updated = getBoundDeviceProfile();
-      if (updated) {
-        onSuccess(updated);
-      }
+      if (updated) onSuccess(updated);
     } finally {
       setIsSubmitting(false);
     }
@@ -157,14 +125,8 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
   return (
     <div className="ma-stack">
       <div className="ma-stepper" aria-label="신규 가입 진행 단계">
-        <span className={`ma-step-pill${step === 1 ? ' is-active' : ' is-done'}`}>
-          1. 초대 코드
-        </span>
-        <span
-          className={`ma-step-pill${step === 2 ? ' is-active' : step > 2 ? ' is-done' : ''}`}
-        >
-          2. 기본 정보·PIN
-        </span>
+        <span className={`ma-step-pill${step === 1 ? ' is-active' : ' is-done'}`}>1. 초대 코드</span>
+        <span className={`ma-step-pill${step === 2 ? ' is-active' : step > 2 ? ' is-done' : ''}`}>2. 기본 정보·PIN</span>
         <span className={`ma-step-pill${step === 3 ? ' is-active' : ''}`}>3. 동의·완료</span>
       </div>
 
@@ -176,12 +138,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
               <button
                 type="button"
                 className="ma-btn ma-btn-secondary"
-                onClick={() =>
-                  onSwitchToClaim({
-                    name: name.trim(),
-                    phone,
-                  })
-                }
+                onClick={() => onSwitchToClaim({ name: name.trim(), phone })}
               >
                 기존 단원 PIN 만들기로 이동
               </button>
@@ -193,31 +150,20 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
       {step === 1 && (
         <form className="ma-stack" onSubmit={handleNextFromStep1}>
           <div className="ma-field">
-            <label className="ma-label" htmlFor="invite-code-input">
-              초대 코드
-            </label>
+            <label className="ma-label" htmlFor="invite-code-input">초대 코드</label>
             <input
               id="invite-code-input"
               type="text"
               className="ma-input ma-input-code"
               placeholder="예: K7M3P9Q2"
               value={inviteCode}
-              onChange={(e) =>
-                setInviteCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 16))
-              }
+              onChange={(e) => setInviteCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 16))}
               autoComplete="off"
               required
             />
-            <span className="ma-hint">
-              운영진에게 전달받은 초대 코드를 입력해 주세요. 대소문자는 자동으로 정리됩니다.
-            </span>
+            <span className="ma-hint">운영진에게 전달받은 초대 코드를 입력해 주세요. 대소문자는 자동으로 정리됩니다.</span>
           </div>
-
-          <button
-            type="submit"
-            className="ma-btn ma-btn-primary"
-            disabled={inviteCode.trim().length < 4}
-          >
+          <button type="submit" className="ma-btn ma-btn-primary" disabled={inviteCode.trim().length < 4}>
             다음 단계로
           </button>
         </form>
@@ -226,9 +172,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
       {step === 2 && (
         <form className="ma-stack" onSubmit={handleNextFromStep2}>
           <div className="ma-field">
-            <label className="ma-label" htmlFor="invite-name">
-              이름 (실명)
-            </label>
+            <label className="ma-label" htmlFor="invite-name">이름 (실명)</label>
             <input
               id="invite-name"
               type="text"
@@ -241,9 +185,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
           </div>
 
           <div className="ma-field">
-            <label className="ma-label" htmlFor="invite-phone">
-              전화번호
-            </label>
+            <label className="ma-label" htmlFor="invite-phone">전화번호</label>
             <input
               id="invite-phone"
               type="tel"
@@ -338,11 +280,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
               <button
                 type="button"
                 className="ma-btn ma-btn-link"
-                onClick={() => {
-                  setPinPhase('FIRST');
-                  setPin('');
-                  setConfirmPin('');
-                }}
+                onClick={() => { setPinPhase('FIRST'); setPin(''); setConfirmPin(''); }}
               >
                 PIN 처음부터 다시 입력
               </button>
@@ -353,10 +291,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
             <button
               type="button"
               className="ma-btn ma-btn-secondary"
-              onClick={() => {
-                setErrorMsg('');
-                setStep(1);
-              }}
+              onClick={() => { setErrorMsg(''); setStep(1); }}
             >
               이전
             </button>
@@ -374,15 +309,10 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
       {step === 3 && (
         <form className="ma-stack" onSubmit={handleFinalSubmit}>
           <div className="ma-list-card">
+            <div className="ma-hint"><strong>초대 코드:</strong> {inviteCode}</div>
+            <div className="ma-hint"><strong>이름 / 파트:</strong> {name.trim()} ({resolvedPart})</div>
             <div className="ma-hint">
-              <strong>초대 코드:</strong> {inviteCode}
-            </div>
-            <div className="ma-hint">
-              <strong>이름 / 파트:</strong> {name.trim()} ({resolvedPart})
-            </div>
-            <div className="ma-hint">
-              <strong>전화번호:</strong> {phone}
-              {resolvedGender ? ` · 성별: ${resolvedGender}` : ''}
+              <strong>전화번호:</strong> {phone}{resolvedGender ? ` · 성별: ${resolvedGender}` : ''}
             </div>
           </div>
 
@@ -398,11 +328,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
               type="button"
               className="ma-btn ma-btn-secondary"
               disabled={isSubmitting}
-              onClick={() => {
-                setErrorMsg('');
-                setAlreadyMember(false);
-                setStep(2);
-              }}
+              onClick={() => { setErrorMsg(''); setAlreadyMember(false); setStep(2); }}
             >
               이전
             </button>
