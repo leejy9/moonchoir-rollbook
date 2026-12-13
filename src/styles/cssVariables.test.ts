@@ -204,6 +204,22 @@ describe('CSS Variable Design Tokens (D2 / V3-01)', () => {
       '--player-gradient-top',
       '--player-gradient-mid',
       '--player-accent',
+      '--status-success-light',
+      '--status-warning-light',
+      '--status-danger-light',
+      '--status-info-light',
+      '--brand-primary-light',
+      '--brand-purple-soft',
+      '--brand-purple-tint',
+      '--part-soprano-bg',
+      '--part-alto-bg',
+      '--part-tenor-bg',
+      '--part-bass-bg',
+      '--part-teacher-bg',
+      '--part-guest-bg',
+      '--shadow-sm',
+      '--shadow-card',
+      '--shadow-elevated',
     ];
 
     const definedVars = getDefinedCssVariables(indexCssPath);

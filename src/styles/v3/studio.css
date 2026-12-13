@@ -356,7 +356,7 @@
 .studio-piece-order {
   font-size: 14px;
   font-weight: 800;
-  color: #8b5cf6; /* lavender */
+  color: var(--brand-lavender);
   min-width: 20px;
   text-align: center;
   flex-shrink: 0;
@@ -408,9 +408,9 @@
 }
 
 .studio-badge.badge-new {
-  border-color: #f59e0b;
-  background: #fef3c7;
-  color: #b45309;
+  border-color: var(--brand-apricot);
+  background: var(--status-warning-light);
+  color: var(--brand-apricot-text);
 }
 
 /* YouTube Embedded Video (G3) */

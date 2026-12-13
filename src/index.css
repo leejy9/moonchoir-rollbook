@@ -300,6 +300,24 @@ html[data-theme='dark'],
   --player-gradient-mid: #2B2D52;
   --player-accent: #B7B0F0;
 
+  /* Status, brand & part surfaces for Dark Mode */
+  --status-success-light: rgba(5, 150, 105, 0.16);
+  --status-warning-light: rgba(217, 119, 6, 0.18);
+  --status-danger-light: rgba(225, 29, 72, 0.18);
+  --status-info-light: rgba(92, 83, 219, 0.18);
+  --brand-primary-light: rgba(155, 148, 224, 0.16);
+  --brand-purple-soft: rgba(155, 148, 224, 0.12);
+  --brand-purple-tint: rgba(155, 148, 224, 0.22);
+  --part-soprano-bg: rgba(219, 39, 119, 0.18);
+  --part-alto-bg: rgba(124, 58, 237, 0.18);
+  --part-tenor-bg: rgba(37, 99, 235, 0.18);
+  --part-bass-bg: rgba(8, 145, 178, 0.18);
+  --part-teacher-bg: rgba(217, 119, 6, 0.18);
+  --part-guest-bg: rgba(148, 163, 184, 0.16);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-elevated: 0 12px 28px -5px rgba(0, 0, 0, 0.55), 0 8px 12px -6px rgba(0, 0, 0, 0.35);
+
   background-color: var(--bg-app);
   color: var(--text-main);
 }
@@ -1632,7 +1650,7 @@ html[data-theme='dark'],
 .modal-badge {
   font-size: 11px;
   font-weight: 700;
-  color: var(--brand-primary);
+  color: var(--brand-lavender-text);
   background: var(--brand-primary-light);
   padding: 3px 8px;
   border-radius: var(--radius-full);
@@ -2595,7 +2613,7 @@ html[data-theme='dark'],
 .member-picker-arrow {
   font-size: 12px;
   font-weight: 600;
-  color: var(--brand-primary);
+  color: var(--brand-lavender-text);
 }
 
 /* Selected Member Card */
