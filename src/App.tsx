@@ -17,6 +17,7 @@ import { useHashRoute } from './hooks/useHashRoute';
 import {
   clearDeviceProfile,
   getBoundDeviceProfile,
+  getMemberSessionToken,
   isAdminLoggedIn,
   isSuperAdminLoggedIn,
   touchAdminSession,
@@ -64,6 +65,7 @@ import {
   nextCelebration,
   type CelebrationAction,
 } from './components/celebration/StickerCelebration';
+import { PinSetupBanner } from './components/auth/PinSetupBanner';
 
 function MainApp() {
   const { closePlayer, currentTrack, activeVideo } = useAudioPlayer();
@@ -109,6 +111,7 @@ function MainApp() {
   const [newsOpen, setNewsOpen] = useState(false);
   const [newsWindowDays, setNewsWindowDays] = useState(14);
   const [openStickerBoardSignal, setOpenStickerBoardSignal] = useState(0);
+  const [pinBannerDismissed, setPinBannerDismissed] = useState(false);
   const [summaryStickers, setSummaryStickers] = useState<EvaluatedSticker[] | null>(null);
   const triggerRefresh = () => setRefreshKey((k) => k + 1);
 
@@ -401,6 +404,18 @@ function MainApp() {
     ? canShowAdminEntry(profile.memberId, sheetsService.getMembers(true), isAdminLoggedIn())
     : false;
 
+  // Phase 1 DB 미적용 환경(hasPin === undefined)에서는 알림을 띄우지 않는다.
+  const needsPinSetup = Boolean(
+    isBound && hasConfirmedRosterSync && activityModel.currentMember.hasPin === false
+  );
+  const showPinSetupBanner =
+    needsPinSetup &&
+    !pinBannerDismissed &&
+    route.area === 'member' &&
+    !route.overlay &&
+    !isAnyOverlayOpen &&
+    !newsOpen;
+
   return (
     <div
       className={`app-shell ${route.area === 'admin' ? 'admin-mode' : ''}`}
@@ -427,6 +442,15 @@ function MainApp() {
       {/* Member Content wrapped in main */}
       {isBound && route.area === 'member' && (
         <main className="app-member-main">
+          {showPinSetupBanner && (
+            <PinSetupBanner
+              onSetupNow={() => {
+                setPinBannerDismissed(true);
+                navigate({ type: 'TAB', tab: 'profile' });
+              }}
+              onDismiss={() => setPinBannerDismissed(true)}
+            />
+          )}
           {route.tab === 'home' && profile && (
             <HomeTab
               profile={profile}
@@ -485,9 +509,14 @@ function MainApp() {
               onChangeThemeMode={handleThemeModeChange}
               onChangeBinding={() => setShowBindingModal(true)}
               onLogout={async () => {
+                const token = getMemberSessionToken();
+                if (token) {
+                  void sheetsService.memberLogout(token);
+                }
                 closePlayer();
                 seenStateStore.reset();
                 setSummaryStickers(null);
+                setPinBannerDismissed(false);
                 clearDeviceProfile();
                 setProfile(null);
                 navigate({ type: 'RESET' });
@@ -594,6 +623,7 @@ function MainApp() {
         <BottomNav
           currentTab={route.tab}
           onSelectTab={handleSelectTab}
+          profileBadge={needsPinSetup}
         />
       )}
 

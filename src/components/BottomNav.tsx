@@ -1,9 +1,12 @@
 import React from 'react';
 import type { MemberTab } from '../utils/route';
 
+import '../styles/v3/memberAuth.css';
+
 export interface BottomNavProps {
   currentTab: MemberTab;
   onSelectTab: (tab: MemberTab) => void;
+  profileBadge?: boolean;
 }
 
 /**
@@ -13,7 +16,11 @@ export interface BottomNavProps {
  * - 순수 SVG 아이콘과 텍스트 사용 (이모지 엄격 금지)
  * - 현재 탭에 aria-current="page" 부여
  */
-export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab }) => {
+export const BottomNav: React.FC<BottomNavProps> = ({
+  currentTab,
+  onSelectTab,
+  profileBadge = false,
+}) => {
   return (
     <nav className="bottom-nav" aria-label="주요 메뉴">
       <button
@@ -69,7 +76,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
         type="button"
         className={`bottom-nav-btn ${currentTab === 'profile' ? 'active' : ''}`}
         aria-current={currentTab === 'profile' ? 'page' : undefined}
+        aria-label={profileBadge ? '내 활동 (PIN 설정 필요)' : '내 활동'}
         onClick={() => onSelectTab('profile')}
+        style={{ position: 'relative' }}
       >
         <svg
           className="bottom-nav-icon"
@@ -86,6 +95,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <circle cx="12" cy="7" r="4" />
         </svg>
+        {profileBadge && <span className="ma-nav-badge" aria-hidden="true" />}
         <span className="bottom-nav-label">내 활동</span>
       </button>
     </nav>
