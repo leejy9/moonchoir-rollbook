@@ -58,11 +58,10 @@
 
 1. **`members` 열 추가 (`add column if not exists`)**:
    - `gender text default ''` (자유 문자열, 닫힌 enum 금지)
-   - `pin_hash text default ''` (pgcrypto `crypt(pin, gen_salt('bf'))`, **절대 클라이언트에 반환하지 않음**)
-   - `pin_set_at text default ''` (KST 문자열)
-   - `pin_must_reset boolean default false`
    - `privacy_agreed_at text default ''` (KST 문자열)
+   - **주의**: Phase 1 시점에는 `members`에 `Allow read members (using true)` 정책이 열려 있으므로 `pin_hash`·`pin_set_at`·`pin_must_reset`은 `members`에 두지 않고 아래 잠금 테이블 `member_credentials`로 분리한다.
 2. **새 테이블 (모두 RLS 활성화 + `revoke all from public, anon, authenticated`)**:
+   - `member_credentials (member_id text primary key references members(id) on delete cascade, pin_hash text not null default '', pin_set_at text not null default '', pin_must_reset boolean not null default false, updated_at timestamptz not null default now())` — pgcrypto `crypt(pin, gen_salt('bf', 10))`, **절대 클라이언트에 반환하지 않음**.
    - `member_sessions (token_hash text primary key, member_id text not null references members(id) on delete cascade, created_at timestamptz not null default now(), last_used_at timestamptz not null default now(), expires_at timestamptz not null)`
      - 60일 슬라이딩 만료, 180일 절대 만료.
    - `member_invite_codes (id text primary key, code_hash text not null unique, code_hint text not null default '', max_uses integer not null default 1 check (max_uses >= 1), used_count integer not null default 0, default_member_status text not null default '준단원', note text not null default '', expires_at timestamptz, revoked_at timestamptz, created_at timestamptz not null default now())`
@@ -116,7 +115,7 @@
    - `fn_super_reset_member_pin(p_payload jsonb)` — 대상 단원의 `pin_hash = ''`, `pin_must_reset = true`, `member_sessions` 전부 삭제, 일회용 `claimCode`(6자리 숫자, 24시간) 자동 발급 후 원문 1회 반환, 관련 `PENDING` 초기화 요청을 `'RESOLVED'`로 갱신.
    - `fn_super_issue_claim_code(p_payload jsonb)` — 미설정 단원용 일회용 6자리 코드 발급(원문 1회 반환).
 6. **스냅샷 확장 (Phase 1 — 기존 필드 유지)**:
-   - `fn_get_initial_snapshot()` (복사 원본: `20261128010000_fix_rpc_sync_phase3.sql:740`)의 `members` JSON에 `'gender', m.gender`, `'hasPin', (coalesce(m.pin_hash, '') <> '')`, `'pinMustReset', coalesce(m.pin_must_reset, false)`, `'privacyAgreedAt', m.privacy_agreed_at`만 추가. **`pin_hash`는 절대 넣지 않는다.**
+   - `fn_get_initial_snapshot()` (복사 원본: `20261128010000_fix_rpc_sync_phase3.sql:740`)에서 `members m left join member_credentials mc on mc.member_id = m.id`로 `'gender', m.gender`, `'hasPin', (coalesce(mc.pin_hash, '') <> '')`, `'pinMustReset', coalesce(mc.pin_must_reset, false)`, `'privacyAgreedAt', m.privacy_agreed_at`만 추가. **`pin_hash`는 절대 넣지 않는다.**
 
 ### Phase 3 마이그레이션: `supabase/migrations/20261213010000_member_auth_enforce.sql` (스위치 제어)
 

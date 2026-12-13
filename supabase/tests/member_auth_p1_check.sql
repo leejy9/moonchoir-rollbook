@@ -29,9 +29,21 @@ declare
   i integer;
 begin
   -- --------------------------------------------------------------------------
-  -- 1. Privilege checks: anon & authenticated cannot touch new tables or helpers
+  -- 1. Schema & Privilege checks
   -- --------------------------------------------------------------------------
+  -- P0: members table must NOT contain pin_hash column
+  if exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'members'
+       and column_name in ('pin_hash', 'pin_set_at', 'pin_must_reset')
+  ) then
+    raise exception 'T1-P0 FAIL: members table must not contain credential columns';
+  end if;
+
   foreach v_tbl in array array[
+    'member_credentials',
     'member_sessions',
     'member_invite_codes',
     'member_claim_codes',
@@ -82,7 +94,7 @@ begin
   end if;
 
   -- --------------------------------------------------------------------------
-  -- 2. Super vs regular admin tier separation
+  -- 2. Super vs regular admin tier separation (all 6 super RPCs)
   -- --------------------------------------------------------------------------
   v_res := fn_super_create_invite_code(jsonb_build_object('adminToken', v_admin_token));
   if v_res->>'code' <> 'ADMIN_AUTH_REQUIRED' then
@@ -92,6 +104,11 @@ begin
   v_res := fn_super_list_invite_codes(jsonb_build_object('adminToken', v_admin_token));
   if v_res->>'code' <> 'ADMIN_AUTH_REQUIRED' then
     raise exception 'T1-TIER FAIL: regular admin must not list invite codes: %', v_res;
+  end if;
+
+  v_res := fn_super_revoke_invite_code(jsonb_build_object('adminToken', v_admin_token, 'id', 'inv_dummy'));
+  if v_res->>'code' <> 'ADMIN_AUTH_REQUIRED' then
+    raise exception 'T1-TIER FAIL: regular admin must not revoke invite code: %', v_res;
   end if;
 
   v_res := fn_super_list_pin_status(jsonb_build_object('adminToken', v_admin_token));
@@ -110,7 +127,7 @@ begin
   end if;
 
   -- --------------------------------------------------------------------------
-  -- 3. Invite code creation, duplicate non-consumption, 1-time exhaustion, revoke
+  -- 3. Invite code creation (inviteCode key), duplicate non-consumption, exhaust, revoke
   -- --------------------------------------------------------------------------
   v_res := fn_super_create_invite_code(jsonb_build_object(
     'adminToken', v_super_token,
@@ -122,8 +139,11 @@ begin
   if coalesce((v_res->>'success')::boolean, false) is not true then
     raise exception 'T1-INV FAIL: super create invite failed: %', v_res;
   end if;
-  v_invite_code := v_res->>'code';
+  v_invite_code := v_res->>'inviteCode';
   v_invite_id := v_res->'invite'->>'id';
+  if v_res ? 'code' then
+    raise exception 'T1-INV FAIL: success response must use inviteCode, not code: %', v_res;
+  end if;
   if length(v_invite_code) <> 8 or v_invite_code ~ '[0O1I]' then
     raise exception 'T1-INV FAIL: invalid generated invite code format: %', v_invite_code;
   end if;
@@ -185,7 +205,7 @@ begin
 
   -- Revoke test
   v_res := fn_super_create_invite_code(jsonb_build_object('adminToken', v_super_token, 'maxUses', 5));
-  v_invite_code2 := v_res->>'code';
+  v_invite_code2 := v_res->>'inviteCode';
   v_invite_id2 := v_res->'invite'->>'id';
   v_res := fn_super_revoke_invite_code(jsonb_build_object('adminToken', v_super_token, 'id', v_invite_id2));
   if coalesce((v_res->>'success')::boolean, false) is not true then
@@ -206,7 +226,6 @@ begin
   -- --------------------------------------------------------------------------
   -- 4. fn_member_claim_pin (privacy required, open mode, already set, code_only)
   -- --------------------------------------------------------------------------
-  -- Privacy unchecked -> rejected
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '홍길동',
     'phone', '010-1111-1111',
@@ -217,7 +236,6 @@ begin
     raise exception 'T1-CLAIM FAIL: privacyAgreed=false must fail: %', v_res;
   end if;
 
-  -- Open mode claim succeeds
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '홍길동',
     'phone', '010-1111-1111',
@@ -229,7 +247,6 @@ begin
   end if;
   v_member_token := v_res->>'token';
 
-  -- Already set -> rejected
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '홍길동',
     'phone', '010-1111-1111',
@@ -240,7 +257,6 @@ begin
     raise exception 'T1-CLAIM FAIL: already-set member must fail with PIN_ALREADY_SET: %', v_res;
   end if;
 
-  -- Switch to code_only mode for p26_mem_2
   insert into app_config (key, value) values ('memberClaimMode', 'code_only')
   on conflict (key) do update set value = excluded.value;
 
@@ -280,7 +296,7 @@ begin
   end if;
 
   -- --------------------------------------------------------------------------
-  -- 5. fn_member_login (success, 5-failure lock, MERGED rejection)
+  -- 5. fn_member_login (success, MERGED rejection, 5-failure lock -> reset unlocks immediately)
   -- --------------------------------------------------------------------------
   v_res := fn_member_login(jsonb_build_object('name', '홍길동', 'phone', '01011111111', 'pin', '246810'));
   if coalesce((v_res->>'success')::boolean, false) is not true then
@@ -288,7 +304,6 @@ begin
   end if;
   v_member_token2 := v_res->>'token';
 
-  -- Merged member cannot log in
   v_res := fn_member_login(jsonb_build_object('name', '홍길동구계정', 'phone', '010-1111-1111', 'pin', '246810'));
   if coalesce((v_res->>'success')::boolean, true) is not false then
     raise exception 'T1-LOGIN FAIL: merged member must not log in: %', v_res;
@@ -301,21 +316,41 @@ begin
       raise exception 'T1-LOGIN FAIL: wrong PIN must fail on attempt %', i;
     end if;
   end loop;
-  -- 6th attempt even with correct PIN is locked
   v_res := fn_member_login(jsonb_build_object('name', '김영희', 'phone', '010-2222-2222', 'pin', '135790'));
   if v_res->>'code' <> 'PIN_LOCKED' then
     raise exception 'T1-LOGIN FAIL: 6th attempt must be PIN_LOCKED, got %', v_res;
   end if;
 
+  -- P1: super reset clears auth_failures lockout -> claim -> immediate login succeeds
+  v_res := fn_super_reset_member_pin(jsonb_build_object(
+    'adminToken', v_super_token,
+    'memberId', 'p26_mem_2',
+    'note', '잠금 해제 초기화'
+  ));
+  v_claim_code := v_res->>'claimCode';
+  v_res := fn_member_claim_pin(jsonb_build_object(
+    'name', '김영희',
+    'phone', '010-2222-2222',
+    'pin', '246802',
+    'claimCode', v_claim_code,
+    'privacyAgreed', true
+  ));
+  if coalesce((v_res->>'success')::boolean, false) is not true then
+    raise exception 'T1-LOCK-RESET FAIL: claim after locked reset failed: %', v_res;
+  end if;
+  v_res := fn_member_login(jsonb_build_object('name', '김영희', 'phone', '010-2222-2222', 'pin', '246802'));
+  if coalesce((v_res->>'success')::boolean, false) is not true then
+    raise exception 'T1-LOCK-RESET FAIL: login right after reset+claim must succeed: %', v_res;
+  end if;
+
   -- --------------------------------------------------------------------------
-  -- 6. fn_member_update_profile (no token, unset PIN, duplicate, bad date, valid)
+  -- 6. fn_member_update_profile (no token, unset PIN, duplicate, bad dates, valid)
   -- --------------------------------------------------------------------------
   v_res := fn_member_update_profile(jsonb_build_object('name', '무토큰'));
   if v_res->>'code' <> 'MEMBER_AUTH_REQUIRED' then
     raise exception 'T1-PROFILE FAIL: missing token must fail: %', v_res;
   end if;
 
-  -- Member with session but unset PIN must be blocked
   v_res2 := fn_issue_member_session('p26_mem_3');
   v_res := fn_member_update_profile(jsonb_build_object(
     'memberToken', v_res2->>'token',
@@ -325,7 +360,6 @@ begin
     raise exception 'T1-PROFILE FAIL: unset PIN must be blocked: %', v_res;
   end if;
 
-  -- Duplicate (name, phone) with p26_mem_2 rejected
   v_res := fn_member_update_profile(jsonb_build_object(
     'memberToken', v_member_token2,
     'name', '김영희',
@@ -335,16 +369,21 @@ begin
     raise exception 'T1-PROFILE FAIL: duplicate name+phone must fail: %', v_res;
   end if;
 
-  -- Invalid joinedAt format rejected
-  v_res := fn_member_update_profile(jsonb_build_object(
-    'memberToken', v_member_token2,
-    'joinedAt', '2026/12/13'
-  ));
+  -- Invalid date format & impossible calendar dates rejected
+  v_res := fn_member_update_profile(jsonb_build_object('memberToken', v_member_token2, 'joinedAt', '2026/12/13'));
   if v_res->>'code' <> 'INVALID_DATE' then
-    raise exception 'T1-PROFILE FAIL: bad joinedAt must fail: %', v_res;
+    raise exception 'T1-PROFILE FAIL: slash joinedAt must fail: %', v_res;
+  end if;
+  v_res := fn_member_update_profile(jsonb_build_object('memberToken', v_member_token2, 'joinedAt', '2026-99-99'));
+  if v_res->>'code' <> 'INVALID_DATE' then
+    raise exception 'T1-PROFILE FAIL: 2026-99-99 must fail: %', v_res;
+  end if;
+  v_res := fn_member_update_profile(jsonb_build_object('memberToken', v_member_token2, 'joinedAt', '2026-02-30'));
+  if v_res->>'code' <> 'INVALID_DATE' then
+    raise exception 'T1-PROFILE FAIL: 2026-02-30 must fail: %', v_res;
   end if;
 
-  -- Valid profile update + PIN change (keeps current session, drops other session)
+  -- Valid profile update + PIN change
   v_res := fn_member_update_profile(jsonb_build_object(
     'memberToken', v_member_token2,
     'phone', '010-5555-6789',
@@ -360,7 +399,6 @@ begin
   if v_member.phone_last4 <> '6789' or v_member.gender <> '기타' or v_member.joined_at <> '2025-01-15' then
     raise exception 'T1-PROFILE FAIL: unexpected updated member row: %', to_jsonb(v_member);
   end if;
-  -- Old session v_member_token must be invalidated, current v_member_token2 still valid
   if fn_check_member_token(v_member_token) is not null then
     raise exception 'T1-PROFILE FAIL: other sessions should be cleared on PIN change';
   end if;
@@ -394,7 +432,6 @@ begin
   end if;
   v_claim_code := v_res->>'claimCode';
 
-  -- Sessions must be cleared and pin_must_reset=true
   select count(*) into v_cnt from member_sessions where member_id = 'p26_mem_1';
   if v_cnt <> 0 then
     raise exception 'T1-RESET FAIL: sessions must be deleted on reset';
@@ -404,7 +441,6 @@ begin
     raise exception 'T1-RESET FAIL: login after reset must return PIN_RESET_REQUIRED, got %', v_res;
   end if;
 
-  -- Re-claim PIN with issued claimCode
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '홍길동',
     'phone', '010-5555-6789',
@@ -417,7 +453,6 @@ begin
   end if;
   v_member_token := v_res->>'token';
 
-  -- Session check valid -> logout -> invalid
   v_res := fn_member_session_check(jsonb_build_object('memberToken', v_member_token));
   if coalesce((v_res->>'valid')::boolean, false) is not true then
     raise exception 'T1-SESSION FAIL: session check should be valid: %', v_res;

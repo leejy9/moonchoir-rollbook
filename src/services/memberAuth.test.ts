@@ -198,7 +198,7 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
       .mockResolvedValueOnce(
         mockJsonResponse({
           success: true,
-          code: 'K7M3P9Q2',
+          inviteCode: 'K7M3P9Q2',
           invite: { id: 'inv_1', codeHint: 'K7******', maxUses: 1, usedCount: 0 },
         })
       )
@@ -222,7 +222,7 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
       note: '테스트',
     });
     expect(created.success).toBe(true);
-    expect(created.code).toBe('K7M3P9Q2');
+    expect(created.inviteCode).toBe('K7M3P9Q2');
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       p_payload: {
         maxUses: 1,

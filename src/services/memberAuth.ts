@@ -102,6 +102,7 @@ export interface SuperCreateInviteResult {
   success: boolean;
   code?: string;
   message?: string;
+  inviteCode?: string;
   invite?: InviteCodeRecord;
 }
 

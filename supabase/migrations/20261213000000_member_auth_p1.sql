@@ -3,13 +3,14 @@
 -- (20261213000000_member_auth_p1.sql)
 --
 -- Additive-only migration (existing client flows remain unchanged):
--- 1. Adds gender, pin_hash, pin_set_at, pin_must_reset, privacy_agreed_at to members.
--- 2. Adds member_sessions, member_invite_codes, member_claim_codes,
---    member_pin_reset_requests (all RLS-enabled, revoked from public/anon/authenticated).
+-- 1. Adds gender, privacy_agreed_at to members (NO pin_hash on members!).
+-- 2. Adds locked tables: member_credentials, member_sessions, member_invite_codes,
+--    member_claim_codes, member_pin_reset_requests (all RLS-enabled, revoked from
+--    public/anon/authenticated).
 -- 3. Adds internal auth helpers (revoked from public/anon/authenticated).
 -- 4. Adds public member auth RPCs and super-admin invite/PIN management RPCs.
 -- 5. Extends fn_get_initial_snapshot() with gender, hasPin, pinMustReset,
---    privacyAgreedAt (never exposing pin_hash).
+--    privacyAgreedAt via LEFT JOIN member_credentials (never exposing pin_hash).
 --
 -- Idempotent: safe to re-run without errors.
 -- ==============================================================================
@@ -17,17 +18,24 @@
 create extension if not exists pgcrypto with schema extensions;
 
 -- ------------------------------------------------------------------------------
--- 1. Extend members table (additive columns only)
+-- 1. Extend members table (non-secret additive columns only)
 -- ------------------------------------------------------------------------------
 alter table members add column if not exists gender text default '';
-alter table members add column if not exists pin_hash text default '';
-alter table members add column if not exists pin_set_at text default '';
-alter table members add column if not exists pin_must_reset boolean default false;
 alter table members add column if not exists privacy_agreed_at text default '';
 
 -- ------------------------------------------------------------------------------
--- 2. New tables (RLS enabled + no direct client access)
+-- 2. New locked tables (RLS enabled + no direct client access)
 -- ------------------------------------------------------------------------------
+create table if not exists member_credentials (
+  member_id text primary key references members(id) on delete cascade,
+  pin_hash text not null default '',
+  pin_set_at text not null default '',
+  pin_must_reset boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table member_credentials enable row level security;
+revoke all on table member_credentials from public, anon, authenticated;
+
 create table if not exists member_sessions (
   token_hash text primary key,
   member_id text not null references members(id) on delete cascade,
@@ -217,11 +225,22 @@ begin
     );
   end if;
 
-  select * into v_member
-    from members
-   where status in ('ACTIVE', 'INACTIVE')
-     and trim(name) = v_name
-     and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = v_phone_digits
+  select m.id,
+         m.name,
+         m.part,
+         m.phone_last4,
+         m.gender,
+         m.joined_at,
+         m.member_status,
+         m.privacy_agreed_at,
+         coalesce(mc.pin_hash, '') as pin_hash,
+         coalesce(mc.pin_must_reset, false) as pin_must_reset
+    into v_member
+    from members m
+    left join member_credentials mc on mc.member_id = m.id
+   where m.status in ('ACTIVE', 'INACTIVE')
+     and trim(m.name) = v_name
+     and regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g') = v_phone_digits
    limit 1;
 
   if not found then
@@ -241,7 +260,7 @@ begin
     );
   end if;
 
-  if coalesce(v_member.pin_must_reset, false) then
+  if v_member.pin_must_reset then
     return jsonb_build_object(
       'success', false,
       'code', 'PIN_RESET_REQUIRED',
@@ -249,7 +268,7 @@ begin
     );
   end if;
 
-  if coalesce(v_member.pin_hash, '') = '' then
+  if v_member.pin_hash = '' then
     perform fn_auth_record_failure('member:' || v_member.id);
     return jsonb_build_object(
       'success', false,
@@ -267,6 +286,7 @@ begin
     );
   end if;
 
+  delete from auth_failures where kind = 'member:' || v_member.id;
   v_session := fn_issue_member_session(v_member.id);
 
   return jsonb_build_object(
@@ -303,6 +323,9 @@ declare
   v_privacy_agreed boolean := coalesce((p_payload->>'privacyAgreed')::boolean, false);
   v_claim_mode text;
   v_member record;
+  v_cred record;
+  v_has_pin boolean;
+  v_must_reset boolean;
   v_code_row record;
   v_now_kst text;
   v_session jsonb;
@@ -347,7 +370,15 @@ begin
     );
   end if;
 
-  if coalesce(v_member.pin_hash, '') <> '' and not coalesce(v_member.pin_must_reset, false) then
+  select * into v_cred
+    from member_credentials
+   where member_id = v_member.id
+   for update;
+
+  v_has_pin := found and coalesce(v_cred.pin_hash, '') <> '';
+  v_must_reset := found and coalesce(v_cred.pin_must_reset, false);
+
+  if v_has_pin and not v_must_reset then
     return jsonb_build_object(
       'success', false,
       'code', 'PIN_ALREADY_SET',
@@ -361,7 +392,7 @@ begin
    where key = 'memberClaimMode';
   v_claim_mode := coalesce(v_claim_mode, 'open');
 
-  if v_claim_mode = 'code_only' or coalesce(v_member.pin_must_reset, false) then
+  if v_claim_mode = 'code_only' or v_must_reset then
     if v_claim_code = '' then
       return jsonb_build_object(
         'success', false,
@@ -406,15 +437,21 @@ begin
 
   v_now_kst := fn_get_kst_now_string();
 
-  update members
-     set pin_hash = crypt(v_pin, gen_salt('bf')),
-         pin_set_at = v_now_kst,
+  insert into member_credentials (member_id, pin_hash, pin_set_at, pin_must_reset, updated_at)
+  values (v_member.id, crypt(v_pin, gen_salt('bf', 10)), v_now_kst, false, now())
+  on conflict (member_id) do update
+     set pin_hash = excluded.pin_hash,
+         pin_set_at = excluded.pin_set_at,
          pin_must_reset = false,
-         privacy_agreed_at = coalesce(nullif(trim(privacy_agreed_at), ''), v_now_kst),
+         updated_at = now();
+
+  update members
+     set privacy_agreed_at = coalesce(nullif(trim(privacy_agreed_at), ''), v_now_kst),
          updated_at = now()
    where id = v_member.id
   returning * into v_member;
 
+  delete from auth_failures where kind = 'member:' || v_member.id;
   delete from member_sessions where member_id = v_member.id;
   v_session := fn_issue_member_session(v_member.id);
 
@@ -579,11 +616,14 @@ begin
 
   insert into members (
     id, name, part, phone_last4, phone, role, status, joined_at, member_status,
-    gender, pin_hash, pin_set_at, pin_must_reset, privacy_agreed_at
+    gender, privacy_agreed_at
   ) values (
     v_member_id, v_name, v_part, v_phone_last4, v_phone, 'MEMBER', 'ACTIVE', v_joined_at, v_member_status,
-    v_gender, crypt(v_pin, gen_salt('bf')), v_now_kst, false, v_now_kst
+    v_gender, v_now_kst
   );
+
+  insert into member_credentials (member_id, pin_hash, pin_set_at, pin_must_reset, updated_at)
+  values (v_member_id, crypt(v_pin, gen_salt('bf', 10)), v_now_kst, false, now());
 
   v_session := fn_issue_member_session(v_member_id);
 
@@ -617,6 +657,7 @@ declare
   v_token text := p_payload->>'memberToken';
   v_member_id text;
   v_member record;
+  v_cred record;
   v_next_name text;
   v_next_phone text;
   v_next_phone_digits text;
@@ -625,8 +666,6 @@ declare
   v_next_joined_at text;
   v_current_pin text := trim(coalesce(p_payload->>'currentPin', ''));
   v_new_pin text := trim(coalesce(p_payload->>'newPin', ''));
-  v_next_pin_hash text;
-  v_next_pin_set_at text;
   v_now_kst text;
 begin
   v_member_id := fn_check_member_token(v_token);
@@ -652,7 +691,12 @@ begin
     );
   end if;
 
-  if coalesce(v_member.pin_hash, '') = '' or coalesce(v_member.pin_must_reset, false) then
+  select * into v_cred
+    from member_credentials
+   where member_id = v_member.id
+   for update;
+
+  if not found or coalesce(v_cred.pin_hash, '') = '' or coalesce(v_cred.pin_must_reset, false) then
     return jsonb_build_object(
       'success', false,
       'code', 'PIN_REQUIRED',
@@ -698,12 +742,24 @@ begin
 
   if p_payload ? 'joinedAt' then
     v_next_joined_at := trim(coalesce(p_payload->>'joinedAt', ''));
-    if v_next_joined_at <> '' and v_next_joined_at !~ '^\d{4}-\d{2}-\d{2}$' then
-      return jsonb_build_object(
-        'success', false,
-        'code', 'INVALID_DATE',
-        'message', '입단일자는 YYYY-MM-DD 형식으로 입력해 주세요.'
-      );
+    if v_next_joined_at <> '' then
+      if v_next_joined_at !~ '^\d{4}-\d{2}-\d{2}$' then
+        return jsonb_build_object(
+          'success', false,
+          'code', 'INVALID_DATE',
+          'message', '입단일자는 YYYY-MM-DD 형식으로 입력해 주세요.'
+        );
+      end if;
+      begin
+        perform v_next_joined_at::date;
+      exception
+        when datetime_field_overflow or invalid_datetime_format then
+          return jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_DATE',
+            'message', '올바른 입단일자(YYYY-MM-DD)를 입력해 주세요.'
+          );
+      end;
     end if;
   else
     v_next_joined_at := coalesce(v_member.joined_at, '');
@@ -727,9 +783,6 @@ begin
     end if;
   end if;
 
-  v_next_pin_hash := v_member.pin_hash;
-  v_next_pin_set_at := coalesce(v_member.pin_set_at, '');
-
   if v_new_pin <> '' then
     if fn_auth_is_locked('member:' || v_member.id, 5) then
       return jsonb_build_object(
@@ -747,7 +800,7 @@ begin
       );
     end if;
 
-    if v_current_pin = '' or crypt(v_current_pin, v_member.pin_hash) <> v_member.pin_hash then
+    if v_current_pin = '' or crypt(v_current_pin, v_cred.pin_hash) <> v_cred.pin_hash then
       perform fn_auth_record_failure('member:' || v_member.id);
       return jsonb_build_object(
         'success', false,
@@ -757,8 +810,12 @@ begin
     end if;
 
     v_now_kst := fn_get_kst_now_string();
-    v_next_pin_hash := crypt(v_new_pin, gen_salt('bf'));
-    v_next_pin_set_at := v_now_kst;
+
+    update member_credentials
+       set pin_hash = crypt(v_new_pin, gen_salt('bf', 10)),
+           pin_set_at = v_now_kst,
+           updated_at = now()
+     where member_id = v_member.id;
 
     delete from member_sessions
      where member_id = v_member.id
@@ -771,8 +828,6 @@ begin
          phone_last4 = v_next_phone_last4,
          gender = v_next_gender,
          joined_at = v_next_joined_at,
-         pin_hash = v_next_pin_hash,
-         pin_set_at = v_next_pin_set_at,
          updated_at = now()
    where id = v_member.id
   returning * into v_member;
@@ -806,14 +861,6 @@ declare
   v_phone_digits text := regexp_replace(coalesce(p_payload->>'phone', ''), '[^0-9]', '', 'g');
   v_member_id text;
 begin
-  if fn_auth_is_locked('pin_reset', 5) then
-    return jsonb_build_object(
-      'success', false,
-      'code', 'RATE_LIMITED',
-      'message', '초기화 요청이 너무 많습니다. 15분 후 다시 시도해 주세요.'
-    );
-  end if;
-
   if v_name = '' or v_phone_digits = '' then
     return jsonb_build_object(
       'success', false,
@@ -822,7 +869,17 @@ begin
     );
   end if;
 
-  perform fn_auth_record_failure('pin_reset');
+  if fn_auth_is_locked('pin_reset:' || v_phone_digits, 5)
+     or fn_auth_is_locked('pin_reset_global', 30) then
+    return jsonb_build_object(
+      'success', false,
+      'code', 'RATE_LIMITED',
+      'message', '초기화 요청이 너무 많습니다. 15분 후 다시 시도해 주세요.'
+    );
+  end if;
+
+  perform fn_auth_record_failure('pin_reset:' || v_phone_digits);
+  perform fn_auth_record_failure('pin_reset_global');
 
   select id into v_member_id
     from members
@@ -878,10 +935,21 @@ begin
     );
   end if;
 
-  select * into v_member
-    from members
-   where id = v_member_id
-     and status in ('ACTIVE', 'INACTIVE');
+  select m.id,
+         m.name,
+         m.part,
+         m.phone_last4,
+         m.gender,
+         m.joined_at,
+         m.member_status,
+         m.privacy_agreed_at,
+         (coalesce(mc.pin_hash, '') <> '') as has_pin,
+         coalesce(mc.pin_must_reset, false) as pin_must_reset
+    into v_member
+    from members m
+    left join member_credentials mc on mc.member_id = m.id
+   where m.id = v_member_id
+     and m.status in ('ACTIVE', 'INACTIVE');
 
   if not found then
     return jsonb_build_object(
@@ -903,8 +971,8 @@ begin
       'gender', coalesce(v_member.gender, ''),
       'joinedAt', coalesce(v_member.joined_at, ''),
       'memberStatus', coalesce(v_member.member_status, '정단원'),
-      'hasPin', (coalesce(v_member.pin_hash, '') <> ''),
-      'pinMustReset', coalesce(v_member.pin_must_reset, false),
+      'hasPin', v_member.has_pin,
+      'pinMustReset', v_member.pin_must_reset,
       'privacyAgreedAt', coalesce(v_member.privacy_agreed_at, '')
     )
   );
@@ -983,7 +1051,7 @@ begin
 
   return jsonb_build_object(
     'success', true,
-    'code', v_code,
+    'inviteCode', v_code,
     'invite', jsonb_build_object(
       'id', v_id,
       'codeHint', v_code_hint,
@@ -1084,13 +1152,14 @@ begin
       'phoneLast4', m.phone_last4,
       'memberStatus', m.member_status,
       'status', m.status,
-      'hasPin', (coalesce(m.pin_hash, '') <> ''),
-      'pinSetAt', coalesce(m.pin_set_at, ''),
-      'pinMustReset', coalesce(m.pin_must_reset, false),
+      'hasPin', (coalesce(mc.pin_hash, '') <> ''),
+      'pinSetAt', coalesce(mc.pin_set_at, ''),
+      'pinMustReset', coalesce(mc.pin_must_reset, false),
       'privacyAgreedAt', coalesce(m.privacy_agreed_at, '')
     ) order by m.name
   ), '[]'::jsonb) into v_members
     from members m
+    left join member_credentials mc on mc.member_id = m.id
    where m.status in ('ACTIVE', 'INACTIVE');
 
   select coalesce(jsonb_agg(
@@ -1135,17 +1204,20 @@ begin
     return jsonb_build_object('success', false, 'message', '단원 ID가 필요합니다.');
   end if;
 
-  update members
-     set pin_hash = '',
-         pin_must_reset = true,
-         updated_at = now()
-   where id = v_member_id
-     and status in ('ACTIVE', 'INACTIVE');
-
-  if not found then
+  if not exists (
+    select 1 from members where id = v_member_id and status in ('ACTIVE', 'INACTIVE')
+  ) then
     return jsonb_build_object('success', false, 'message', '대상 단원을 찾을 수 없습니다.');
   end if;
 
+  insert into member_credentials (member_id, pin_hash, pin_set_at, pin_must_reset, updated_at)
+  values (v_member_id, '', '', true, now())
+  on conflict (member_id) do update
+     set pin_hash = '',
+         pin_must_reset = true,
+         updated_at = now();
+
+  delete from auth_failures where kind = 'member:' || v_member_id;
   delete from member_sessions where member_id = v_member_id;
 
   update member_claim_codes
@@ -1239,7 +1311,8 @@ grant execute on function fn_super_issue_claim_code(jsonb) to anon, authenticate
 -- ------------------------------------------------------------------------------
 -- 6. fn_get_initial_snapshot (add gender, hasPin, pinMustReset, privacyAgreedAt)
 -- 복사 원본: supabase/migrations/20261128010000_fix_rpc_sync_phase3.sql:740-943
--- 변경: v_members JSON 객체에 gender, hasPin, pinMustReset, privacyAgreedAt만 추가 (pin_hash 절대 미포함)
+-- 변경: v_members에 LEFT JOIN member_credentials로 gender, hasPin, pinMustReset,
+--       privacyAgreedAt만 추가 (pin_hash 절대 미포함)
 -- ------------------------------------------------------------------------------
 create or replace function fn_get_initial_snapshot()
 returns jsonb
@@ -1275,12 +1348,14 @@ begin
       'boundDeviceAt', m.bound_device_at,
       'mergedIntoId', m.merged_into_id,
       'gender', m.gender,
-      'hasPin', (coalesce(m.pin_hash, '') <> ''),
-      'pinMustReset', coalesce(m.pin_must_reset, false),
+      'hasPin', (coalesce(mc.pin_hash, '') <> ''),
+      'pinMustReset', coalesce(mc.pin_must_reset, false),
       'privacyAgreedAt', m.privacy_agreed_at,
       'createdAt', to_char(m.created_at at time zone 'Asia/Seoul', 'YYYY-MM-DD"T"HH24:MI:SS"+09:00"')
     ) order by m.name
-  ), '[]'::jsonb) into v_members from members m;
+  ), '[]'::jsonb) into v_members
+    from members m
+    left join member_credentials mc on mc.member_id = m.id;
 
   -- 2. Schedules (targetLat/targetLon alongside latitude/longitude)
   select coalesce(jsonb_agg(
