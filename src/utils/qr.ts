@@ -2,6 +2,10 @@
  * QR Code payload utility for Moonchoir Rollbook
  */
 
+import type { Schedule } from '../types/rollbook';
+import { getKSTDateString } from './date';
+import { getCheckInWindowState, parseScheduleKST } from './timeWindow';
+
 export interface ParsedQRPayload {
   scheduleId?: string;
   masterToken?: string;
@@ -32,29 +36,57 @@ export function generateRehearsalQRPayload(scheduleId: string): string {
 }
 
 /**
- * Finds the most appropriate active or upcoming schedule for today when scanning a Master Wall QR.
+ * Finds the most appropriate active or upcoming schedule when scanning a Master Wall QR.
+ * Priority (KST, excluding archived/cancelled schedules):
+ * 1. Currently open check-in window (closest startTime to referenceDate, tie-break startTime asc)
+ * 2. Today's non-closed schedule (earliest startTime)
+ * 3. Today's already-closed schedule (latest endTime)
+ * 4. Nearest upcoming schedule after today (earliest date, then startTime); never falls back to past schedules.
  */
 export function findActiveScheduleForMasterQR(
-  schedules: import('../types/rollbook').Schedule[],
+  schedules: Schedule[],
   referenceDate = new Date()
-): import('../types/rollbook').Schedule | null {
-  const y = referenceDate.getFullYear();
-  const m = String(referenceDate.getMonth() + 1).padStart(2, '0');
-  const d = String(referenceDate.getDate()).padStart(2, '0');
-  const todayStr = `${y}-${m}-${d}`;
+): Schedule | null {
+  const active = schedules.filter((s) => !s.isArchived && !s.isCancelled);
+  if (active.length === 0) return null;
 
-  // 1. Look for today's schedules
-  const todaySchedules = schedules.filter((s) => s.date === todayStr);
-  if (todaySchedules.length > 0) {
-    return todaySchedules[0];
+  const refMs = referenceDate.getTime();
+  const windowStates = new Map(active.map((s) => [s, getCheckInWindowState(s, referenceDate)]));
+
+  // 1. Open check-in window (WINDOW_OPEN), closest startTime to referenceDate
+  const openSchedules = active.filter((s) => windowStates.get(s)?.isOpen === true);
+  if (openSchedules.length > 0) {
+    return [...openSchedules].sort((a, b) => {
+      const startA = parseScheduleKST(a.date, a.startTime)?.getTime() ?? Number.POSITIVE_INFINITY;
+      const startB = parseScheduleKST(b.date, b.startTime)?.getTime() ?? Number.POSITIVE_INFINITY;
+      const diff = Math.abs(startA - refMs) - Math.abs(startB - refMs);
+      if (diff !== 0) return diff;
+      return a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
+    })[0];
   }
 
-  // 2. If no today schedule, find nearest upcoming schedule within 7 days
-  const upcoming = schedules
-    .filter((s) => s.date >= todayStr)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const todayStr = getKSTDateString(referenceDate);
+  const todaySchedules = active.filter((s) => s.date === todayStr);
 
-  return upcoming[0] || schedules[0] || null;
+  // 2. Today's non-closed schedule (earliest startTime)
+  const todayNotClosed = todaySchedules.filter(
+    (s) => windowStates.get(s)?.status !== 'WINDOW_CLOSED'
+  );
+  if (todayNotClosed.length > 0) {
+    return [...todayNotClosed].sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+  }
+
+  // 3. Today's already-closed schedule (latest endTime)
+  if (todaySchedules.length > 0) {
+    return [...todaySchedules].sort((a, b) => b.endTime.localeCompare(a.endTime))[0];
+  }
+
+  // 4. Nearest upcoming schedule after today; never fall back to past schedules
+  const upcoming = active
+    .filter((s) => s.date > todayStr)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+  return upcoming[0] ?? null;
 }
 
 /**
