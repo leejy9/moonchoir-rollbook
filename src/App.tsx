@@ -111,6 +111,7 @@ function MainApp() {
   const [newsOpen, setNewsOpen] = useState(false);
   const [newsWindowDays, setNewsWindowDays] = useState(14);
   const [openStickerBoardSignal, setOpenStickerBoardSignal] = useState(0);
+  const [openMemberProfileSignal, setOpenMemberProfileSignal] = useState(0);
   const [pinBannerDismissed, setPinBannerDismissed] = useState(false);
   const [summaryStickers, setSummaryStickers] = useState<EvaluatedSticker[] | null>(null);
   const triggerRefresh = () => setRefreshKey((k) => k + 1);
@@ -447,6 +448,7 @@ function MainApp() {
               onSetupNow={() => {
                 setPinBannerDismissed(true);
                 navigate({ type: 'TAB', tab: 'profile' });
+                setOpenMemberProfileSignal((s) => s + 1);
               }}
               onDismiss={() => setPinBannerDismissed(true)}
             />
@@ -535,6 +537,12 @@ function MainApp() {
               model={activityModel}
               openStickerBoardSignal={openStickerBoardSignal}
               onStickerBoardOpened={() => setOpenStickerBoardSignal(0)}
+              openMemberProfileSignal={openMemberProfileSignal}
+              onMemberProfileOpened={() => setOpenMemberProfileSignal(0)}
+              onProfileUpdated={(updated) => {
+                setProfile(updated);
+                triggerRefresh();
+              }}
             />
           )}
         </main>

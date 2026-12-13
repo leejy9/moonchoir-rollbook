@@ -21,6 +21,7 @@ import { LevelLineageSheet } from './profile/LevelLineageSheet';
 import { AttendanceRecordSheet, type SelectedScheduleFilter } from './profile/AttendanceRecordSheet';
 import { PassionTemperatureSheet } from './profile/PassionTemperatureSheet';
 import { StickerBoardSheet } from './profile/StickerBoardSheet';
+import { MemberProfileSheet } from './profile/MemberProfileSheet';
 import '../styles/v3/profile.css';
 
 export interface ProfileTabProps {
@@ -37,6 +38,9 @@ export interface ProfileTabProps {
   model?: MemberActivityModel;
   openStickerBoardSignal?: number;
   onStickerBoardOpened?: () => void;
+  openMemberProfileSignal?: number;
+  onMemberProfileOpened?: () => void;
+  onProfileUpdated?: (profile: BoundDeviceProfile) => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
@@ -51,9 +55,14 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   model: modelProp,
   openStickerBoardSignal = 0,
   onStickerBoardOpened,
+  openMemberProfileSignal = 0,
+  onMemberProfileOpened,
+  onProfileUpdated,
 }) => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [activeSheet, setActiveSheet] = useState<'NONE' | 'LEVEL' | 'ATTENDANCE' | 'TEMP' | 'STICKERS'>('NONE');
+  const [activeSheet, setActiveSheet] = useState<
+    'NONE' | 'LEVEL' | 'ATTENDANCE' | 'TEMP' | 'STICKERS' | 'MEMBER_PROFILE'
+  >('NONE');
   useBlockingOverlay(activeSheet !== 'NONE');
   const [selectedScheduleFilter, setSelectedScheduleFilter] = useState<SelectedScheduleFilter | null>(null);
 
@@ -67,6 +76,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       onStickerBoardOpened?.();
     }
   }, [openStickerBoardSignal, onStickerBoardOpened]);
+
+  const [prevMemberProfileSignal, setPrevMemberProfileSignal] = useState(0);
+  if (openMemberProfileSignal > 0 && openMemberProfileSignal !== prevMemberProfileSignal) {
+    setPrevMemberProfileSignal(openMemberProfileSignal);
+    setActiveSheet('MEMBER_PROFILE');
+  }
+  useEffect(() => {
+    if (openMemberProfileSignal > 0) {
+      onMemberProfileOpened?.();
+    }
+  }, [openMemberProfileSignal, onMemberProfileOpened]);
 
   const fallbackModel = useMemberActivityModel(modelProp ? null : profile, refreshTrigger);
   const {
@@ -274,6 +294,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         themeMode={themeMode}
         onChangeThemeMode={onChangeThemeMode}
         onChangeBinding={onChangeBinding}
+        onOpenMemberProfile={() => setActiveSheet('MEMBER_PROFILE')}
+        needsPinSetup={currentMember.hasPin === false}
         onLogout={onLogout ? handleLogoutAction : undefined}
         isLoggingOut={isLoggingOut}
       />
@@ -317,6 +339,16 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           onClose={() => {
             markAllSeen();
             setActiveSheet('NONE');
+          }}
+        />
+      )}
+
+      {activeSheet === 'MEMBER_PROFILE' && (
+        <MemberProfileSheet
+          member={currentMember}
+          onClose={() => setActiveSheet('NONE')}
+          onProfileUpdated={(updatedProfile) => {
+            onProfileUpdated?.(updatedProfile);
           }}
         />
       )}
