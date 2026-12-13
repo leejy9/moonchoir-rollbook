@@ -105,6 +105,10 @@ export function parseRemoteMembers(
       note: m.note ? String(m.note) : '',
       boundDeviceId: m.boundDeviceId ? String(m.boundDeviceId) : undefined,
       boundDeviceAt: m.boundDeviceAt ? String(m.boundDeviceAt) : undefined,
+      gender: typeof m.gender === 'string' ? m.gender : '',
+      hasPin: typeof m.hasPin === 'boolean' ? m.hasPin : undefined,
+      pinMustReset: typeof m.pinMustReset === 'boolean' ? m.pinMustReset : undefined,
+      privacyAgreedAt: typeof m.privacyAgreedAt === 'string' ? m.privacyAgreedAt : '',
       ...(history && history.length > 0 ? { statusHistory: history } : {}),
     };
   });

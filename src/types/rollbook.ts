@@ -82,6 +82,10 @@ export interface Member {
   statusHistory?: MemberStatusHistory[]; // 기간제 상태 및 파트 변경 이력
   boundDeviceId?: string; // Legacy metadata; not used to restrict account access
   boundDeviceAt?: string; // Legacy last-device metadata
+  gender?: string; // 성별 (자유 문자열, 닫힌 enum 금지)
+  hasPin?: boolean; // 6자리 PIN 설정 여부 (pin_hash는 절대 클라이언트에 노출하지 않음)
+  pinMustReset?: boolean; // 운영진 초기화 후 재설정 필요 여부
+  privacyAgreedAt?: string; // 개인정보 수집·이용 동의 시각 (KST 문자열)
 }
 
 export type TargetAudienceType = 'ALL' | 'ALL_WITH_GUESTS' | 'PARTS' | 'CUSTOM_MEMBERS';
@@ -374,6 +378,7 @@ export interface BoundDeviceProfile {
   phoneLast4: string;
   boundAt: string; // ISO 8601
   deviceId?: string; // Client Unique Device UUID
+  sessionToken?: string; // 서버 발급 단원 세션 토큰 (Plan 26)
 }
 
 /**

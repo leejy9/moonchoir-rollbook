@@ -66,6 +66,34 @@ import type { RemoteBackend, RemoteSnapshot } from './backend/types';
 import { normalizeAppConfig } from './configNormalize';
 import { SupabaseBackend, type SupabaseConfig } from './backend/supabaseBackend';
 import { extractIssuedToken, getAdminToken, setAdminToken, type AdminTier } from './adminSession';
+import {
+  memberLogin as callMemberLogin,
+  memberClaimPin as callMemberClaimPin,
+  memberSignupWithInvite as callMemberSignupWithInvite,
+  memberUpdateProfile as callMemberUpdateProfile,
+  memberRequestPinReset as callMemberRequestPinReset,
+  memberLogout as callMemberLogout,
+  memberSessionCheck as callMemberSessionCheck,
+  superCreateInviteCode as callSuperCreateInviteCode,
+  superListInviteCodes as callSuperListInviteCodes,
+  superRevokeInviteCode as callSuperRevokeInviteCode,
+  superListPinStatus as callSuperListPinStatus,
+  superResetMemberPin as callSuperResetMemberPin,
+  superIssueClaimCode as callSuperIssueClaimCode,
+  type MemberLoginPayload,
+  type MemberClaimPinPayload,
+  type MemberSignupWithInvitePayload,
+  type MemberUpdateProfilePayload,
+  type MemberRequestPinResetPayload,
+  type MemberAuthSessionResult,
+  type MemberSessionCheckResult,
+  type MemberSimpleResult,
+  type SuperCreateInvitePayload,
+  type SuperCreateInviteResult,
+  type SuperListInvitesResult,
+  type SuperListPinStatusResult,
+  type SuperClaimCodeResult,
+} from './memberAuth';
 
 export { resetStorage, clearDataCache };
 export type { RemoteBackend, RemoteSnapshot, SupabaseConfig };
@@ -2599,6 +2627,60 @@ export class SheetsService {
     payload: unknown
   ): Promise<{ success: boolean; message?: string; code?: string; existingMemberId?: string; boundDeviceId?: string; data?: unknown }> {
     return this.backend.callAction(action, payload);
+  }
+
+  // --- Plan 26 Phase 1: Member PIN Auth & Super Admin delegation (thin wrapper) ---
+
+  public memberLogin(payload: MemberLoginPayload): Promise<MemberAuthSessionResult> {
+    return callMemberLogin(this.getSupabaseConfig(), payload);
+  }
+
+  public memberClaimPin(payload: MemberClaimPinPayload): Promise<MemberAuthSessionResult> {
+    return callMemberClaimPin(this.getSupabaseConfig(), payload);
+  }
+
+  public memberSignupWithInvite(payload: MemberSignupWithInvitePayload): Promise<MemberAuthSessionResult> {
+    return callMemberSignupWithInvite(this.getSupabaseConfig(), payload);
+  }
+
+  public memberUpdateProfile(payload: MemberUpdateProfilePayload): Promise<MemberAuthSessionResult> {
+    return callMemberUpdateProfile(this.getSupabaseConfig(), payload);
+  }
+
+  public memberRequestPinReset(payload: MemberRequestPinResetPayload): Promise<MemberSimpleResult> {
+    return callMemberRequestPinReset(this.getSupabaseConfig(), payload);
+  }
+
+  public memberLogout(memberToken: string): Promise<MemberSimpleResult> {
+    return callMemberLogout(this.getSupabaseConfig(), memberToken);
+  }
+
+  public memberSessionCheck(memberToken: string): Promise<MemberSessionCheckResult> {
+    return callMemberSessionCheck(this.getSupabaseConfig(), memberToken);
+  }
+
+  public superCreateInviteCode(payload?: SuperCreateInvitePayload): Promise<SuperCreateInviteResult> {
+    return callSuperCreateInviteCode(this.getSupabaseConfig(), payload);
+  }
+
+  public superListInviteCodes(): Promise<SuperListInvitesResult> {
+    return callSuperListInviteCodes(this.getSupabaseConfig());
+  }
+
+  public superRevokeInviteCode(id: string): Promise<MemberSimpleResult> {
+    return callSuperRevokeInviteCode(this.getSupabaseConfig(), id);
+  }
+
+  public superListPinStatus(): Promise<SuperListPinStatusResult> {
+    return callSuperListPinStatus(this.getSupabaseConfig());
+  }
+
+  public superResetMemberPin(memberId: string, note?: string): Promise<SuperClaimCodeResult> {
+    return callSuperResetMemberPin(this.getSupabaseConfig(), memberId, note);
+  }
+
+  public superIssueClaimCode(memberId: string): Promise<SuperClaimCodeResult> {
+    return callSuperIssueClaimCode(this.getSupabaseConfig(), memberId);
   }
 }
 

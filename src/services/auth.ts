@@ -121,6 +121,33 @@ export function clearDeviceProfile(): void {
   }
 }
 
+export function getMemberSessionToken(): string | null {
+  const profile = getBoundDeviceProfile();
+  if (!profile || typeof profile.sessionToken !== 'string') return null;
+  const trimmed = profile.sessionToken.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function setMemberSessionToken(token: string | null): void {
+  const current = getBoundDeviceProfile();
+  if (!current) return;
+  const trimmed = typeof token === 'string' ? token.trim() : '';
+  const next: BoundDeviceProfile = { ...current };
+  if (trimmed.length > 0) {
+    next.sessionToken = trimmed;
+  } else {
+    delete next.sessionToken;
+  }
+  const storage = getStorage();
+  if (storage) {
+    storage.setItem(AUTH_KEYS.DEVICE_PROFILE, JSON.stringify(next));
+  }
+}
+
+export function clearMemberSessionToken(): void {
+  setMemberSessionToken(null);
+}
+
 export function isAdminLoggedIn(): boolean {
   const storage = getStorage();
   if (!storage) return false;

@@ -241,6 +241,21 @@ export function mapSnakeToCamelMember(raw: Record<string, unknown>): Member {
   const status: 'ACTIVE' | 'INACTIVE' | 'MERGED' | 'DELETED' =
     statusRaw === 'INACTIVE' ? 'INACTIVE' : statusRaw === 'MERGED' ? 'MERGED' : statusRaw === 'DELETED' ? 'DELETED' : 'ACTIVE';
 
+  const gender = str(raw.gender);
+  const hasPin =
+    typeof raw.hasPin === 'boolean'
+      ? raw.hasPin
+      : typeof raw.pin_hash === 'string'
+        ? raw.pin_hash.length > 0
+        : undefined;
+  const pinMustReset =
+    typeof raw.pin_must_reset === 'boolean'
+      ? raw.pin_must_reset
+      : typeof raw.pinMustReset === 'boolean'
+        ? raw.pinMustReset
+        : undefined;
+  const privacyAgreedAt = str(raw.privacy_agreed_at ?? raw.privacyAgreedAt);
+
   return {
     id: str(raw.id),
     name: str(raw.name),
@@ -256,6 +271,10 @@ export function mapSnakeToCamelMember(raw: Record<string, unknown>): Member {
     note: str(raw.note) || '',
     boundDeviceId: str(raw.bound_device_id ?? raw.boundDeviceId) || undefined,
     boundDeviceAt: str(raw.bound_device_at ?? raw.boundDeviceAt) || undefined,
+    ...(gender ? { gender } : {}),
+    ...(hasPin !== undefined ? { hasPin } : {}),
+    ...(pinMustReset !== undefined ? { pinMustReset } : {}),
+    ...(privacyAgreedAt ? { privacyAgreedAt } : {}),
   };
 }
 
