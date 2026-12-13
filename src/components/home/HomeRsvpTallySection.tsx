@@ -64,9 +64,13 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
         {voluntaryAttendees.length > 0 && (
           <span
             className="stat-chip"
-            style={{ background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0' }}
+            style={{
+              background: 'var(--status-success-light)',
+              color: 'var(--status-success)',
+              border: '1px solid var(--status-success)',
+            }}
           >
-            <span className="chip-dot" style={{ background: '#10B981' }} /> 🌿 자율참관{' '}
+            <span className="chip-dot" style={{ background: 'var(--status-success)' }} /> 🌿 자율참관{' '}
             {voluntaryAttendees.length}
           </span>
         )}
@@ -79,13 +83,14 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
           onClick={onToggleRoster}
           style={{
             width: '100%',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            minHeight: '44px',
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border-default)',
             borderRadius: isRosterOpen ? '8px 8px 0 0' : '8px',
             padding: '9px 12px',
             fontSize: '12px',
             fontWeight: 600,
-            color: '#475569',
+            color: 'var(--text-sub)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -98,7 +103,7 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
             {unvotedMembers.length}
             {voluntaryAttendees.length > 0 ? ` · 🌿 자율 ${voluntaryAttendees.length}` : ''})
           </span>
-          <span style={{ fontSize: '11px', color: '#94A3B8' }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
             {isRosterOpen ? '▲ 명단 접기' : '▼ 명단 펼치기'}
           </span>
         </button>
@@ -106,13 +111,13 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
         {isRosterOpen && (
           <div
             style={{
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-default)',
               borderTop: 'none',
               borderRadius: '0 0 8px 8px',
               padding: '12px 14px',
               fontSize: '12px',
-              color: '#334155',
+              color: 'var(--text-main)',
               display: 'flex',
               flexDirection: 'column',
               gap: '10px',
@@ -120,17 +125,17 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
           >
             {/* Mandatory Attendees */}
             <div>
-              <span style={{ fontWeight: 700, color: '#059669', display: 'block', marginBottom: '4px' }}>
+              <span style={{ fontWeight: 700, color: 'var(--status-success)', display: 'block', marginBottom: '4px' }}>
                 ✓ 참석 ({attendTotal}명)
               </span>
               {attendTotal > 0 ? (
-                <span style={{ color: '#475569', lineHeight: 1.6 }}>
+                <span style={{ color: 'var(--text-sub)', lineHeight: 1.6 }}>
                   {mandatoryAttendees.map((a) => a.memberName).join(', ')}
                   {mandatoryAttendees.length > 0 && onSiteAttendees.length > 0 ? ', ' : ''}
                   {onSiteAttendees.map((m) => `${m.name}(현장)`).join(', ')}
                 </span>
               ) : (
-                <span style={{ color: '#94A3B8' }}>아직 참석 투표한 필수 대상 단원이 없습니다.</span>
+                <span style={{ color: 'var(--text-muted)' }}>아직 참석 투표한 필수 대상 단원이 없습니다.</span>
               )}
             </div>
 
@@ -138,16 +143,16 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
             {voluntaryAttendees.length > 0 && (
               <div
                 style={{
-                  background: '#F0FDF4',
-                  border: '1px solid #BBF7D0',
+                  background: 'var(--status-success-light)',
+                  border: '1px solid var(--status-success)',
                   borderRadius: '6px',
                   padding: '8px 10px',
                 }}
               >
-                <span style={{ fontWeight: 700, color: '#047857', display: 'block', marginBottom: '4px' }}>
+                <span style={{ fontWeight: 700, color: 'var(--status-success)', display: 'block', marginBottom: '4px' }}>
                   🌿 자율 참여 / 참관 ({voluntaryAttendees.length}명)
                 </span>
-                <span style={{ color: '#166534', lineHeight: 1.6 }}>
+                <span style={{ color: 'var(--text-main)', lineHeight: 1.6 }}>
                   {voluntaryAttendees.map((a) => a.memberName).join(', ')}
                 </span>
               </div>
@@ -156,12 +161,12 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
             {/* Absentees */}
             {mandatoryAbsentees.length > 0 && (
               <div>
-                <span style={{ fontWeight: 700, color: '#DC2626', display: 'block', marginBottom: '4px' }}>
+                <span style={{ fontWeight: 700, color: 'var(--status-danger)', display: 'block', marginBottom: '4px' }}>
                   ✕ 불참 ({mandatoryAbsentees.length}명)
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                   {mandatoryAbsentees.map((ab) => (
-                    <span key={ab.id} style={{ color: '#475569', lineHeight: 1.5 }}>
+                    <span key={ab.id} style={{ color: 'var(--text-sub)', lineHeight: 1.5 }}>
                       <strong>{ab.memberName}</strong>
                       {ab.reason ? ` (${ab.reason})` : ''}
                     </span>
@@ -172,15 +177,15 @@ export const HomeRsvpTallySection: React.FC<HomeRsvpTallySectionProps> = ({
 
             {/* Unvoted */}
             <div>
-              <span style={{ fontWeight: 700, color: '#64748B', display: 'block', marginBottom: '4px' }}>
+              <span style={{ fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
                 ⏳ 미응답 ({unvotedMembers.length}명)
               </span>
               {unvotedMembers.length > 0 ? (
-                <span style={{ color: '#64748B', lineHeight: 1.6 }}>
+                <span style={{ color: 'var(--text-muted)', lineHeight: 1.6 }}>
                   {unvotedMembers.map((m) => m.name).join(', ')}
                 </span>
               ) : (
-                <span style={{ color: '#059669' }}>모든 필수 대상 단원이 응답을 완료했습니다! 🎉</span>
+                <span style={{ color: 'var(--status-success)' }}>모든 필수 대상 단원이 응답을 완료했습니다! 🎉</span>
               )}
             </div>
           </div>

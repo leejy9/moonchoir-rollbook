@@ -70,9 +70,9 @@ export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({ schedule
           style={{
             fontSize: '11px',
             fontWeight: 700,
-            color: isRequired ? 'var(--brand-primary)' : 'var(--status-success)',
+            color: isRequired ? 'var(--brand-lavender-text)' : 'var(--status-success)',
             background: isRequired ? 'var(--brand-primary-light)' : 'var(--status-success-light)',
-            border: `1px solid ${isRequired ? 'var(--brand-primary)' : 'var(--status-success)'}`,
+            border: `1px solid ${isRequired ? 'var(--brand-lavender)' : 'var(--status-success)'}`,
             padding: '2px 8px',
             borderRadius: 'var(--radius-full)',
           }}
