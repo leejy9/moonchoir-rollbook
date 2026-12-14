@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DisplayMode, ThemeMode } from '../../services/displayMode';
 import { InstallAppCard } from '../InstallAppCard';
+import '../../styles/v3/memberAuth.css';
 
 export interface ProfileSettingsSectionProps {
   displayMode: DisplayMode;
@@ -8,6 +9,8 @@ export interface ProfileSettingsSectionProps {
   themeMode: ThemeMode;
   onChangeThemeMode: (mode: ThemeMode) => void;
   onChangeBinding: () => void;
+  onOpenMemberProfile?: () => void;
+  needsPinSetup?: boolean;
   onLogout?: () => Promise<void>;
   isLoggingOut: boolean;
 }
@@ -30,6 +33,8 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
   themeMode,
   onChangeThemeMode,
   onChangeBinding,
+  onOpenMemberProfile,
+  needsPinSetup = false,
   onLogout,
   isLoggingOut,
 }) => {
@@ -49,6 +54,20 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
     <section className="profile-settings">
       <h2 className="profile-settings-title">앱 설정 및 관리</h2>
       <div className="profile-settings-menu">
+        {onOpenMemberProfile && (
+          <button
+            type="button"
+            className="profile-settings-menu-row profile-settings-action"
+            onClick={onOpenMemberProfile}
+          >
+            <span>
+              개인정보 관리하기
+              {needsPinSetup && <span className="ma-settings-badge">PIN 설정</span>}
+            </span>
+            <span className="profile-settings-chevron" aria-hidden="true">›</span>
+          </button>
+        )}
+
         <label className="profile-settings-menu-row" htmlFor="profile-display-mode">
           <span>화면 표시 모드</span>
           <select

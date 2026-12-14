@@ -366,6 +366,8 @@ export interface AppConfig {
   mediaPublicBaseUrl?: string; // Worker base URL (e.g. https://media.example.com)
   practiceTrackKinds?: string[]; // Configurable track kinds taxonomy
   performanceCategories?: string[]; // v3: 일정 중 공연에 해당하는 category 목록 (기본: ['연주'])
+  memberAuthEnforced?: string; // Plan 26: 'true' 시 단원 PIN 인증 강제 (기본 'false')
+  memberClaimMode?: string; // Plan 26: 'open' | 'code_only'
 }
 
 /**

@@ -14,6 +14,8 @@ import { getActiveSupabaseRealtime } from '../../services/realtime/supabaseRealt
 import { getKSTDateString, getKSTTimestampString, addDaysKST, getWeekdayOfDate } from '../../utils/date';
 import { MediaStorageSettingSection } from './settings/MediaStorageSettingSection';
 import { ReactionLogTable } from './ReactionLogTable';
+import { SuperInviteCodePanel } from './SuperInviteCodePanel';
+import { SuperMemberPinPanel } from './SuperMemberPinPanel';
 
 interface SuperAdminDashboardProps {
   onBackToHome: () => void;
@@ -21,7 +23,13 @@ interface SuperAdminDashboardProps {
   refreshTrigger?: number;
 }
 
-type SuperAdminTab = 'AUDIT_LOGS' | 'DIAGNOSTICS' | 'CLOUD_INTEGRATION' | 'SECURITY';
+type SuperAdminTab =
+  | 'AUDIT_LOGS'
+  | 'DIAGNOSTICS'
+  | 'CLOUD_INTEGRATION'
+  | 'SECURITY'
+  | 'INVITES'
+  | 'MEMBER_PINS';
 type AuditSubTab = 'ATTENDANCE' | 'COMMENTS' | 'REACTIONS' | 'RSVP' | 'DEVICES';
 type TimeRangePreset = 'ALL' | 'TODAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'CUSTOM';
 type SortField = 'timestamp' | 'memberName';
@@ -676,11 +684,11 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
           </div>
         )}
 
-        {/* 4-Tab Bar */}
+        {/* 6-Tab Bar */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
             gap: '4px',
             background: 'rgba(15, 23, 42, 0.6)',
             padding: '4px',
@@ -760,6 +768,42 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
             }}
           >
             보안 설정
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('INVITES')}
+            style={{
+              background: activeTab === 'INVITES' ? 'var(--brand-accent)' : 'transparent',
+              color: activeTab === 'INVITES' ? 'var(--text-white)' : 'var(--text-muted)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '8px 6px',
+              fontSize: '12.5px',
+              fontWeight: activeTab === 'INVITES' ? 600 : 400,
+              cursor: 'pointer',
+              minHeight: '44px',
+              textAlign: 'center',
+            }}
+          >
+            초대 코드 관리
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('MEMBER_PINS')}
+            style={{
+              background: activeTab === 'MEMBER_PINS' ? 'var(--brand-accent)' : 'transparent',
+              color: activeTab === 'MEMBER_PINS' ? 'var(--text-white)' : 'var(--text-muted)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '8px 6px',
+              fontSize: '12.5px',
+              fontWeight: activeTab === 'MEMBER_PINS' ? 600 : 400,
+              cursor: 'pointer',
+              minHeight: '44px',
+              textAlign: 'center',
+            }}
+          >
+            단원 PIN 관리
           </button>
         </div>
 
@@ -1758,6 +1802,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
             <MediaStorageSettingSection config={sheetsService.getConfig()} onSaved={onDataChanged} />
           </div>
         )}
+
+        {activeTab === 'INVITES' && <SuperInviteCodePanel />}
+
+        {activeTab === 'MEMBER_PINS' && <SuperMemberPinPanel />}
       </div>
     </div>
   );
