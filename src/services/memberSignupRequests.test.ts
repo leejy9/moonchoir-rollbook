@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   memberRequestSignup,
+  memberSignupStatus,
   superApproveSignupRequest,
   superListSignupRequests,
   superRejectSignupRequest,
@@ -110,5 +111,16 @@ describe('memberSignupRequests service (Plan 26d)', () => {
       privacyAgreed: true,
     });
     expect(res.code).toBe('BACKEND_UNAVAILABLE');
+  });
+
+  it('memberSignupStatus posts only name and pin to fn_member_signup_status without an admin token', async () => {
+    fetchMock.mockResolvedValueOnce(jsonRes({ success: true, status: 'PENDING', note: '' }));
+    const res = await memberSignupStatus(CFG, { name: '홍길동', pin: '847291' });
+    expect(res.status).toBe('PENDING');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://test.supabase.co/rest/v1/rpc/fn_member_signup_status');
+    expect(JSON.parse((init as { body: string }).body)).toEqual({
+      p_payload: { name: '홍길동', pin: '847291' },
+    });
   });
 });

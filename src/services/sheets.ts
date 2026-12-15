@@ -100,6 +100,8 @@ import {
   superListSignupRequests as callSuperListSignupRequests,
   superApproveSignupRequest as callSuperApproveSignupRequest,
   superRejectSignupRequest as callSuperRejectSignupRequest,
+  memberSignupStatus as callMemberSignupStatus,
+  type MemberSignupStatusResult,
   type MemberSignupRequestPayload,
   type SuperListSignupRequestsResult,
   type SuperSignupDecisionResult,
@@ -2750,6 +2752,10 @@ export class SheetsService {
 
   public memberRequestSignup(payload: MemberSignupRequestPayload): Promise<MemberSimpleResult> {
     return callMemberRequestSignup(this.getSupabaseConfig(), payload);
+  }
+
+  public memberSignupStatus(payload: { name: string; pin: string }): Promise<MemberSignupStatusResult> {
+    return callMemberSignupStatus(this.getSupabaseConfig(), payload);
   }
 
   public superListSignupRequests(): Promise<SuperListSignupRequestsResult> {

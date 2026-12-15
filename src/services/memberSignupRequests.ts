@@ -100,3 +100,25 @@ export function superRejectSignupRequest(
     true
   );
 }
+
+export interface MemberSignupStatusResult {
+  success: boolean;
+  code?: string;
+  message?: string;
+  /** 서버가 모르는 상태 값을 줄 수 있으므로 string(원문 표시). 알려진 값: PENDING / APPROVED / REJECTED */
+  status?: string;
+  note?: string;
+  createdAt?: string;
+  resolvedAt?: string | null;
+}
+
+/** 로그인에 실패한 가입 신청자가 자기 신청 상태를 확인한다(이름 + 가입 때 정한 비밀번호). */
+export function memberSignupStatus(
+  config: SupabaseConfig | null,
+  payload: { name: string; pin: string }
+): Promise<MemberSignupStatusResult> {
+  return callMemberAuthRpc<MemberSignupStatusResult>(config, 'fn_member_signup_status', {
+    name: payload.name,
+    pin: payload.pin,
+  });
+}
