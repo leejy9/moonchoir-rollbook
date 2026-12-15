@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { AppConfig, PracticePiece, PracticeTrack } from '../../types/rollbook';
 import { useAudioPlayer, useAudioPosition } from './audioPlayerContext';
 import { buildPieceQueue, indexOnNext, nearestRate } from '../../utils/practiceQueue';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { PlayerControls } from './PlayerControls';
 import { PieceTracksCard } from './PieceTracksCard';
 import { QueueSheet } from './QueueSheet';
@@ -73,6 +74,8 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
   const [showSpeedSheet, setShowSpeedSheet] = useState(false);
   const [showQueueSheet, setShowQueueSheet] = useState(false);
   const playerBodyRef = useRef<HTMLDivElement>(null);
+  // 풀스크린 동안 뒤 화면이 같이 스크롤되지 않게 한다
+  useBodyScrollLock(true);
 
   // YouTube player state
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -106,21 +109,7 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
     };
   }, [triggerMinimizeHint]);
 
-  // Swipe-to-dismiss gesture handling
-  const touchStartY = useRef<number | null>(null);
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    touchStartY.current = e.clientY;
-  };
-
   const handleClose = () => onClose();
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (touchStartY.current === null) return;
-    const deltaY = e.clientY - touchStartY.current;
-    touchStartY.current = null;
-    if (deltaY >= 80) handleClose();
-  };
 
   if (!currentTrack && !activeVideo) {
     return null;
@@ -230,16 +219,7 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
       aria-modal="true"
       aria-label="오디오 플레이어 전체 화면"
     >
-      <div
-        className="full-player-sheet"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-      >
-        {/* Pull Handle */}
-        <div className="full-player-pull-area" aria-hidden="true" onClick={handleClose}>
-          <div className="full-player-pull-handle" />
-        </div>
-
+      <div className="full-player-sheet">
         {/* Top Bar: Fold down, Source tag & title, Score button */}
         <div className="full-player-header">
           <button

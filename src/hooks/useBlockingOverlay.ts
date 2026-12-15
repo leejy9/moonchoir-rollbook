@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { lockBodyScroll, unlockBodyScroll } from './useBodyScrollLock';
 
 let openCount = 0;
 const listeners = new Set<() => void>();
@@ -32,7 +33,9 @@ export function useBlockingOverlay(open: boolean): void {
   useEffect(() => {
     if (!open) return;
     increment();
+    lockBodyScroll();
     return () => {
+      unlockBodyScroll();
       decrement();
     };
   }, [open]);

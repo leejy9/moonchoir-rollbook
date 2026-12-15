@@ -1,9 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './styles/v3/overscroll.css';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { initInstallPromptCapture } from './utils/pwaInstall';
+import { PREFERENCE_KEYS, writePreference } from './services/sheetsStorage';
 
 initInstallPromptCapture();
 
@@ -35,7 +37,10 @@ window.addEventListener('error', () => {
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
-  createRoot(rootElement).render(
+  // 연습실 범위는 앱을 켤 때마다 기본값(가까운 공연)부터 시작한다. 직접 고른 범위는 켜 둔 동안만 유지된다.
+writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, '');
+
+createRoot(rootElement).render(
     <StrictMode>
       <ErrorBoundary>
         <App />

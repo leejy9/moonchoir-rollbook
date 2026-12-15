@@ -3,11 +3,16 @@ import type { BoundDeviceProfile } from '../../types/rollbook';
 import { sheetsService } from '../../services/sheets';
 import { completeMemberAuth } from '../../services/memberAuthSession';
 import { formatPhoneNumber } from '../../utils/memberPhone';
-import { useSheetTransition } from '../../hooks/useSheetTransition';
-import { PrivacyConsentBox } from './PrivacyConsentBox';
-import { PinKeypad } from './PinKeypad';
+import { PIN_LENGTH } from './PinField';
+import { StepScreen } from './StepScreen';
+import {
+  PinSetupConsentContent,
+  PinSetupIdentityContent,
+  PinSetupIntroContent,
+  PinSetupPinStepContent,
+} from './pinSetup/PinSetupSteps';
 import '../../styles/v3/memberAuth.css';
-import '../../styles/v3/authScreens.css';
+import '../../styles/v3/profileFlows.css';
 
 export interface PinSetupSheetProps {
   memberName: string;
@@ -20,6 +25,24 @@ export interface PinSetupSheetProps {
 
 type SetupStep = 'INTRO' | 1 | 2 | 3 | 4 | 'DONE';
 
+const STEP_INDEX: Record<SetupStep, number> = {
+  INTRO: 0,
+  1: 1,
+  2: 2,
+  3: 3,
+  4: 4,
+  DONE: 5,
+};
+
+const STEP_TITLE: Record<SetupStep, string> = {
+  INTRO: '비밀번호 로그인으로 바뀝니다',
+  1: '개인정보 수집·이용 동의',
+  2: '본인 확인',
+  3: '새 비밀번호',
+  4: '새 비밀번호 확인',
+  DONE: '비밀번호 설정이 완료되었습니다.',
+};
+
 function isNetworkOrServerError(code?: string): boolean {
   if (!code) return false;
   return (
@@ -30,8 +53,8 @@ function isNetworkOrServerError(code?: string): boolean {
 }
 
 /**
- * Plan 26c R12: 기존 단원 처음 PIN 설정 팝업 (홈 배너 교체).
- * INTRO → ① 동의 → ② 본인 확인(서버 확인 없음) → ③ 새 PIN → ④ 새 PIN 확인 → 완료
+ * Plan 26d R6/R9: 기존 단원 처음 PIN 설정 전체 화면 단계 흐름(StepScreen).
+ * App.tsx가 !isAnyOverlayOpen으로 띄우므로 반드시 blockOverlay={false}를 넘긴다.
  */
 export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
   memberName,
@@ -54,14 +77,6 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
   const [canRetry, setCanRetry] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedProfile, setCompletedProfile] = useState<BoundDeviceProfile | null>(null);
-
-  const { phaseClass, requestClose } = useSheetTransition(() => {
-    if (completedProfile) {
-      onComplete(completedProfile);
-      return;
-    }
-    onDismiss();
-  });
 
   const clearFeedback = () => {
     setErrorMsg('');
@@ -90,10 +105,20 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
     setStep(3);
   };
 
+  const handlePinNext = (e: React.FormEvent) => {
+    e.preventDefault();
+    clearFeedback();
+    if (firstPin.length !== PIN_LENGTH) {
+      setErrorMsg('비밀번호는 6자리 숫자로 입력해 주세요.');
+      return;
+    }
+    setConfirmPin('');
+    setStep(4);
+  };
+
   const submitPinClaim = async (pinToSubmit: string) => {
     if (isSubmitting) return;
     clearFeedback();
-
     const digits = phone.replace(/\D/g, '');
     setIsSubmitting(true);
     try {
@@ -117,7 +142,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           setFirstPin('');
           setConfirmPin('');
           setStep(3);
-          setErrorMsg(res.message || 'PIN을 다시 입력해 주세요.');
+          setErrorMsg(res.message || '비밀번호를 다시 입력해 주세요.');
           return;
         }
         if (code === 'RATE_LIMITED') {
@@ -134,7 +159,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           setFirstPin('');
           setConfirmPin('');
           setStep(3);
-          setErrorMsg(res.message || 'PIN은 6자리 숫자로 입력해 주세요.');
+          setErrorMsg(res.message || '비밀번호는 6자리 숫자로 입력해 주세요.');
           return;
         }
         if (code === 'INVALID_INPUT') {
@@ -148,10 +173,9 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           return;
         }
         if (code === 'PIN_ALREADY_SET') {
-          setErrorMsg('이미 PIN이 설정되어 있습니다.');
+          setErrorMsg('이미 비밀번호가 설정되어 있습니다.');
           await sheetsService.refreshRemoteData({ force: true });
           onAlreadySet();
-          requestClose();
           return;
         }
         if (isNetworkOrServerError(code)) {
@@ -159,7 +183,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           setCanRetry(true);
           return;
         }
-        setErrorMsg(res.message || 'PIN 설정에 실패했습니다.');
+        setErrorMsg(res.message || '비밀번호 설정에 실패했습니다.');
         return;
       }
 
@@ -176,191 +200,170 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
     }
   };
 
-  const handleConfirmPinChange = (next: string) => {
-    setConfirmPin(next);
-    clearFeedback();
-    if (next.length === 6) {
-      if (next !== firstPin) {
-        setConfirmPin('');
-        setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다. 다시 확인해 주세요.');
-        return;
-      }
-      void submitPinClaim(next);
+  const handleConfirmSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    if (confirmPin.length !== PIN_LENGTH) return;
+    if (confirmPin !== firstPin) {
+      setConfirmPin('');
+      setErrorMsg('두 번 입력한 비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
+      return;
     }
+    void submitPinClaim(confirmPin);
+  };
+
+  const handleBack =
+    step === 1
+      ? () => { clearFeedback(); setStep('INTRO'); }
+      : step === 2
+        ? () => { clearFeedback(); setStep(1); }
+        : step === 3
+          ? () => { clearFeedback(); setStep(2); }
+          : step === 4
+            ? () => { setFirstPin(''); setConfirmPin(''); clearFeedback(); setStep(3); }
+            : undefined;
+
+  const renderFooter = () => {
+    if (step === 'INTRO') {
+      return (
+        <>
+          <button
+            type="button"
+            className="ma-btn ma-btn-primary"
+            onClick={() => { clearFeedback(); setStep(1); }}
+          >
+            비밀번호 만들기
+          </button>
+          {!isAuthEnforced && (
+            <button type="button" className="ma-btn ma-btn-secondary" onClick={onDismiss}>
+              나중에
+            </button>
+          )}
+        </>
+      );
+    }
+    if (step === 1) {
+      return (
+        <button
+          type="button"
+          className="ma-btn ma-btn-primary"
+          disabled={!privacyAgreed}
+          onClick={() => { clearFeedback(); setStep(2); }}
+        >
+          동의하고 계속
+        </button>
+      );
+    }
+    if (step === 2) {
+      return (
+        <button type="submit" form="pin-setup-identity-form" className="ma-btn ma-btn-primary">
+          다음
+        </button>
+      );
+    }
+    if (step === 3) {
+      return (
+        <button
+          type="submit"
+          form="pin-setup-pin-form"
+          className="ma-btn ma-btn-primary"
+          disabled={firstPin.length !== PIN_LENGTH}
+        >
+          다음
+        </button>
+      );
+    }
+    if (step === 4) {
+      return (
+        <button
+          type="submit"
+          form="pin-setup-confirm-form"
+          className="ma-btn ma-btn-primary"
+          disabled={isSubmitting || confirmPin.length !== PIN_LENGTH}
+        >
+          {isSubmitting ? '설정 중...' : canRetry ? '다시 시도' : '비밀번호 설정 완료'}
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className="ma-btn ma-btn-primary"
+        onClick={() => {
+          if (completedProfile) onComplete(completedProfile);
+          else onDismiss();
+        }}
+      >
+        확인
+      </button>
+    );
   };
 
   return (
-    <div
-      className={`mc-sheet-backdrop ${phaseClass}`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="pin-setup-sheet-title"
+    <StepScreen
+      step={STEP_INDEX[step]}
+      total={4}
+      title={STEP_TITLE[step]}
+      onBack={handleBack}
+      backDisabled={isSubmitting}
+      showProgress={step !== 'INTRO' && step !== 'DONE'}
+      blockOverlay={false}
+      footer={renderFooter()}
     >
-      <div className="mc-sheet-panel">
-        {step === 'INTRO' && (
-          <>
-            <h2 id="pin-setup-sheet-title" className="pin-setup-title">PIN 로그인으로 바뀝니다</h2>
-            <p className="pin-setup-body">
-              {pinMustReset
-                ? '운영진이 PIN을 초기화했습니다. 받은 코드를 입력해 새 PIN을 만들어 주세요.'
-                : '보안을 위해 앞으로는 이름과 PIN으로 로그인합니다. 지금 PIN을 만들어 두세요.'}
-            </p>
-            <div className="pin-setup-actions">
-              <button type="button" className="ma-btn ma-btn-primary" onClick={() => { clearFeedback(); setStep(1); }}>
-                PIN 만들기
-              </button>
-              {!isAuthEnforced && (
-                <button type="button" className="ma-btn ma-btn-secondary" onClick={requestClose}>
-                  나중에
-                </button>
-              )}
-            </div>
-          </>
-        )}
+      {step === 'INTRO' && <PinSetupIntroContent pinMustReset={pinMustReset} />}
 
-        {step === 1 && (
-          <div className="ma-form">
-            <div className="pin-setup-header"><span className="pin-setup-step-badge">1 / 4</span></div>
-            <h2 id="pin-setup-sheet-title" className="pin-setup-title">개인정보 수집·이용 동의</h2>
-            <PrivacyConsentBox
-              checked={privacyAgreed}
-              onChange={(checked) => { setPrivacyAgreed(checked); clearFeedback(); }}
-              id="pin-setup-privacy-consent"
-            />
-            {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
-            <div className="ma-btn-row">
-              <button type="button" className="ma-btn ma-btn-secondary" onClick={() => setStep('INTRO')}>이전</button>
-              <button
-                type="button"
-                className="ma-btn ma-btn-primary"
-                disabled={!privacyAgreed}
-                onClick={() => { clearFeedback(); setStep(2); }}
-              >
-                동의하고 계속
-              </button>
-            </div>
-          </div>
-        )}
+      {step === 1 && (
+        <PinSetupConsentContent
+          checked={privacyAgreed}
+          errorMsg={errorMsg}
+          onChange={(checked) => { setPrivacyAgreed(checked); clearFeedback(); }}
+        />
+      )}
 
-        {step === 2 && (
-          <form onSubmit={handleIdentityNext} className="ma-form">
-            <div className="pin-setup-header"><span className="pin-setup-step-badge">2 / 4</span></div>
-            <h2 id="pin-setup-sheet-title" className="pin-setup-title">본인 확인</h2>
-            <div className="ma-field">
-              <label className="ma-label" htmlFor="pin-setup-name">이름</label>
-              <input
-                id="pin-setup-name"
-                type="text"
-                className="ma-input"
-                value={name}
-                onChange={(e) => { setName(e.target.value); clearFeedback(); }}
-              />
-            </div>
-            <div className="ma-field">
-              <label className="ma-label" htmlFor="pin-setup-phone">전화번호</label>
-              <input
-                id="pin-setup-phone"
-                type="tel"
-                inputMode="numeric"
-                className="ma-input"
-                placeholder="010-1234-5678"
-                value={phone}
-                onChange={(e) => { setPhone(formatPhoneNumber(e.target.value)); clearFeedback(); }}
-              />
-            </div>
-            {showClaimCode && (
-              <div className="ma-field">
-                <label className="ma-label" htmlFor="pin-setup-claim-code">인증 코드</label>
-                <input
-                  id="pin-setup-claim-code"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="ma-input"
-                  placeholder="6자리 숫자"
-                  value={claimCode}
-                  onChange={(e) => { setClaimCode(e.target.value.replace(/\D/g, '').slice(0, 6)); clearFeedback(); }}
-                />
-              </div>
-            )}
-            {errorMsg && (
-              <div className="ma-alert ma-alert-error pin-setup-alert-stack" role="alert">
-                <div>{errorMsg}</div>
-                {subHint && <p className="pin-setup-sub-hint">{subHint}</p>}
-              </div>
-            )}
-            <div className="ma-btn-row">
-              <button type="button" className="ma-btn ma-btn-secondary" onClick={() => setStep(1)}>이전</button>
-              <button type="submit" className="ma-btn ma-btn-primary">확인</button>
-            </div>
-          </form>
-        )}
+      {step === 2 && (
+        <PinSetupIdentityContent
+          formId="pin-setup-identity-form"
+          name={name}
+          phone={phone}
+          claimCode={claimCode}
+          showClaimCode={showClaimCode}
+          errorMsg={errorMsg}
+          subHint={subHint}
+          onNameChange={(v) => { setName(v); clearFeedback(); }}
+          onPhoneChange={(v) => { setPhone(v); clearFeedback(); }}
+          onClaimCodeChange={(v) => { setClaimCode(v); clearFeedback(); }}
+          onSubmit={handleIdentityNext}
+        />
+      )}
 
-        {step === 3 && (
-          <div className="ma-form">
-            <div className="pin-setup-header"><span className="pin-setup-step-badge">3 / 4</span></div>
-            <h2 id="pin-setup-sheet-title" className="pin-setup-title">새 PIN</h2>
-            <PinKeypad
-              value={firstPin}
-              onChange={(next) => {
-                setFirstPin(next);
-                clearFeedback();
-                if (next.length === 6) { setConfirmPin(''); setStep(4); }
-              }}
-              label="새 PIN 6자리"
-              inputId="pin-setup-first-pin"
-            />
-            {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
-            <div className="ma-btn-row">
-              <button type="button" className="ma-btn ma-btn-secondary" onClick={() => setStep(2)}>이전</button>
-            </div>
-          </div>
-        )}
+      {step === 3 && (
+        <PinSetupPinStepContent
+          formId="pin-setup-pin-form"
+          inputId="pin-setup-first-pin"
+          label="새 비밀번호"
+          value={firstPin}
+          errorMsg={errorMsg}
+          onChange={(v) => { setFirstPin(v); clearFeedback(); }}
+          onSubmit={handlePinNext}
+        />
+      )}
 
-        {step === 4 && (
-          <div className="ma-form">
-            <div className="pin-setup-header"><span className="pin-setup-step-badge">4 / 4</span></div>
-            <h2 id="pin-setup-sheet-title" className="pin-setup-title">새 PIN 확인</h2>
-            <PinKeypad
-              value={confirmPin}
-              onChange={handleConfirmPinChange}
-              label="새 PIN 한 번 더 입력"
-              disabled={isSubmitting}
-              inputId="pin-setup-confirm-pin"
-            />
-            {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
-            <div className="ma-btn-row">
-              <button
-                type="button"
-                className="ma-btn ma-btn-secondary"
-                disabled={isSubmitting}
-                onClick={() => { setFirstPin(''); setConfirmPin(''); clearFeedback(); setStep(3); }}
-              >
-                이전
-              </button>
-              {canRetry && (
-                <button
-                  type="button"
-                  className="ma-btn ma-btn-primary"
-                  disabled={isSubmitting}
-                  onClick={() => void submitPinClaim(firstPin)}
-                >
-                  다시 시도
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+      {step === 4 && (
+        <PinSetupPinStepContent
+          formId="pin-setup-confirm-form"
+          inputId="pin-setup-confirm-pin"
+          label="새 비밀번호 한 번 더 입력"
+          value={confirmPin}
+          disabled={isSubmitting}
+          errorMsg={errorMsg}
+          onChange={(v) => { setConfirmPin(v); clearFeedback(); }}
+          onSubmit={handleConfirmSubmit}
+        />
+      )}
 
-        {step === 'DONE' && (
-          <div className="ma-form">
-            <h2 id="pin-setup-sheet-title" className="pin-setup-title">PIN 설정이 완료되었습니다.</h2>
-            <div className="pin-setup-actions">
-              <button type="button" className="ma-btn ma-btn-primary" onClick={requestClose}>확인</button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+      {step === 'DONE' && (
+        <p className="pin-flow-done-body">앞으로는 이름과 새 비밀번호로 로그인할 수 있습니다.</p>
+      )}
+    </StepScreen>
   );
 };

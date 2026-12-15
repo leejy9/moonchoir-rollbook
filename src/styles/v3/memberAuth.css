@@ -2,6 +2,7 @@
 
 .ma-stack { display: flex; flex-direction: column; gap: 14px; }
 .ma-stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.ma-form { display: flex; flex-direction: column; gap: 14px; }
 .ma-field { display: flex; flex-direction: column; gap: 6px; }
 
 .ma-label {

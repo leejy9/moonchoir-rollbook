@@ -52,9 +52,8 @@ export const LegacyPhoneBindingForm: React.FC<LegacyPhoneBindingFormProps> = ({
     const effectiveLast4 = isUnsetLast4 ? inputLast4 : targetLast4;
 
     if (!isUnsetLast4 && inputLast4 !== targetLast4) {
-      setErrorMsg(
-        `입력하신 번호의 뒷자리(${inputLast4})가 단원 명부에 등록된 정보(${targetLast4})와 일치하지 않습니다.`
-      );
+      // 명부에 등록된 뒷자리를 메시지에 넣지 않는다(오입력으로 남의 번호를 알아낼 수 있다).
+      setErrorMsg('입력하신 번호가 단원 명부에 등록된 정보와 일치하지 않습니다. 다시 확인해 주세요.');
       return;
     }
 
@@ -86,7 +85,7 @@ export const LegacyPhoneBindingForm: React.FC<LegacyPhoneBindingFormProps> = ({
     <div className="ma-stack">
       <div className="ma-alert ma-alert-info">
         기존 전화번호 연동은 전환 기간 동안만 제공되는 보조 방식입니다. 로그인 후 내 활동에서
-        6자리 PIN을 설정해 주세요.
+        6자리 비밀번호를 설정해 주세요.
       </div>
 
       {errorMsg && (
@@ -185,7 +184,7 @@ export const LegacyPhoneBindingForm: React.FC<LegacyPhoneBindingFormProps> = ({
       )}
 
       <button type="button" className="ma-btn ma-btn-link" onClick={onBack}>
-        PIN 로그인으로 돌아가기
+        비밀번호 로그인으로 돌아가기
       </button>
     </div>
   );

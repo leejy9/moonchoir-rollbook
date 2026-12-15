@@ -3,6 +3,8 @@ import type { Performance, PracticeCatalog, ProgramCard } from '../types/rollboo
 import {
   buildPerformanceScopes,
   filterPiecesByScope,
+  getGuideScopeId,
+  getNearestUpcomingScopeId,
   searchPieces,
 } from './practiceScope';
 
@@ -253,5 +255,43 @@ describe('practiceScope utilities (V3-04 / V3-15)', () => {
 
     // Empty query returns all
     expect(searchPieces(allItems, mockCatalog.performances, mockCatalog.performancePieces, '   ')).toHaveLength(5);
+  });
+});
+
+describe('기본 공연 선택 (연습실 안내)', () => {
+  const item = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: id, pieceCount: 1, ...extra });
+  const all = item('ALL');
+  const divider = item('DIVIDER_1', { isDivider: true });
+
+  it('날짜가 있고 지나지 않은 가장 앞 공연을 고른다 (날짜 미정·지난 공연·구분선·미정 곡은 제외)', () => {
+    const scopes = [
+      all,
+      divider,
+      item('soon', { dateStr: '12월 20일', isPast: false }),
+      item('later', { dateStr: '1월 5일', isPast: false }),
+      item('undated'),
+      item('UNASSIGNED'),
+      item('old', { dateStr: '12월 7일', isPast: true }),
+    ];
+    expect(getNearestUpcomingScopeId(scopes)).toBe('soon');
+    expect(getGuideScopeId(scopes)).toBe('soon');
+  });
+
+  it('다가오는 공연이 없으면 기본은 null(전체 곡), 안내 버튼은 가장 최근 지난 공연으로 간다', () => {
+    const scopes = [
+      all,
+      item('undated'),
+      divider,
+      item('recent', { dateStr: '12월 7일', isPast: true }),
+      item('older', { dateStr: '5월 10일', isPast: true }),
+    ];
+    expect(getNearestUpcomingScopeId(scopes)).toBeNull();
+    expect(getGuideScopeId(scopes)).toBe('recent');
+  });
+
+  it('공연이 하나도 없으면 둘 다 null', () => {
+    const scopes = [all, item('UNASSIGNED')];
+    expect(getNearestUpcomingScopeId(scopes)).toBeNull();
+    expect(getGuideScopeId(scopes)).toBeNull();
   });
 });

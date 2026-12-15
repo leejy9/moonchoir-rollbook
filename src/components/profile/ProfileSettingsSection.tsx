@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DisplayMode, ThemeMode } from '../../services/displayMode';
 import { InstallAppCard } from '../InstallAppCard';
+import { SegmentedControl } from '../common/SegmentedControl';
 import '../../styles/v3/memberAuth.css';
 
 export interface ProfileSettingsSectionProps {
@@ -38,17 +39,8 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
   onLogout,
   isLoggingOut,
 }) => {
-  const handleDisplayModeChange = (value: string) => {
-    if (value === 'AUTO' || value === 'DESKTOP' || value === 'MOBILE') {
-      onChangeDisplayMode(value);
-    }
-  };
-
-  const handleThemeModeChange = (value: string) => {
-    if (value === 'LIGHT' || value === 'DARK' || value === 'SYSTEM') {
-      onChangeThemeMode(value);
-    }
-  };
+  const handleDisplayModeChange = (value: DisplayMode) => onChangeDisplayMode(value);
+  const handleThemeModeChange = (value: ThemeMode) => onChangeThemeMode(value);
 
   return (
     <section className="profile-settings">
@@ -62,41 +54,37 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
           >
             <span>
               개인정보 관리하기
-              {needsPinSetup && <span className="ma-settings-badge">PIN 설정</span>}
+              {needsPinSetup && <span className="ma-settings-badge">비밀번호 설정</span>}
             </span>
             <span className="profile-settings-chevron" aria-hidden="true">›</span>
           </button>
         )}
 
-        <label className="profile-settings-menu-row" htmlFor="profile-display-mode">
+        <div className="profile-settings-menu-row profile-settings-segment-row">
           <span>화면 표시 모드</span>
-          <select
-            id="profile-display-mode"
-            className="profile-settings-select"
-            style={{ minHeight: 44, minWidth: 44 }}
+          <SegmentedControl
+            ariaLabel="화면 표시 모드"
             value={displayMode}
-            onChange={(event) => handleDisplayModeChange(event.target.value)}
-          >
-            {Object.entries(DISPLAY_MODE_LABELS).map(([mode, label]) => (
-              <option key={mode} value={mode}>{label}</option>
-            ))}
-          </select>
-        </label>
+            options={Object.entries(DISPLAY_MODE_LABELS).map(([value, label]) => ({
+              value: value as DisplayMode,
+              label,
+            }))}
+            onChange={handleDisplayModeChange}
+          />
+        </div>
 
-        <label className="profile-settings-menu-row" htmlFor="profile-theme-mode">
+        <div className="profile-settings-menu-row profile-settings-segment-row">
           <span>화면 테마</span>
-          <select
-            id="profile-theme-mode"
-            className="profile-settings-select"
-            style={{ minHeight: 44, minWidth: 44 }}
+          <SegmentedControl
+            ariaLabel="화면 테마"
             value={themeMode}
-            onChange={(event) => handleThemeModeChange(event.target.value)}
-          >
-            {Object.entries(THEME_MODE_LABELS).map(([mode, label]) => (
-              <option key={mode} value={mode}>{label}</option>
-            ))}
-          </select>
-        </label>
+            options={Object.entries(THEME_MODE_LABELS).map(([value, label]) => ({
+              value: value as ThemeMode,
+              label,
+            }))}
+            onChange={handleThemeModeChange}
+          />
+        </div>
 
         <InstallAppCard compact />
 

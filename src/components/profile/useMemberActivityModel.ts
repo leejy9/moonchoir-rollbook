@@ -52,7 +52,12 @@ export function useMemberActivityModel(
   profile: BoundDeviceProfile | null,
   activityRefreshSignal = 0
 ): MemberActivityModel {
-  const [activity, setActivity] = useState<MemberActivity | null>(null);
+  // 활동은 어느 단원(별칭 id 묶음)의 것인지 key와 함께 보관한다. 계정을 바꿔 로그인했을 때
+  // 이전 단원의 활동이 새 단원 것으로 잠깐 쓰여 칭찬스티커 알림이 잘못 뜨는 것을 막는다.
+  const [activityState, setActivityState] = useState<{
+    key: string;
+    value: MemberActivity | null;
+  } | null>(null);
   const [currentNow, setCurrentNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -92,6 +97,8 @@ export function useMemberActivityModel(
     return resolveMemberIdentity(currentMember.id, members).aliasIds;
   }, [profile, currentMember.id, members]);
   const activityAliasIdsKey = activityAliasIds.join(',');
+  const activity =
+    activityState && activityState.key === activityAliasIdsKey ? activityState.value : null;
 
   // 활동 조회는 lastSyncedAt 변경 때와 출석 직후(activityRefreshSignal)에만 수행한다 (R11-4).
   useEffect(() => {
@@ -101,7 +108,7 @@ export function useMemberActivityModel(
     sheetsService
       .getMemberActivity(ids)
       .then((act) => {
-        if (isMounted) setActivity(act);
+        if (isMounted) setActivityState({ key: activityAliasIdsKey, value: act });
       })
       .catch((err) => {
         console.warn('[useMemberActivityModel] Failed to fetch member activity:', err);

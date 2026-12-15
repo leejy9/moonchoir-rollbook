@@ -12,7 +12,7 @@ import {
 } from '../../__tests__/mockDom';
 import { clearDeviceProfile, getBoundDeviceProfile, getMemberSessionToken } from '../../services/auth';
 import { sheetsService } from '../../services/sheets';
-import { useSheetTransition } from '../../hooks/useSheetTransition';
+import { PIN_SETUP_PHONE_HINT } from './pinSetup/PinSetupSteps';
 import { PinSetupSheet } from './PinSetupSheet';
 
 function advanceToStep4(
@@ -20,7 +20,7 @@ function advanceToStep4(
   opts?: { phone?: string; pin?: string; confirmPin?: string; claimCode?: string }
 ) {
   const startBtn = collectByTag(container, 'button').find((b) =>
-    getTextContent(b).includes('PIN 만들기')
+    getTextContent(b).includes('비밀번호 만들기')
   )!;
   act(() => clickEl(startBtn));
 
@@ -52,6 +52,8 @@ function advanceToStep4(
     (i) => i.getAttribute('id') === 'pin-setup-first-pin'
   )!;
   act(() => changeInput(firstPinInput, opts?.pin ?? '258369'));
+  // 6자리 입력만으로는 넘어가지 않는다 (다음 버튼/폼 제출 필요)
+  act(() => submitForm(collectByTag(container, 'form')[0]));
 
   const confirmPinInput = collectByTag(container, 'input').find(
     (i) => i.getAttribute('id') === 'pin-setup-confirm-pin'
@@ -59,7 +61,7 @@ function advanceToStep4(
   return { confirmPinInput, confirmValue: opts?.confirmPin ?? opts?.pin ?? '258369' };
 }
 
-describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
+describe('PinSetupSheet (Plan 26d R6/R9)', () => {
   let mounted: MountedTestRoot;
 
   beforeEach(() => {
@@ -73,7 +75,7 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     clearDeviceProfile();
   });
 
-  it('R12-1 & R12-3: steps through INTRO->1->2->3->4->DONE without server call at step 2, hides 나중에 when enforced, shows reset copy when pinMustReset', async () => {
+  it('steps INTRO->1->2->3->4->DONE via StepScreen without auto-advance, shows R9 phone hint, hides 나중에 when enforced', async () => {
     const claimSpy = vi.spyOn(sheetsService, 'memberClaimPin').mockResolvedValue({
       success: true,
       token: 'tok_pin_setup_success_1234',
@@ -108,41 +110,34 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     });
 
     const introText = getTextContent(mounted.container);
-    expect(introText).toContain('운영진이 PIN을 초기화했습니다');
+    expect(introText).toContain('운영진이 비밀번호를 초기화했습니다');
     expect(introText).not.toContain('나중에');
 
-    // Step 1: 동의하고 계속 disabled until checked
+    // Step 1: 동의
     const startBtn = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('PIN 만들기')
+      getTextContent(b).includes('비밀번호 만들기')
     )!;
     act(() => clickEl(startBtn));
-
-    const nextBtnBefore = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('동의하고 계속')
-    )!;
-    expect(nextBtnBefore.disabled).toBe(true);
+    expect(getTextContent(mounted.container)).toContain('1 / 4');
 
     const checkbox = collectByTag(mounted.container, 'input').find(
       (i) => i.getAttribute('id') === 'pin-setup-privacy-consent'
     )!;
     act(() => toggleCheckbox(checkbox, true));
-    act(() => clickEl(nextBtnBefore));
-
-    // Step 2: name prefilled & editable, claim code shown, 0 server calls on submit
-    const nameInput = collectByTag(mounted.container, 'input').find(
-      (i) => i.getAttribute('id') === 'pin-setup-name'
+    const consentNext = collectByTag(mounted.container, 'button').find((b) =>
+      getTextContent(b).includes('동의하고 계속')
     )!;
-    expect(nameInput.value).toBe('김단원');
-    expect(nameInput.readOnly).toBe(false);
+    act(() => clickEl(consentNext));
 
+    // Step 2: 본인 확인 + R9 안내문
+    expect(getTextContent(mounted.container)).toContain('2 / 4');
+    expect(getTextContent(mounted.container)).toContain(PIN_SETUP_PHONE_HINT);
     const phoneInput = collectByTag(mounted.container, 'input').find(
       (i) => i.getAttribute('id') === 'pin-setup-phone'
     )!;
     const codeInput = collectByTag(mounted.container, 'input').find(
       (i) => i.getAttribute('id') === 'pin-setup-claim-code'
     )!;
-    expect(codeInput).toBeDefined();
-
     act(() => {
       changeInput(phoneInput, '01012345678');
       changeInput(codeInput, '654321');
@@ -150,17 +145,31 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
     expect(claimSpy).not.toHaveBeenCalled();
 
-    // Step 3 -> Step 4 -> DONE
+    // Step 3: 6자리 입력 후에도 자동 진행하지 않는다
+    expect(getTextContent(mounted.container)).toContain('3 / 4');
     const firstPinInput = collectByTag(mounted.container, 'input').find(
       (i) => i.getAttribute('id') === 'pin-setup-first-pin'
     )!;
     act(() => changeInput(firstPinInput, '258369'));
+    expect(getTextContent(mounted.container)).toContain('3 / 4');
 
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    expect(getTextContent(mounted.container)).toContain('4 / 4');
+
+    // Step 4: 불일치 시 인라인 오류 + 입력 비움 (3으로 안 감)
     const confirmPinInput = collectByTag(mounted.container, 'input').find(
       (i) => i.getAttribute('id') === 'pin-setup-confirm-pin'
     )!;
+    act(() => changeInput(confirmPinInput, '999888'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    expect(getTextContent(mounted.container)).toContain('4 / 4');
+    expect(getTextContent(mounted.container)).toContain('일치하지 않습니다');
+    expect(confirmPinInput.value).toBe('');
+
+    // 일치 입력 후 제출 -> DONE
+    act(() => changeInput(confirmPinInput, '258369'));
     await act(async () => {
-      changeInput(confirmPinInput, '258369');
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -174,26 +183,25 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     });
     expect(getBoundDeviceProfile()?.memberId).toBe('mem_7');
     expect(getMemberSessionToken()).toBe('tok_pin_setup_success_1234');
-    expect(getTextContent(mounted.container)).toContain('PIN 설정이 완료되었습니다.');
+    expect(getTextContent(mounted.container)).toContain('비밀번호 설정이 완료되었습니다.');
 
     const doneBtn = collectByTag(mounted.container, 'button').find(
       (b) => getTextContent(b).trim() === '확인'
     )!;
     act(() => clickEl(doneBtn));
-    await new Promise((r) => setTimeout(r, 260));
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     ['IDENTITY_MISMATCH', '이름 또는 전화번호가 일치하지 않습니다.', '2 / 4'],
-    ['PIN_TOO_WEAK', '쉬운 PIN은 사용할 수 없습니다.', '3 / 4'],
+    ['PIN_TOO_WEAK', '쉬운 비밀번호는 사용할 수 없습니다.', '3 / 4'],
     ['RATE_LIMITED', '시도가 너무 많습니다.', '4 / 4'],
     ['CLAIM_CODE_REQUIRED', '인증 코드를 입력해 주세요.', '2 / 4'],
     ['CLAIM_CODE_INVALID', '인증 코드가 올바르지 않습니다.', '2 / 4'],
-    ['INVALID_PIN', 'PIN은 6자리 숫자여야 합니다.', '3 / 4'],
+    ['INVALID_PIN', '비밀번호는 6자리 숫자여야 합니다.', '3 / 4'],
     ['INVALID_INPUT', '입력값을 확인해 주세요.', '2 / 4'],
     ['PRIVACY_REQUIRED', '동의가 필요합니다.', '1 / 4'],
-  ])('R12-2: maps %s error to expected step (%s -> %s)', async (code, message, expectedStepBadge) => {
+  ])('maps %s error to expected step (%s -> %s)', async (code, message, expectedStepBadge) => {
     vi.spyOn(sheetsService, 'memberClaimPin').mockResolvedValueOnce({
       success: false,
       code,
@@ -212,8 +220,9 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     });
 
     const { confirmPinInput, confirmValue } = advanceToStep4(mounted.container);
+    act(() => changeInput(confirmPinInput, confirmValue));
     await act(async () => {
-      changeInput(confirmPinInput, confirmValue);
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
 
@@ -229,7 +238,7 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     }
   });
 
-  it('R12-2: NETWORK_ERROR / HTTP_500 stays on step 4 with retry button, and PIN_ALREADY_SET calls onAlreadySet', async () => {
+  it('HTTP_500 stays on step 4 with retry button and PIN_ALREADY_SET calls onAlreadySet', async () => {
     const claimSpy = vi
       .spyOn(sheetsService, 'memberClaimPin')
       .mockResolvedValueOnce({ success: false, code: 'HTTP_500', message: '서버 오류' })
@@ -249,91 +258,23 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     });
 
     const { confirmPinInput, confirmValue } = advanceToStep4(mounted.container);
+    act(() => changeInput(confirmPinInput, confirmValue));
     await act(async () => {
-      changeInput(confirmPinInput, confirmValue);
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
 
     expect(getTextContent(mounted.container)).toContain('4 / 4');
-    const retryBtn = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('다시 시도')
-    )!;
-    expect(retryBtn).toBeDefined();
+    expect(getTextContent(mounted.container)).toContain('다시 시도');
 
-    // Retry triggers PIN_ALREADY_SET -> refreshes & calls onAlreadySet
     await act(async () => {
-      clickEl(retryBtn);
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
       await Promise.resolve();
     });
 
     expect(claimSpy).toHaveBeenCalledTimes(2);
     expect(refreshSpy).toHaveBeenCalledWith({ force: true });
-    await new Promise((r) => setTimeout(r, 260));
     expect(onAlreadySet).toHaveBeenCalledTimes(1);
-  });
-
-  it('clears firstPin when returning to step 3 after IDENTITY_MISMATCH so user can re-enter PIN', async () => {
-    vi.spyOn(sheetsService, 'memberClaimPin').mockResolvedValueOnce({
-      success: false,
-      code: 'IDENTITY_MISMATCH',
-      message: '이름 또는 전화번호가 일치하지 않습니다.',
-    });
-
-    act(() => {
-      mounted.root.render(
-        <PinSetupSheet
-          memberName="김단원"
-          onComplete={vi.fn()}
-          onDismiss={vi.fn()}
-          onAlreadySet={vi.fn()}
-        />
-      );
-    });
-
-    const { confirmPinInput, confirmValue } = advanceToStep4(mounted.container);
-    await act(async () => {
-      changeInput(confirmPinInput, confirmValue);
-      await Promise.resolve();
-    });
-
-    // Now on step 2 with IDENTITY_MISMATCH error; re-submit to return to step 3
-    expect(getTextContent(mounted.container)).toContain('2 / 4');
-    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
-
-    const firstPinAfterRetry = collectByTag(mounted.container, 'input').find(
-      (i) => i.getAttribute('id') === 'pin-setup-first-pin'
-    )!;
-    expect(firstPinAfterRetry).toBeDefined();
-    expect(firstPinAfterRetry.value).toBe('');
-  });
-
-  it('R16-1: useSheetTransition guards double close and closes immediately under prefers-reduced-motion', () => {
-    const onClose = vi.fn();
-    const origMatchMedia = window.matchMedia;
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-
-    const Harness = () => {
-      const { phaseClass, requestClose } = useSheetTransition(onClose);
-      return (
-        <button type="button" data-phase={phaseClass} onClick={requestClose}>
-          닫기
-        </button>
-      );
-    };
-
-    try {
-      act(() => {
-        mounted.root.render(<Harness />);
-      });
-      const btn = collectByTag(mounted.container, 'button')[0];
-      act(() => {
-        clickEl(btn);
-        clickEl(btn);
-      });
-      expect(onClose).toHaveBeenCalledTimes(1);
-    } finally {
-      window.matchMedia = origMatchMedia;
-    }
   });
 });

@@ -439,14 +439,14 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
             </div>
           )}
 
-          {/* R17-2: 읽기 전용 PIN·동의 상태 줄 */}
+          {/* R17-2: 읽기 전용 비밀번호·동의 상태 줄 */}
           <div className="admin-member-info-strip" role="status">
             <span>
               {member.hasPin === true
                 ? member.privacyAgreedAt && member.privacyAgreedAt.trim()
-                  ? `PIN 설정됨 · 동의일 ${member.privacyAgreedAt.trim().slice(0, 10)}`
-                  : 'PIN 설정됨'
-                : 'PIN 미설정'}
+                  ? `비밀번호 설정됨 · 동의일 ${member.privacyAgreedAt.trim().slice(0, 10)}`
+                  : '비밀번호 설정됨'
+                : '비밀번호 미설정'}
             </span>
           </div>
 

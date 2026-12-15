@@ -16,6 +16,7 @@ import { MediaStorageSettingSection } from './settings/MediaStorageSettingSectio
 import { ReactionLogTable } from './ReactionLogTable';
 import { SuperInviteCodePanel } from './SuperInviteCodePanel';
 import { SuperMemberPinPanel } from './SuperMemberPinPanel';
+import { SuperSignupRequestPanel } from './SuperSignupRequestPanel';
 
 interface SuperAdminDashboardProps {
   onBackToHome: () => void;
@@ -28,6 +29,7 @@ type SuperAdminTab =
   | 'DIAGNOSTICS'
   | 'CLOUD_INTEGRATION'
   | 'SECURITY'
+  | 'SIGNUP_REQUESTS'
   | 'INVITES'
   | 'MEMBER_PINS';
 type AuditSubTab = 'ATTENDANCE' | 'COMMENTS' | 'REACTIONS' | 'RSVP' | 'DEVICES';
@@ -42,6 +44,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<SuperAdminTab>('AUDIT_LOGS');
   const [auditSubTab, setAuditSubTab] = useState<AuditSubTab>('ATTENDANCE');
+  const [signupPending, setSignupPending] = useState(0);
 
   // Status banners
   const [actionSuccessMsg, setActionSuccessMsg] = useState('');
@@ -771,6 +774,25 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('SIGNUP_REQUESTS')}
+            style={{
+              background: activeTab === 'SIGNUP_REQUESTS' ? 'var(--brand-accent)' : 'transparent',
+              color: activeTab === 'SIGNUP_REQUESTS' ? 'var(--text-white)' : 'var(--text-muted)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '8px 6px',
+              fontSize: '12.5px',
+              fontWeight: activeTab === 'SIGNUP_REQUESTS' ? 600 : 400,
+              cursor: 'pointer',
+              minHeight: '44px',
+              textAlign: 'center',
+            }}
+          >
+            가입 신청
+            {signupPending > 0 && <span className="srp-tab-badge">{signupPending}</span>}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('INVITES')}
             style={{
               background: activeTab === 'INVITES' ? 'var(--brand-accent)' : 'transparent',
@@ -803,7 +825,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
               textAlign: 'center',
             }}
           >
-            단원 PIN 관리
+            단원 비밀번호 관리
           </button>
         </div>
 
@@ -1801,6 +1823,10 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
             {/* Media Storage CDN Base URL */}
             <MediaStorageSettingSection config={sheetsService.getConfig()} onSaved={onDataChanged} />
           </div>
+        )}
+
+        {activeTab === 'SIGNUP_REQUESTS' && (
+          <SuperSignupRequestPanel onPendingCount={setSignupPending} />
         )}
 
         {activeTab === 'INVITES' && <SuperInviteCodePanel />}

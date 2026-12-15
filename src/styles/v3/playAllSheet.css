@@ -1,0 +1,228 @@
+/* 전체 재생 전 곡·음원 선택 시트 */
+.playall-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.56);
+  overscroll-behavior: contain;
+}
+
+.playall-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  max-height: 88dvh;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  animation: playall-slide-up 0.22s ease-out;
+}
+
+@keyframes playall-slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playall-sheet {
+    animation: none;
+  }
+}
+
+.playall-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 18px 12px 8px 20px;
+}
+
+.playall-title-main {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.playall-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-sub);
+}
+
+.playall-close {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.playall-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 4px 20px;
+}
+
+.playall-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.playall-toggle-all {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--brand-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.playall-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.playall-item {
+  border-top: 1px solid var(--border-default);
+}
+
+.playall-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.playall-row input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  accent-color: var(--brand-primary);
+}
+
+.playall-num {
+  flex-shrink: 0;
+  min-width: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-lavender-text, var(--text-muted));
+}
+
+.playall-piece-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playall-item.is-disabled .playall-row {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.playall-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-full, 999px);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.playall-track-note {
+  padding: 0 8px 10px 62px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.playall-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 8px 12px 40px;
+}
+
+.playall-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-sub);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playall-track.is-selected {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-light);
+  color: var(--brand-primary);
+  font-weight: 700;
+}
+
+.playall-track-kind {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.playall-track-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playall-footer {
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-default);
+}
+
+.playall-start {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--brand-primary);
+  color: var(--text-white);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.playall-start:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -14,6 +14,7 @@ import { formatPhoneNumber } from '../../utils/memberPhone';
 import { MemberPinLoginForm } from '../auth/MemberPinLoginForm';
 import { GenderToggle } from '../common/GenderToggle';
 import { PinChangeWizard } from './PinChangeWizard';
+import { ProfilePasswordGate } from './ProfilePasswordGate';
 import '../../styles/v3/memberAuth.css';
 import '../../styles/v3/authScreens.css';
 import '../../styles/v3/profileSheet.css';
@@ -27,7 +28,7 @@ export interface MemberProfileSheetProps {
 
 type PhoneLoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
-export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
+const MemberProfileSheetBody: React.FC<MemberProfileSheetProps> = ({
   member,
   onClose,
   onProfileUpdated,
@@ -205,7 +206,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
     setSessionToken(token);
     setPinJustClaimed(true);
     setErrorMsg('');
-    setSuccessMsg('PIN 인증이 완료되었습니다. 이제 개인정보를 수정할 수 있습니다.');
+    setSuccessMsg('비밀번호 인증이 완료되었습니다. 이제 개인정보를 수정할 수 있습니다.');
     onProfileUpdated(profile);
   };
 
@@ -217,58 +218,42 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
         : '010-0000-0000';
 
   return (
-    <div
-      className={`mc-sheet-backdrop ${phaseClass}`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="member-profile-sheet-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) requestClose();
-      }}
-    >
-      <div className="mc-sheet-panel">
-        <div className="profile-sheet-header">
-          <h2 id="member-profile-sheet-title" className="profile-sheet-title">
-            개인정보 관리하기
-          </h2>
-          <button
-            type="button"
-            className="profile-sheet-close-btn"
-            onClick={requestClose}
-            aria-label="닫기"
-          >
-            ×
-          </button>
-        </div>
+    <>
+      <div
+        className={`mc-sheet-backdrop ${phaseClass}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="member-profile-sheet-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) requestClose();
+        }}
+      >
+        <div className="mc-sheet-panel">
+          <div className="profile-sheet-header">
+            <h2 id="member-profile-sheet-title" className="profile-sheet-title">
+              개인정보 관리하기
+            </h2>
+            <button
+              type="button"
+              className="profile-sheet-close-btn"
+              onClick={requestClose}
+              aria-label="닫기"
+            >
+              ×
+            </button>
+          </div>
 
-        {showPinChange && sessionToken ? (
-          <PinChangeWizard
-            memberToken={sessionToken}
-            onBack={() => setShowPinChange(false)}
-            onTokenUpdated={(nextToken) => setSessionToken(nextToken)}
-            onPinLocked={(msg) => {
-              setShowPinChange(false);
-              setErrorMsg(msg);
-            }}
-            onSessionExpired={(msg) => {
-              clearMemberSessionToken();
-              setSessionToken(null);
-              setShowPinChange(false);
-              setErrorMsg(msg);
-            }}
-          />
-        ) : (
           <div className="ma-stack">
             {isPinUnset && (
               <div className="ma-alert ma-alert-warning" role="status">
-                보안을 위해 PIN을 먼저 설정해 주세요. PIN 설정을 완료하면 이름·연락처·성별·입단일자를
+                보안을 위해 비밀번호를 먼저 설정해 주세요. 비밀번호 설정을 완료하면 이름·연락처·성별·입단일자를
                 수정할 수 있습니다.
               </div>
             )}
 
             {!isPinUnset && !sessionToken && (
               <div className="ma-alert ma-alert-info" role="status">
-                개인정보 수정을 위해 PIN 로그인이 필요합니다.
+                개인정보 수정을 위해 비밀번호 로그인이 필요합니다.
               </div>
             )}
 
@@ -377,7 +362,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
                       setShowPinChange(true);
                     }}
                   >
-                    PIN 변경
+                    비밀번호 변경
                   </button>
                 </>
               )}
@@ -386,7 +371,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
             {isPinUnset && (
               <div className="ma-list-card">
                 <p className="ma-help">
-                  PIN 설정을 완료하면 이름·연락처·성별·입단일자를 수정할 수 있습니다.
+                  비밀번호 설정을 완료하면 이름·연락처·성별·입단일자를 수정할 수 있습니다.
                 </p>
                 <button
                   type="button"
@@ -396,7 +381,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
                     onOpenPinSetup?.();
                   }}
                 >
-                  PIN 만들기
+                  비밀번호 만들기
                 </button>
               </div>
             )}
@@ -411,8 +396,50 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
               </div>
             )}
           </div>
-        )}
+        </div>
       </div>
-    </div>
+
+      {showPinChange && sessionToken && (
+        <PinChangeWizard
+          memberToken={sessionToken}
+          onBack={() => setShowPinChange(false)}
+          onTokenUpdated={(nextToken) => setSessionToken(nextToken)}
+          onPinLocked={(msg) => {
+            setShowPinChange(false);
+            setErrorMsg(msg);
+          }}
+          onSessionExpired={(msg) => {
+            clearMemberSessionToken();
+            setSessionToken(null);
+            setShowPinChange(false);
+            setErrorMsg(msg);
+          }}
+        />
+      )}
+    </>
   );
+};
+
+/**
+ * 개인정보 관리하기: 비밀번호가 설정된 단원은 열 때마다 비밀번호를 먼저 확인하고(전체 화면),
+ * 통과해야 수정 화면이 나온다. 비밀번호가 없는 단원은 설정 안내가 있는 화면을 바로 보여 준다.
+ */
+export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = (props) => {
+  const [unlocked, setUnlocked] = useState(false);
+  const { member, onClose, onProfileUpdated } = props;
+  const hasNoPassword = member.hasPin === false || member.pinMustReset === true;
+
+  if (!hasNoPassword && !unlocked) {
+    return (
+      <ProfilePasswordGate
+        memberName={member.name}
+        onCancel={onClose}
+        onVerified={(profile) => {
+          onProfileUpdated(profile);
+          setUnlocked(true);
+        }}
+      />
+    );
+  }
+  return <MemberProfileSheetBody {...props} />;
 };
