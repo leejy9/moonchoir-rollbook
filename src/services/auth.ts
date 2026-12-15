@@ -2,6 +2,7 @@ import type { BoundDeviceProfile, PartType } from '../types/rollbook';
 import { sheetsService } from './sheets';
 import { getAdminToken, type AdminTier } from './adminSession';
 import { getKSTTimestampString } from '../utils/date';
+import { configureMemberTokenAccess } from './backend/memberAuthGate';
 
 const AUTH_KEYS = {
   DEVICE_PROFILE: 'moonchoir_bound_device_v1',
@@ -252,3 +253,6 @@ export function touchSuperAdminSession(): void {
   );
 }
 
+
+// 단원 쓰기 요청에 세션 토큰을 싣고, 서버가 로그인을 요구하면 토큰을 지운다 (순환 참조 방지용 연결).
+configureMemberTokenAccess(getMemberSessionToken, clearMemberSessionToken);

@@ -52,6 +52,7 @@ import { MiniPlayer } from './components/audio/MiniPlayer';
 import { FullPlayer } from './components/audio/FullPlayer';
 import { useBlockingOverlay, useIsAnyOverlayOpen } from './hooks/useBlockingOverlay';
 import { seenStateStore, useSeenState } from './services/seenStateStore';
+import { MEMBER_AUTH_REQUIRED_EVENT } from './services/backend/memberAuthGate';
 import { resolveMemberIdentity } from './utils/memberIdentity';
 import { resolveMergedMemberIds } from './utils/attendanceStats';
 import { findMyVote } from './utils/myVote';
@@ -291,6 +292,26 @@ function MainApp() {
   // If user has not bound a device yet, show binding prompt
   const isBound = profile !== null;
 
+  // 로그아웃 상태 전환(기기 프로필 삭제 → 로그인 화면). 사용자가 로그아웃할 때와 서버가 재로그인을 요구할 때 함께 쓴다.
+  const resetToLoggedOut = () => {
+    closePlayer();
+    seenStateStore.reset();
+    setSummaryStickers(null);
+    setPinBannerDismissed(false);
+    clearDeviceProfile();
+    setProfile(null);
+    navigate({ type: 'RESET' });
+  };
+  const resetToLoggedOutRef = useRef(resetToLoggedOut);
+  resetToLoggedOutRef.current = resetToLoggedOut;
+
+  // 서버가 단원 로그인을 요구하면(MEMBER_AUTH_REQUIRED) PIN 로그인 화면으로 이동한다.
+  useEffect(() => {
+    const onAuthRequired = () => resetToLoggedOutRef.current();
+    window.addEventListener(MEMBER_AUTH_REQUIRED_EVENT, onAuthRequired);
+    return () => window.removeEventListener(MEMBER_AUTH_REQUIRED_EVENT, onAuthRequired);
+  }, []);
+
   const handleDeviceBound = (newProfile: BoundDeviceProfile) => {
     seenStateStore.reset();
     setSummaryStickers(null);
@@ -518,13 +539,7 @@ function MainApp() {
                 if (token) {
                   void sheetsService.memberLogout(token);
                 }
-                closePlayer();
-                seenStateStore.reset();
-                setSummaryStickers(null);
-                setPinBannerDismissed(false);
-                clearDeviceProfile();
-                setProfile(null);
-                navigate({ type: 'RESET' });
+                resetToLoggedOut();
               }}
               onOpenRSVP={(sch) => {
                 navigate({ type: 'OPEN', overlay: { kind: 'rsvp', scheduleId: sch.id } });

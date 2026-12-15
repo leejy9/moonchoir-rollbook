@@ -1,5 +1,6 @@
 import type { BackendActionResult, RemoteBackend, RemoteSnapshot } from './types';
 import { clearAllAdminTokens, getActiveAdminToken } from '../adminSession';
+import { handleMemberAuthRequired, isMemberWriteAction, withMemberToken } from './memberAuthGate';
 
 /** 서버가 관리자 토큰이 없거나 만료되었다고 알릴 때 쓰는 코드(보안 강화 마이그레이션). */
 export const ADMIN_AUTH_REQUIRED_CODE = 'ADMIN_AUTH_REQUIRED';
@@ -106,6 +107,8 @@ export class SupabaseBackend implements RemoteBackend {
         // 서버 세션이 끝났다: 저장된 토큰을 지워 화면이 관리자 모드에서 나가게 한다.
         clearAllAdminTokens();
       }
+      // 서버가 단원 로그인을 요구했다: 세션 토큰을 지우고 PIN 로그인 화면으로 보낸다.
+      handleMemberAuthRequired(json.code);
       const okVal = (json as { ok?: boolean }).ok;
       const isSuccess =
         json.success !== undefined
@@ -233,6 +236,8 @@ export class SupabaseBackend implements RemoteBackend {
         return 'fn_log_listen_session';
       case 'GET_MEMBER_ACTIVITY':
         return 'fn_get_member_activity';
+      case 'GET_ADMIN_MEMBERS_PRIVATE':
+        return 'fn_admin_get_members_private';
       default:
         return null;
     }
@@ -364,7 +369,8 @@ export class SupabaseBackend implements RemoteBackend {
         return { p_payload: this.withAdminToken({ schedules }) };
       }
     }
-    return { p_payload: this.withAdminToken(payload ?? {}) };
+    const withAdmin = this.withAdminToken(payload ?? {});
+    return { p_payload: isMemberWriteAction(action) ? withMemberToken(withAdmin) : withAdmin };
   }
 
   private normalizeScheduleArrayField(

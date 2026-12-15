@@ -66,6 +66,7 @@ import type { RemoteBackend, RemoteSnapshot } from './backend/types';
 import { normalizeAppConfig } from './configNormalize';
 import { SupabaseBackend, type SupabaseConfig } from './backend/supabaseBackend';
 import { extractIssuedToken, getAdminToken, setAdminToken, type AdminTier } from './adminSession';
+import { mergeAdminPrivateFields } from './adminMembersPrivate';
 import {
   memberLogin as callMemberLogin,
   memberClaimPin as callMemberClaimPin,
@@ -1824,6 +1825,7 @@ export class SheetsService {
       throw new Error(`${label} 세션을 발급받지 못했습니다. 서버 보안 업데이트가 적용됐는지 확인해 주세요.`);
     }
     setAdminToken(tier, issued.token);
+    void this.overlayAdminPrivateMembers();
   }
 
   /** 관리자 화면은 서버 발급 토큰이 필요하다. */
@@ -2083,7 +2085,27 @@ export class SheetsService {
     if (!data) {
       throw new Error('저장 중인 변경이 있어 동기화를 잠시 미뤘습니다. 잠시 후 다시 시도해 주세요.');
     }
-    return this.applyRemoteSnapshot(data);
+    const applied = this.applyRemoteSnapshot(data);
+    await this.overlayAdminPrivateMembers();
+    return applied;
+  }
+
+  /** 운영진 전용: phone, boundDeviceId를 포함한 단원 목록 (서버가 운영진 토큰을 확인한다). 실패하면 null. */
+  public async getAdminMembersPrivate(): Promise<Member[] | null> {
+    if (!this.isBackendActive()) return null;
+    if (!getAdminToken('admin') && !getAdminToken('super')) return null;
+    const result = await this.backend.callAction('GET_ADMIN_MEMBERS_PRIVATE', {});
+    if (!result.success || !Array.isArray(result.data)) return null;
+    return parseRemoteMembers(result.data as Member[]);
+  }
+
+  /** 스위치가 켜져 공개 스냅샷의 phone·boundDeviceId가 가려진 경우, 운영진 화면의 단원 목록을 보강한다. */
+  private async overlayAdminPrivateMembers(): Promise<void> {
+    if (this.config.memberAuthEnforced !== 'true') return;
+    const privateMembers = await this.getAdminMembersPrivate();
+    if (!privateMembers) return;
+    this.members = mergeAdminPrivateFields(this.members, privateMembers);
+    this.setSyncState({ ...this.syncState });
   }
 
   private async requestRemoteSnapshot(): Promise<RemoteSnapshot> {
