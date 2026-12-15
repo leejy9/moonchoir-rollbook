@@ -149,4 +149,89 @@ describe('MemberProfileSheet', () => {
     expect(getBoundDeviceProfile()?.phoneLast4).toBe('9999');
     expect(getBoundDeviceProfile()?.sessionToken).toBe('tok_rotated_xyz');
   });
+
+  it('R1-6: starts with blank phone when snapshot masks phone and omits phone key when untouched', async () => {
+    bindDeviceProfile('mem_1', '김단원', '소프라노', '5678');
+    setMemberSessionToken('tok_valid_session_abc');
+
+    const updateSpy = vi.spyOn(sheetsService, 'memberUpdateProfile').mockResolvedValue({
+      success: true,
+      member: {
+        id: 'mem_1',
+        name: '김단원',
+        part: '소프라노',
+        phoneLast4: '5678',
+        gender: '여성',
+        joinedAt: '2025-03-01',
+        memberStatus: '정단원',
+        hasPin: true,
+        pinMustReset: false,
+        privacyAgreedAt: '2026-12-13 16:00:00',
+      },
+    });
+    vi.spyOn(sheetsService, 'refreshRemoteData').mockResolvedValue(true);
+    vi.spyOn(sheetsService, 'getMembers').mockReturnValue([]);
+
+    act(() => {
+      mounted.root.render(
+        <MemberProfileSheet
+          member={{ ...baseMember, phone: '', hasPin: true }}
+          onClose={vi.fn()}
+          onProfileUpdated={vi.fn()}
+        />
+      );
+    });
+
+    const phoneInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'profile-edit-phone'
+    )!;
+    expect(phoneInput.value).toBe('');
+
+    const form = collectByTag(mounted.container, 'form')[0];
+    await act(async () => {
+      submitForm(form);
+      await Promise.resolve();
+    });
+
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    const sentPayload = updateSpy.mock.calls[0][0] as unknown as Record<string, unknown>;
+    expect('phone' in sentPayload).toBe(false);
+  });
+
+  it('R1-6(claim & login): passes blank initialPhone to embedded claim and login forms when snapshot masks phone', () => {
+    act(() => {
+      mounted.root.render(
+        <MemberProfileSheet
+          member={{ ...baseMember, phone: '', hasPin: false }}
+          onClose={vi.fn()}
+          onProfileUpdated={vi.fn()}
+        />
+      );
+    });
+
+    const claimPhoneInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'claim-pin-phone'
+    )!;
+    expect(claimPhoneInput).toBeDefined();
+    expect(claimPhoneInput.value).toBe('');
+    expect(claimPhoneInput.readOnly).toBe(false);
+
+    // PIN은 설정돼 있지만 세션 토큰이 없을 때 embedded MemberPinLoginForm도 빈칸·입력 가능
+    act(() => {
+      mounted.root.render(
+        <MemberProfileSheet
+          member={{ ...baseMember, phone: '', hasPin: true }}
+          onClose={vi.fn()}
+          onProfileUpdated={vi.fn()}
+        />
+      );
+    });
+
+    const loginPhoneInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'pin-login-phone'
+    )!;
+    expect(loginPhoneInput).toBeDefined();
+    expect(loginPhoneInput.value).toBe('');
+    expect(loginPhoneInput.readOnly).toBe(false);
+  });
 });
