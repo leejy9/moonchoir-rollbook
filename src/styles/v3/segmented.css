@@ -1,0 +1,44 @@
+/* 버튼형 선택(SegmentedControl) — 화면 표시 모드·테마 */
+.segmented-control {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+}
+
+.segmented-btn {
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.segmented-btn.is-selected {
+  background: var(--bg-card);
+  color: var(--brand-primary);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.profile-settings-menu-row.profile-settings-segment-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  text-align: left;
+}
+
+.profile-settings-segment-row .segmented-control {
+  width: 100%;
+  box-sizing: border-box;
+}

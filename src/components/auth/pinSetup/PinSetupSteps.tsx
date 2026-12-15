@@ -9,8 +9,8 @@ export const PIN_SETUP_PHONE_HINT =
 export const PinSetupIntroContent: React.FC<{ pinMustReset: boolean }> = ({ pinMustReset }) => (
   <p className="pin-setup-intro-body">
     {pinMustReset
-      ? '운영진이 PIN을 초기화했습니다. 받은 코드를 입력해 새 PIN을 만들어 주세요.'
-      : '보안을 위해 앞으로는 이름과 PIN으로 로그인합니다. 지금 PIN을 만들어 두세요.'}
+      ? '운영진이 비밀번호를 초기화했습니다. 받은 코드를 입력해 새 비밀번호를 만들어 주세요.'
+      : '보안을 위해 앞으로는 이름과 비밀번호로 로그인합니다. 지금 비밀번호를 만들어 두세요.'}
   </p>
 );
 

@@ -48,7 +48,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
 
     const text = getTextContent(mounted.container);
     expect(text).toContain('로그인');
-    expect(text).toContain('PIN 재설정');
+    expect(text).toContain('비밀번호 재설정');
     expect(text).toContain('회원가입');
     expect(text).toContain('전화번호로 들어가기 (임시)');
 
@@ -81,11 +81,11 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
     expect(getTextContent(mounted.container)).not.toContain('전화번호로 들어가기 (임시)');
   });
 
-  it('R9-2: MemberPinLoginForm uses PinField, clears PIN on error, PIN_RESET_REQUIRED opens reset at step 1 with name', async () => {
+  it('R9-2: MemberPinLoginForm uses PinField, clears 비밀번호 on error, PIN_RESET_REQUIRED opens reset at step 1 with name', async () => {
     const loginSpy = vi
       .spyOn(sheetsService, 'memberLogin')
-      .mockResolvedValueOnce({ success: false, code: 'INVALID_CREDENTIALS', message: '이름 또는 PIN이 맞지 않습니다.' })
-      .mockResolvedValueOnce({ success: false, code: 'PIN_RESET_REQUIRED', message: '운영진이 PIN을 초기화했습니다.' });
+      .mockResolvedValueOnce({ success: false, code: 'INVALID_CREDENTIALS', message: '이름 또는 비밀번호가 맞지 않습니다.' })
+      .mockResolvedValueOnce({ success: false, code: 'PIN_RESET_REQUIRED', message: '운영진이 비밀번호를 초기화했습니다.' });
 
     act(() => {
       mounted.root.render(<BindingModal onSuccess={vi.fn()} />);
@@ -109,7 +109,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
     });
 
     expect(loginSpy).toHaveBeenNthCalledWith(1, { name: '홍길동', pin: '135790' });
-    expect(getTextContent(mounted.container)).toContain('이름 또는 PIN이 맞지 않습니다.');
+    expect(getTextContent(mounted.container)).toContain('이름 또는 비밀번호가 맞지 않습니다.');
     expect(nameInput.value).toBe('홍길동');
     expect(pinInput.value).toBe('');
 
@@ -122,7 +122,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
 
     // Should show PIN 재설정 and consent screen (step 1)
     const resetText = getTextContent(mounted.container);
-    expect(resetText).toContain('PIN 재설정');
+    expect(resetText).toContain('비밀번호 재설정');
     // Consent checkbox (step 1) should be present
     const consentCheckbox = collectByTag(mounted.container, 'input').find(
       (i) => i.getAttribute('id') === 'reset-privacy'
@@ -152,7 +152,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
     });
 
     expect(getTextContent(mounted.container)).toContain(
-      '운영진이 PIN을 초기화했습니다. 홈의 PIN 만들기 팝업에서 코드를 입력해 주세요.'
+      '운영진이 비밀번호를 초기화했습니다. 홈의 비밀번호 만들기 팝업에서 코드를 입력해 주세요.'
     );
   });
 
@@ -167,7 +167,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
 
     // Click PIN 재설정 to open reset flow
     const resetLink = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('PIN 재설정')
+      getTextContent(b).includes('비밀번호 재설정')
     )!;
     act(() => clickEl(resetLink));
 
@@ -223,7 +223,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
     });
 
     const resetLink = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('PIN 재설정')
+      getTextContent(b).includes('비밀번호 재설정')
     )!;
     act(() => clickEl(resetLink));
 
@@ -267,7 +267,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
       mounted.root.render(<BindingModal onSuccess={vi.fn()} />);
     });
     const resetLink = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('PIN 재설정')
+      getTextContent(b).includes('비밀번호 재설정')
     )!;
     act(() => clickEl(resetLink));
 

@@ -25,7 +25,7 @@ export const SuperMemberPinPanel: React.FC = () => {
     try {
       const res = await sheetsService.superListPinStatus();
       if (!res.success) {
-        setErrorMsg(res.message || '단원 PIN 현황을 불러오지 못했습니다.');
+        setErrorMsg(res.message || '단원 비밀번호 현황을 불러오지 못했습니다.');
         return;
       }
       setMembers(res.members);
@@ -66,7 +66,7 @@ export const SuperMemberPinPanel: React.FC = () => {
     if (isProcessing) return;
     if (
       !window.confirm(
-        `'${memberName}' 단원의 기존 PIN과 세션을 초기화하고 6자리 일회용 코드를 발급하시겠습니까?`
+        `'${memberName}' 단원의 기존 비밀번호와 세션을 초기화하고 6자리 일회용 코드를 발급하시겠습니까?`
       )
     ) {
       return;
@@ -77,7 +77,7 @@ export const SuperMemberPinPanel: React.FC = () => {
     try {
       const res = await sheetsService.superResetMemberPin(memberId);
       if (!res.success || !res.claimCode) {
-        setErrorMsg(res.message || 'PIN 초기화에 실패했습니다.');
+        setErrorMsg(res.message || '비밀번호 초기화에 실패했습니다.');
         return;
       }
       setIssuedClaim({
@@ -126,7 +126,7 @@ export const SuperMemberPinPanel: React.FC = () => {
     <div className="ma-stack">
       <section className="ma-super-card ma-stack">
         <div className="ma-label">
-          <span>단원 PIN 설정 현황</span>
+          <span>단원 비밀번호 설정 현황</span>
           <button
             type="button"
             className="ma-btn ma-btn-secondary"
@@ -178,7 +178,7 @@ export const SuperMemberPinPanel: React.FC = () => {
       {pendingRequests.length > 0 && (
         <section className="ma-super-card ma-stack">
           <div className="ma-label">
-            <span>대기 중인 PIN 초기화 요청 ({pendingRequests.length}건)</span>
+            <span>대기 중인 비밀번호 초기화 요청 ({pendingRequests.length}건)</span>
           </div>
           <div className="ma-stack-sm">
             {pendingRequests.map((req) => (
@@ -197,7 +197,7 @@ export const SuperMemberPinPanel: React.FC = () => {
                     disabled={isProcessing}
                     onClick={() => void handleResetPin(req.memberId!, req.inputName)}
                   >
-                    PIN 초기화 &amp; 일회용 코드 발급
+                    비밀번호 초기화 &amp; 일회용 코드 발급
                   </button>
                 ) : (
                   <span className="ma-hint">
@@ -212,7 +212,7 @@ export const SuperMemberPinPanel: React.FC = () => {
 
       <section className="ma-super-card ma-stack">
         <div className="ma-label">
-          <span>단원별 PIN 관리 ({filteredMembers.length}명)</span>
+          <span>단원별 비밀번호 관리 ({filteredMembers.length}명)</span>
         </div>
 
         <input
@@ -241,7 +241,7 @@ export const SuperMemberPinPanel: React.FC = () => {
                 </div>
                 <div className="ma-hint">
                   상태: {member.memberStatus}
-                  {member.pinSetAt ? ` · PIN 설정일: ${member.pinSetAt}` : ''}
+                  {member.pinSetAt ? ` · 비밀번호 설정일: ${member.pinSetAt}` : ''}
                 </div>
                 <div className="ma-btn-row">
                   <button
@@ -250,7 +250,7 @@ export const SuperMemberPinPanel: React.FC = () => {
                     disabled={isProcessing}
                     onClick={() => void handleResetPin(member.id, member.name)}
                   >
-                    PIN 초기화 &amp; 코드 발급
+                    비밀번호 초기화 &amp; 코드 발급
                   </button>
                   <button
                     type="button"

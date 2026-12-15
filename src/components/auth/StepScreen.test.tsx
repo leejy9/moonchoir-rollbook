@@ -128,4 +128,33 @@ describe('StepScreen', () => {
     });
     expect(seen[seen.length - 1]).toBe(true);
   });
+
+  it('키보드가 올라와 visualViewport가 줄면 화면 높이를 그만큼 줄인다', () => {
+    const listeners: Record<string, Array<() => void>> = {};
+    const vv = {
+      height: 844,
+      offsetTop: 0,
+      addEventListener: (type: string, fn: () => void) => {
+        (listeners[type] ??= []).push(fn);
+      },
+      removeEventListener: () => {},
+    };
+    (globalThis as unknown as { window: Record<string, unknown> }).window.visualViewport = vv;
+    act(() => {
+      mounted.root.render(
+        <StepScreen step={1} total={1} title="t">
+          <p>x</p>
+        </StepScreen>
+      );
+    });
+    const root = () =>
+      collectNodes(mounted.container, (el) => el.className === 'step-screen')[0];
+    expect(root().style.height).toBe('844px');
+    vv.height = 480;
+    vv.offsetTop = 0;
+    act(() => {
+      listeners.resize.forEach((fn) => fn());
+    });
+    expect(root().style.height).toBe('480px');
+  });
 });

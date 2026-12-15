@@ -33,7 +33,7 @@ export const MemberPinLoginForm: React.FC<MemberPinLoginFormProps> = ({
 
     const trimmedName = name.trim();
     if (!trimmedName) { setErrorMsg('이름을 입력해 주세요.'); return; }
-    if (pin.length !== PIN_LENGTH) { setErrorMsg('6자리 PIN을 입력해 주세요.'); return; }
+    if (pin.length !== PIN_LENGTH) { setErrorMsg('6자리 비밀번호를 입력해 주세요.'); return; }
 
     setIsSubmitting(true);
     try {
@@ -42,10 +42,10 @@ export const MemberPinLoginForm: React.FC<MemberPinLoginFormProps> = ({
         setPin('');
         if (res.code === 'PIN_RESET_REQUIRED') {
           if (onResetRequired) { onResetRequired(trimmedName); return; }
-          setErrorMsg('운영진이 PIN을 초기화했습니다. 홈의 PIN 만들기 팝업에서 코드를 입력해 주세요.');
+          setErrorMsg('운영진이 비밀번호를 초기화했습니다. 홈의 비밀번호 만들기 팝업에서 코드를 입력해 주세요.');
           return;
         }
-        setErrorMsg(res.message || '이름 또는 PIN이 일치하지 않습니다.');
+        setErrorMsg(res.message || '이름 또는 비밀번호가 일치하지 않습니다.');
         return;
       }
       const bound = await completeMemberAuth(res);
@@ -68,7 +68,7 @@ export const MemberPinLoginForm: React.FC<MemberPinLoginFormProps> = ({
           onChange={(e) => { setName(e.target.value); setErrorMsg(''); }} />
       </div>
 
-      <PinField id="pin-login-pin" label="PIN" value={pin}
+      <PinField id="pin-login-pin" label="비밀번호" value={pin}
         autoComplete="current-password" disabled={isSubmitting}
         onChange={(v) => { setPin(v); setErrorMsg(''); }} />
 

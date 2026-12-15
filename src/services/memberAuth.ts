@@ -1,3 +1,4 @@
+import { localizeAuthMessage } from '../utils/authWording';
 import type { MemberStatus, PartType } from '../types/rollbook';
 import { clearAllAdminTokens, getAdminToken } from './adminSession';
 import { ADMIN_AUTH_REQUIRED_CODE, type SupabaseConfig } from './backend/supabaseBackend';
@@ -196,6 +197,9 @@ export async function callMemberAuthRpc<T extends { success: boolean; code?: str
     }
 
     const json = (await res.json()) as T;
+    if (typeof json.message === 'string') {
+      json.message = localizeAuthMessage(json.message);
+    }
     if (requireSuperToken && json.code === ADMIN_AUTH_REQUIRED_CODE) {
       clearAllAdminTokens();
     }

@@ -44,7 +44,7 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
           />
           <h2 className="modal-title">
             {effectiveMode === 'LOGIN' ? '로그인'
-              : effectiveMode === 'RESET' ? 'PIN 재설정'
+              : effectiveMode === 'RESET' ? '비밀번호 재설정'
               : effectiveMode === 'SIGNUP' ? '회원가입'
               : '전화번호로 들어가기'}
           </h2>
@@ -69,8 +69,8 @@ export const BindingModal: React.FC<BindingModalProps> = ({ onSuccess, onClose }
             />
             <div className="auth-footer-links">
               <div className="auth-footer-row">
-                <span>PIN을 잊으셨나요?</span>
-                <button type="button" className="auth-inline-link" onClick={() => openReset()}>PIN 재설정</button>
+                <span>비밀번호를 잊으셨나요?</span>
+                <button type="button" className="auth-inline-link" onClick={() => openReset()}>비밀번호 재설정</button>
               </div>
               <hr className="auth-divider" />
               <div className="auth-footer-row">

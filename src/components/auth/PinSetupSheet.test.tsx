@@ -20,7 +20,7 @@ function advanceToStep4(
   opts?: { phone?: string; pin?: string; confirmPin?: string; claimCode?: string }
 ) {
   const startBtn = collectByTag(container, 'button').find((b) =>
-    getTextContent(b).includes('PIN 만들기')
+    getTextContent(b).includes('비밀번호 만들기')
   )!;
   act(() => clickEl(startBtn));
 
@@ -110,12 +110,12 @@ describe('PinSetupSheet (Plan 26d R6/R9)', () => {
     });
 
     const introText = getTextContent(mounted.container);
-    expect(introText).toContain('운영진이 PIN을 초기화했습니다');
+    expect(introText).toContain('운영진이 비밀번호를 초기화했습니다');
     expect(introText).not.toContain('나중에');
 
     // Step 1: 동의
     const startBtn = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('PIN 만들기')
+      getTextContent(b).includes('비밀번호 만들기')
     )!;
     act(() => clickEl(startBtn));
     expect(getTextContent(mounted.container)).toContain('1 / 4');
@@ -183,7 +183,7 @@ describe('PinSetupSheet (Plan 26d R6/R9)', () => {
     });
     expect(getBoundDeviceProfile()?.memberId).toBe('mem_7');
     expect(getMemberSessionToken()).toBe('tok_pin_setup_success_1234');
-    expect(getTextContent(mounted.container)).toContain('PIN 설정이 완료되었습니다.');
+    expect(getTextContent(mounted.container)).toContain('비밀번호 설정이 완료되었습니다.');
 
     const doneBtn = collectByTag(mounted.container, 'button').find(
       (b) => getTextContent(b).trim() === '확인'
@@ -194,11 +194,11 @@ describe('PinSetupSheet (Plan 26d R6/R9)', () => {
 
   it.each([
     ['IDENTITY_MISMATCH', '이름 또는 전화번호가 일치하지 않습니다.', '2 / 4'],
-    ['PIN_TOO_WEAK', '쉬운 PIN은 사용할 수 없습니다.', '3 / 4'],
+    ['PIN_TOO_WEAK', '쉬운 비밀번호는 사용할 수 없습니다.', '3 / 4'],
     ['RATE_LIMITED', '시도가 너무 많습니다.', '4 / 4'],
     ['CLAIM_CODE_REQUIRED', '인증 코드를 입력해 주세요.', '2 / 4'],
     ['CLAIM_CODE_INVALID', '인증 코드가 올바르지 않습니다.', '2 / 4'],
-    ['INVALID_PIN', 'PIN은 6자리 숫자여야 합니다.', '3 / 4'],
+    ['INVALID_PIN', '비밀번호는 6자리 숫자여야 합니다.', '3 / 4'],
     ['INVALID_INPUT', '입력값을 확인해 주세요.', '2 / 4'],
     ['PRIVACY_REQUIRED', '동의가 필요합니다.', '1 / 4'],
   ])('maps %s error to expected step (%s -> %s)', async (code, message, expectedStepBadge) => {

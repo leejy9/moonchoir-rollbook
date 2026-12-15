@@ -85,7 +85,7 @@ export const LegacyPhoneBindingForm: React.FC<LegacyPhoneBindingFormProps> = ({
     <div className="ma-stack">
       <div className="ma-alert ma-alert-info">
         기존 전화번호 연동은 전환 기간 동안만 제공되는 보조 방식입니다. 로그인 후 내 활동에서
-        6자리 PIN을 설정해 주세요.
+        6자리 비밀번호를 설정해 주세요.
       </div>
 
       {errorMsg && (
@@ -184,7 +184,7 @@ export const LegacyPhoneBindingForm: React.FC<LegacyPhoneBindingFormProps> = ({
       )}
 
       <button type="button" className="ma-btn ma-btn-link" onClick={onBack}>
-        PIN 로그인으로 돌아가기
+        비밀번호 로그인으로 돌아가기
       </button>
     </div>
   );

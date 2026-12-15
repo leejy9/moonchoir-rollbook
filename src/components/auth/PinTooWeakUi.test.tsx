@@ -47,11 +47,11 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
     clearDeviceProfile();
   });
 
-  it('MemberClaimPinForm shows server message and resets PIN step to FIRST on PIN_TOO_WEAK', async () => {
+  it('MemberClaimPinForm shows server message and resets 비밀번호 step to FIRST on PIN_TOO_WEAK', async () => {
     vi.spyOn(sheetsService, 'memberClaimPin').mockResolvedValue({
       success: false,
       code: 'PIN_TOO_WEAK',
-      message: '전화번호 뒷자리가 들어간 PIN은 사용할 수 없습니다.',
+      message: '전화번호 뒷자리가 들어간 비밀번호는 사용할 수 없습니다.',
     });
 
     act(() => {
@@ -77,7 +77,7 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
     });
 
     expect(getTextContent(mounted.container)).toContain(
-      '전화번호 뒷자리가 들어간 PIN은 사용할 수 없습니다.'
+      '전화번호 뒷자리가 들어간 비밀번호는 사용할 수 없습니다.'
     );
     const firstInputAfter = collectByTag(mounted.container, 'input').find(
       (el) => el.getAttribute('id') === 'claim-pin-first'
@@ -151,7 +151,7 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
     vi.spyOn(sheetsService, 'memberUpdateProfile').mockResolvedValue({
       success: false,
       code: 'PIN_TOO_WEAK',
-      message: '너무 쉬운 PIN은 사용할 수 없습니다. 다른 번호를 입력해 주세요.',
+      message: '너무 쉬운 비밀번호는 사용할 수 없습니다. 다른 번호를 입력해 주세요.',
     });
 
     act(() => {
@@ -164,8 +164,39 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
       );
     });
 
+    // 개인정보 관리하기는 비밀번호 확인 화면을 먼저 통과해야 한다
+    vi.spyOn(sheetsService, 'memberLogin').mockResolvedValue({
+      success: true,
+      token: 'tok_valid_session_abc',
+      member: {
+        id: 'mem_1',
+        name: '김단원',
+        part: '소프라노',
+        phoneLast4: '5678',
+        gender: '',
+        joinedAt: '2026-01-15',
+        memberStatus: '정단원',
+        hasPin: true,
+        pinMustReset: false,
+        privacyAgreedAt: '',
+      },
+    });
+    vi.spyOn(sheetsService, 'refreshRemoteData').mockResolvedValue(true);
+    act(() => {
+      changeInput(
+        collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === 'profile-gate-pin')!,
+        '847291'
+      );
+    });
+    await act(async () => {
+      submitForm(
+        collectByTag(mounted.container, 'form').find((f) => f.getAttribute('id') === 'profile-gate-form')!
+      );
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+
     const toggleBtn = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('PIN 변경')
+      getTextContent(b).includes('비밀번호 변경')
     )!;
     act(() => {
       clickEl(toggleBtn);
@@ -195,7 +226,7 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
     });
 
     expect(getTextContent(mounted.container)).toContain(
-      '너무 쉬운 PIN은 사용할 수 없습니다. 다른 번호를 입력해 주세요.'
+      '너무 쉬운 비밀번호는 사용할 수 없습니다. 다른 번호를 입력해 주세요.'
     );
     expect(getTextContent(mounted.container)).toContain('2 / 3');
     expect(findInput('pin-change-new').value).toBe('');

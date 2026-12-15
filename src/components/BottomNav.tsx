@@ -76,7 +76,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         type="button"
         className={`bottom-nav-btn ${currentTab === 'profile' ? 'active' : ''}`}
         aria-current={currentTab === 'profile' ? 'page' : undefined}
-        aria-label={profileBadge ? '내 활동 (PIN 설정 필요)' : '내 활동'}
+        aria-label={profileBadge ? '내 활동 (비밀번호 설정 필요)' : '내 활동'}
         onClick={() => onSelectTab('profile')}
         style={{ position: 'relative' }}
       >

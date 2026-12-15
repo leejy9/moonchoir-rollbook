@@ -44,7 +44,7 @@ describe('MemberSignupRequestForm (Plan 26d R4)', () => {
     const nameInput = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'signup-name')!;
     const phoneInput = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'signup-phone')!;
     act(() => { changeInput(nameInput, '박새봄'); changeInput(phoneInput, '01012345678'); });
-    const partChip = collectByTag(mounted.container, 'button').find((b) => b.getAttribute('class')?.includes('ma-chip'))!;
+    const partChip = collectByTag(mounted.container, 'button').find((b) => b.getAttribute('class')?.includes('auth-part-tile'))!;
     act(() => clickEl(partChip));
     await submitStepForm('signup-step2-form');
   };
@@ -70,19 +70,19 @@ describe('MemberSignupRequestForm (Plan 26d R4)', () => {
     expect(getTextContent(mounted.container)).toContain('기본 정보');
   });
 
-  it('step 2→3: name/phone/part required; advances to PIN step', async () => {
+  it('step 2→3: name/phone/part required; advances to 비밀번호 step', async () => {
     render();
     await advanceToStep3();
-    expect(getTextContent(mounted.container)).toContain('PIN 만들기');
+    expect(getTextContent(mounted.container)).toContain('비밀번호 만들기');
   });
 
-  it('step 3→4: 6-digit PIN advances to confirm', async () => {
+  it('step 3→4: 6-digit 비밀번호 advances to confirm', async () => {
     render();
     await advanceToStep4();
-    expect(getTextContent(mounted.container)).toContain('PIN 확인');
+    expect(getTextContent(mounted.container)).toContain('비밀번호 확인');
   });
 
-  it('step 4: PIN mismatch shows error, clears confirm, no server call', async () => {
+  it('step 4: 비밀번호 mismatch shows error, clears confirm, no server call', async () => {
     const signupSpy = vi.spyOn(sheetsService, 'memberRequestSignup');
     render();
     await advanceToStep4();
