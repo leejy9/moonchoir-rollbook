@@ -17,7 +17,7 @@ function formatStatusBadge(status: string): { label: string; className: string }
 
 function formatShortTime(ts: string | null | undefined): string {
   if (!ts) return '';
-  return ts.slice(0, 16);
+  return ts.slice(0, 16).replace('T', ' ');
 }
 
 /**
