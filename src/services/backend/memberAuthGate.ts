@@ -22,6 +22,7 @@ const MEMBER_WRITE_ACTIONS = new Set([
   'GET_SEEN_STATE',
   'SUBMIT_RSVP',
   'CANCEL_RSVP',
+  'LOG_LISTEN_SESSION',
 ]);
 
 let readToken: () => string | null = () => null;

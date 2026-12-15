@@ -7,7 +7,7 @@ import {
 } from '../auth';
 import { SupabaseBackend } from './supabaseBackend';
 import { MEMBER_AUTH_REQUIRED_EVENT } from './memberAuthGate';
-import { mergeAdminPrivateFields } from '../adminMembersPrivate';
+import { mergeAdminPrivateFields, stripAdminPrivateFields } from '../adminMembersPrivate';
 import { clearAllAdminTokens } from '../adminSession';
 import type { Member } from '../../types/rollbook';
 
@@ -45,6 +45,7 @@ describe('member write auth (Plan 26 Phase 3)', () => {
       'ADD_REACTION',
       'MARK_SEEN',
       'GET_SEEN_STATE',
+      'LOG_LISTEN_SESSION',
       'RECORD_ATTENDANCE',
       'SUBMIT_CHECKIN',
     ];
@@ -166,5 +167,23 @@ describe('mergeAdminPrivateFields', () => {
       [base({ id: 'a', phone: '' })]
     );
     expect(merged[0].phone).toBe('010-2222-2222');
+  });
+
+  it('strips phone and boundDeviceId when persisting cache or logging out', () => {
+    const stripped = stripAdminPrivateFields([
+      base({
+        id: 'a',
+        name: '단원A',
+        phone: '010-1111-1111',
+        phoneLast4: '1111',
+        boundDeviceId: 'dev_a',
+        boundDeviceAt: '2026-12-13 10:00:00',
+      }),
+    ]);
+    expect(stripped[0].phone).toBe('');
+    expect(stripped[0].phoneLast4).toBe('1111');
+    expect(stripped[0].boundDeviceId).toBeUndefined();
+    expect(stripped[0].boundDeviceAt).toBeUndefined();
+    expect(stripped[0].name).toBe('단원A');
   });
 });

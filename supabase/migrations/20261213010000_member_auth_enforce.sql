@@ -245,11 +245,28 @@ language plpgsql as $$
 declare
   v_mentions text[];
   v_author_canon text;
+  v_target_author_id text;
   v_deny jsonb;
 begin
   v_deny := fn_assert_member_actor(p_payload, p_payload->>'memberId');
   if v_deny is not null then
     return v_deny;
+  end if;
+
+  if fn_member_auth_enforced() then
+    select e.member_id
+      into v_target_author_id
+      from schedule_comment_events e
+     where e.id = p_payload->>'targetId'
+       and e.action = 'CREATE'
+     limit 1;
+    if v_target_author_id is null then
+      return jsonb_build_object('success', false, 'code', 'COMMENT_NOT_FOUND', 'message', '대상 댓글을 찾을 수 없습니다.');
+    end if;
+    v_deny := fn_assert_member_actor(p_payload, v_target_author_id);
+    if v_deny is not null then
+      return v_deny;
+    end if;
   end if;
 
   if p_payload ? 'mentionMemberIds' then
@@ -297,11 +314,28 @@ security definer
 set search_path = public, extensions
 language plpgsql as $$
 declare
+  v_target_author_id text;
   v_deny jsonb;
 begin
   v_deny := fn_assert_member_actor(p_payload, p_payload->>'memberId');
   if v_deny is not null then
     return v_deny;
+  end if;
+
+  if fn_member_auth_enforced() then
+    select e.member_id
+      into v_target_author_id
+      from schedule_comment_events e
+     where e.id = p_payload->>'targetId'
+       and e.action = 'CREATE'
+     limit 1;
+    if v_target_author_id is null then
+      return jsonb_build_object('success', false, 'code', 'COMMENT_NOT_FOUND', 'message', '대상 댓글을 찾을 수 없습니다.');
+    end if;
+    v_deny := fn_assert_member_actor(p_payload, v_target_author_id);
+    if v_deny is not null then
+      return v_deny;
+    end if;
   end if;
 
   insert into schedule_comment_events (
@@ -431,6 +465,7 @@ exception when check_violation then
 end;
 $$;
 
+revoke all on function fn_add_reaction(jsonb) from public;
 grant execute on function fn_add_reaction(jsonb) to anon, authenticated;
 
 create or replace function fn_mark_seen(p_payload jsonb)
@@ -493,6 +528,7 @@ exception when check_violation then
 end;
 $$;
 
+revoke all on function fn_mark_seen(jsonb) from public;
 grant execute on function fn_mark_seen(jsonb) to anon, authenticated;
 
 -- 이 RPC는 memberId 하나가 아니라 memberIds 배열을 받는다(대표 + 병합 별칭, 최대 20).
@@ -544,7 +580,89 @@ begin
 end;
 $$;
 
+revoke all on function fn_get_seen_state(jsonb) from public;
 grant execute on function fn_get_seen_state(jsonb) to anon, authenticated;
+
+-- 복사 원본: supabase/migrations/20261124000000_v3_activity.sql:178-250
+create or replace function fn_log_listen_session(p_payload jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_chunk_id text := p_payload->>'chunkId';
+  v_member_id text := p_payload->>'memberId';
+  v_piece_id text := p_payload->>'pieceId';
+  v_track_id text := p_payload->>'trackId';
+  v_started_at timestamptz;
+  v_listened_seconds integer;
+  v_clamped_seconds integer;
+  v_current_daily_sum integer;
+  v_allowed_seconds integer;
+  v_deny jsonb;
+begin
+  v_deny := fn_assert_member_actor(p_payload, v_member_id);
+  if v_deny is not null then
+    return v_deny;
+  end if;
+
+  if v_chunk_id is null or trim(v_chunk_id) = '' then
+    return jsonb_build_object('ok', false, 'message', 'chunkId가 필요합니다.');
+  end if;
+
+  if v_member_id is null or not exists (select 1 from members where id = v_member_id) then
+    return jsonb_build_object('ok', false, 'message', '존재하지 않는 회원입니다.');
+  end if;
+
+  if v_piece_id is null or not exists (select 1 from practice_pieces where id = v_piece_id) then
+    return jsonb_build_object('ok', false, 'message', '존재하지 않는 곡입니다.');
+  end if;
+
+  if v_track_id is null or not exists (select 1 from practice_tracks where id = v_track_id and piece_id = v_piece_id) then
+    return jsonb_build_object('ok', false, 'message', '곡에 속하지 않는 트랙입니다.');
+  end if;
+
+  -- Idempotency: if chunk_id already exists, return ok: true without modifying
+  if exists (select 1 from practice_listen_sessions where chunk_id = v_chunk_id) then
+    return jsonb_build_object('ok', true);
+  end if;
+
+  v_listened_seconds := coalesce((p_payload->>'listenedSeconds')::integer, 0);
+  v_clamped_seconds := greatest(1, least(120, v_listened_seconds));
+  v_started_at := fn_safe_timestamptz(p_payload->>'startedAt', now());
+
+  -- Check daily listening limit in Asia/Seoul (21,600 seconds = 6 hours max per day)
+  select coalesce(sum(listened_seconds), 0) into v_current_daily_sum
+  from practice_listen_sessions
+  where member_id = v_member_id
+    and (received_at at time zone 'Asia/Seoul')::date = (now() at time zone 'Asia/Seoul')::date;
+
+  if v_current_daily_sum >= 21600 then
+    -- Daily ceiling reached; ignore session silently and report success
+    return jsonb_build_object('ok', true);
+  end if;
+
+  v_allowed_seconds := 21600 - v_current_daily_sum;
+  v_clamped_seconds := least(v_clamped_seconds, v_allowed_seconds);
+
+  if v_clamped_seconds < 1 then
+    return jsonb_build_object('ok', true);
+  end if;
+
+  insert into practice_listen_sessions (
+    chunk_id, member_id, piece_id, track_id, started_at, listened_seconds, received_at
+  ) values (
+    v_chunk_id, v_member_id, v_piece_id, v_track_id, v_started_at, v_clamped_seconds, now()
+  )
+  on conflict (chunk_id) do nothing;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke all on function fn_log_listen_session(jsonb) from public;
+grant execute on function fn_log_listen_session(jsonb) to anon, authenticated;
 
 -- ------------------------------------------------------------------------------
 -- 5. 출석 기록 (운영진 수동 출석 MANUAL_BY_ADMIN은 기존 관리자 토큰 검사 그대로)

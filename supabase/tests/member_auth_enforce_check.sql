@@ -240,6 +240,20 @@ begin
     raise exception 'T6-ON FAIL: own edit must succeed: %', v_res;
   end if;
 
+  -- P1-1: 단원 2가 본인 memberId + 본인 토큰으로 단원 1의 댓글(p26e_c1) 수정·삭제 시도 → 거부
+  v_res := fn_edit_comment(jsonb_build_object(
+    'id', 'p26e_c1e_idor', 'targetId', 'p26e_c1', 'scheduleId', 'p26e_sched', 'memberId', 'p26e_2',
+    'memberName', '엔포스둘', 'part', '알토', 'text', '타인 댓글 위조 수정', 'memberToken', v_tok2));
+  if v_res->>'code' <> 'MEMBER_AUTH_REQUIRED' then
+    raise exception 'T6-ON FAIL: editing another author comment with own memberId must be rejected: %', v_res;
+  end if;
+  v_res := fn_delete_comment(jsonb_build_object(
+    'id', 'p26e_c1d_idor', 'targetId', 'p26e_c1', 'scheduleId', 'p26e_sched', 'memberId', 'p26e_2',
+    'memberName', '엔포스둘', 'part', '알토', 'memberToken', v_tok2));
+  if v_res->>'code' <> 'MEMBER_AUTH_REQUIRED' then
+    raise exception 'T6-ON FAIL: deleting another author comment with own memberId must be rejected: %', v_res;
+  end if;
+
   v_res := fn_delete_comment(jsonb_build_object(
     'id', 'p26e_c1d', 'targetId', 'p26e_c1', 'scheduleId', 'p26e_sched', 'memberId', 'p26e_1',
     'memberName', '엔포스하나', 'part', '테너'));
@@ -251,6 +265,18 @@ begin
     'memberName', '엔포스하나', 'part', '테너', 'adminToken', v_admin_token));
   if (v_res->>'success')::boolean is not true then
     raise exception 'T6-ADMIN FAIL: operator delete comment must succeed: %', v_res;
+  end if;
+
+  -- P1-3: fn_log_listen_session 토큰 없음·타인 토큰 거부
+  v_res := fn_log_listen_session(jsonb_build_object(
+    'chunkId', 'p26e_chunk_no_tok', 'memberId', 'p26e_1', 'pieceId', 'missing', 'trackId', 'missing', 'listenedSeconds', 30));
+  if v_res->>'code' <> 'MEMBER_AUTH_REQUIRED' then
+    raise exception 'T6-ON FAIL: tokenless listen session must be rejected: %', v_res;
+  end if;
+  v_res := fn_log_listen_session(jsonb_build_object(
+    'chunkId', 'p26e_chunk_wrong_tok', 'memberId', 'p26e_1', 'pieceId', 'missing', 'trackId', 'missing', 'listenedSeconds', 30, 'memberToken', v_tok2));
+  if v_res->>'code' <> 'MEMBER_AUTH_REQUIRED' then
+    raise exception 'T6-ON FAIL: foreign-token listen session must be rejected: %', v_res;
   end if;
 
   -- 2g. Reactions, seen state

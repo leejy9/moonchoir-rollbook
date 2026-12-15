@@ -19,3 +19,16 @@ export function mergeAdminPrivateFields(members: Member[], privateMembers: Membe
     };
   });
 }
+
+/**
+ * 스위치 on 상태에서 localStorage 캐시 저장 또는 운영진 로그아웃 시
+ * 비공개 전화번호·기기ID가 브라우저 저장소나 메모리에 남지 않도록 지운다.
+ */
+export function stripAdminPrivateFields(members: Member[]): Member[] {
+  return members.map((member) => ({
+    ...member,
+    phone: '',
+    boundDeviceId: undefined,
+    boundDeviceAt: undefined,
+  }));
+}

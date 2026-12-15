@@ -66,7 +66,7 @@ import type { RemoteBackend, RemoteSnapshot } from './backend/types';
 import { normalizeAppConfig } from './configNormalize';
 import { SupabaseBackend, type SupabaseConfig } from './backend/supabaseBackend';
 import { extractIssuedToken, getAdminToken, setAdminToken, type AdminTier } from './adminSession';
-import { mergeAdminPrivateFields } from './adminMembersPrivate';
+import { mergeAdminPrivateFields, stripAdminPrivateFields } from './adminMembersPrivate';
 import {
   memberLogin as callMemberLogin,
   memberClaimPin as callMemberClaimPin,
@@ -283,7 +283,7 @@ export class SheetsService {
     comments?: ScheduleCommentEvent[];
   }): void {
     this.members = data.members ? [...data.members] : JSON.parse(JSON.stringify(INITIAL_MEMBERS));
-    saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+    this.persistMembersCache();
 
     this.locations = data.locations ? [...data.locations] : JSON.parse(JSON.stringify(INITIAL_LOCATION_PRESETS));
     saveToStorage(STORAGE_KEYS.LOCATIONS, this.locations);
@@ -1103,7 +1103,7 @@ export class SheetsService {
         memberStatus: '정단원',
         note: '',
       });
-      saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+      this.persistMembersCache();
     }
 
     if (!this.logs.some((existing) => existing.id === log.id)) {
@@ -1132,7 +1132,7 @@ export class SheetsService {
         memberStatus: '정단원',
         note: '',
       });
-      saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+      this.persistMembersCache();
     }
 
     const existingIndex = this.rsvpVotes.findIndex(
@@ -1312,7 +1312,7 @@ export class SheetsService {
     } else {
       this.members.push(member);
     }
-    saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+    this.persistMembersCache();
   }
 
   public async updateMember(
@@ -1384,7 +1384,7 @@ export class SheetsService {
       ...updates,
       ...(currentHistory.length > 0 ? { statusHistory: currentHistory } : {}),
     };
-    saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+    this.persistMembersCache();
 
     if (this.isBackendActive()) {
       this.syncInBackground('UPDATE_MEMBER', {
@@ -1418,7 +1418,7 @@ export class SheetsService {
       }
     } else {
       this.members = this.members.filter((m) => m.id !== memberId);
-      saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+      this.persistMembersCache();
 
       if (this.isBackendActive()) {
         this.syncInBackground('DELETE_MEMBER', { id: memberId });
@@ -1441,7 +1441,7 @@ export class SheetsService {
       boundDeviceAt: undefined,
     };
     this.members[this.members.findIndex((m) => m.id === memberId)] = updated;
-    saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+    this.persistMembersCache();
     return updated;
   }
 
@@ -1557,7 +1557,7 @@ export class SheetsService {
       canonical.phoneLast4 = secondaryLast4;
     }
 
-    saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+    this.persistMembersCache();
 
     return { affectedLogsCount, affectedRsvpCount };
   }
@@ -1825,7 +1825,11 @@ export class SheetsService {
       throw new Error(`${label} 세션을 발급받지 못했습니다. 서버 보안 업데이트가 적용됐는지 확인해 주세요.`);
     }
     setAdminToken(tier, issued.token);
-    void this.overlayAdminPrivateMembers();
+    try {
+      await this.overlayAdminPrivateMembers();
+    } catch (err) {
+      console.warn('[SheetsService] overlayAdminPrivateMembers after login failed:', err);
+    }
   }
 
   /** 관리자 화면은 서버 발급 토큰이 필요하다. */
@@ -1841,6 +1845,15 @@ export class SheetsService {
       void this.backend.callAction('ADMIN_LOGOUT', { token }).catch((err) => {
         console.warn('[SheetsService] Admin logout request failed:', err);
       });
+    }
+    if (
+      this.config.memberAuthEnforced === 'true' &&
+      !getAdminToken('admin') &&
+      !getAdminToken('super')
+    ) {
+      this.members = stripAdminPrivateFields(this.members);
+      this.persistMembersCache();
+      this.setSyncState({ ...this.syncState });
     }
   }
 
@@ -2108,6 +2121,15 @@ export class SheetsService {
     this.setSyncState({ ...this.syncState });
   }
 
+  /** localStorage 단원 캐시 저장: 스위치가 켜져 있으면 비공개 phone·boundDeviceId는 절대 저장하지 않는다. */
+  private persistMembersCache(): void {
+    const toStore =
+      this.config.memberAuthEnforced === 'true'
+        ? stripAdminPrivateFields(this.members)
+        : this.members;
+    saveToStorage(STORAGE_KEYS.MEMBERS, toStore);
+  }
+
   private async requestRemoteSnapshot(): Promise<RemoteSnapshot> {
     return this.backend.requestSnapshot();
   }
@@ -2133,7 +2155,7 @@ export class SheetsService {
   private applyRemoteSnapshot(data: RemoteSnapshot): { success: boolean; message: string; count?: { members: number; schedules: number; logs: number; locations?: number; programCards?: number } } {
     if (Array.isArray(data.members)) {
       this.members = parseRemoteMembers(data.members, data.memberHistory);
-      saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+      this.persistMembersCache();
     }
     if (Array.isArray(data.schedules)) {
       this.schedules = parseRemoteSchedules(data.schedules);
@@ -2465,7 +2487,7 @@ export class SheetsService {
       const initialLen = this.members.length;
       this.members = this.members.filter((m) => m.id !== target.id);
       if (this.members.length !== initialLen) {
-        saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+        this.persistMembersCache();
         this.notifySyncListeners();
       }
     } else if (action === 'INSERT' || action === 'UPDATE') {
@@ -2476,7 +2498,7 @@ export class SheetsService {
       } else {
         this.members.push(rawRecord);
       }
-      saveToStorage(STORAGE_KEYS.MEMBERS, this.members);
+      this.persistMembersCache();
       this.notifySyncListeners();
     }
   }
