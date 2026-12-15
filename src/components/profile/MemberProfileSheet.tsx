@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   clearMemberSessionToken,
   getBoundDeviceProfile,
@@ -6,49 +6,98 @@ import {
   setMemberSessionToken,
   updateBoundDeviceProfile,
 } from '../../services/auth';
+import type { MemberUpdateProfilePayload } from '../../services/memberAuth';
 import { sheetsService } from '../../services/sheets';
+import { useSheetTransition } from '../../hooks/useSheetTransition';
 import type { BoundDeviceProfile, Member } from '../../types/rollbook';
 import { formatPhoneNumber } from '../../utils/memberPhone';
-import { MemberClaimPinForm } from '../auth/MemberClaimPinForm';
 import { MemberPinLoginForm } from '../auth/MemberPinLoginForm';
-import { PinKeypad } from '../auth/PinKeypad';
+import { GenderToggle } from '../common/GenderToggle';
+import { PinChangeWizard } from './PinChangeWizard';
 import '../../styles/v3/memberAuth.css';
+import '../../styles/v3/authScreens.css';
+import '../../styles/v3/profileSheet.css';
 
 export interface MemberProfileSheetProps {
   member: Member;
   onClose: () => void;
   onProfileUpdated: (profile: BoundDeviceProfile) => void;
+  onOpenPinSetup?: () => void;
 }
+
+type PhoneLoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
 export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
   member,
   onClose,
   onProfileUpdated,
+  onOpenPinSetup,
 }) => {
+  const { phaseClass, requestClose } = useSheetTransition(onClose);
   const [sessionToken, setSessionToken] = useState<string | null>(() => getMemberSessionToken());
   const [pinJustClaimed, setPinJustClaimed] = useState(false);
-  const [forceClaimReset, setForceClaimReset] = useState(false);
 
   const isPinUnset =
-    !pinJustClaimed &&
-    (forceClaimReset || member.hasPin === false || member.pinMustReset === true);
+    !pinJustClaimed && (member.hasPin === false || member.pinMustReset === true);
   const canEdit = !isPinUnset && Boolean(sessionToken);
 
-  // Editable fields (locked when !canEdit)
+  const initialNameRef = useRef(member.name.trim());
+  const initialGenderRef = useRef((member.gender || '').trim());
+  const initialJoinedAtRef = useRef((member.joinedAt || '').slice(0, 10));
+  const initialPhoneRef = useRef(member.phone ? formatPhoneNumber(member.phone) : '');
+
   const [name, setName] = useState(member.name);
   const [phone, setPhone] = useState(member.phone ? formatPhoneNumber(member.phone) : '');
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [phoneLoadState, setPhoneLoadState] = useState<PhoneLoadState>('idle');
   const [gender, setGender] = useState(member.gender || '');
+  const [genderTouched, setGenderTouched] = useState(false);
   const [joinedAt, setJoinedAt] = useState((member.joinedAt || '').slice(0, 10));
 
-  // Optional PIN change section
   const [showPinChange, setShowPinChange] = useState(false);
-  const [currentPin, setCurrentPin] = useState('');
-  const [newPin, setNewPin] = useState('');
-  const [confirmNewPin, setConfirmNewPin] = useState('');
-
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  const phoneTouchedRef = useRef(false);
+
+  // R14-1, R14-2: 세션 토큰이 있으면 열릴 때 memberSessionCheck로 본인 phone을 받아 채운다(저장소·members 미저장).
+  useEffect(() => {
+    if (!canEdit || !sessionToken) return;
+    let cancelled = false;
+    setPhoneLoadState('loading');
+
+    void sheetsService
+      .memberSessionCheck(sessionToken)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.success || !res.valid) {
+          if (res.code === 'MEMBER_AUTH_REQUIRED') {
+            clearMemberSessionToken();
+            setSessionToken(null);
+            setPhoneLoadState('idle');
+            return;
+          }
+          setPhoneLoadState('error');
+          return;
+        }
+        const fetchedPhone = res.member?.phone ? formatPhoneNumber(res.member.phone) : '';
+        initialPhoneRef.current = fetchedPhone;
+        if (!phoneTouchedRef.current && fetchedPhone) {
+          setPhone(fetchedPhone);
+        }
+        setPhoneLoadState('loaded');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPhoneLoadState('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canEdit, sessionToken]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +112,7 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
     }
 
     const phoneDigits = phone.replace(/\D/g, '');
-    if (phone.trim() && (phoneDigits.length < 10 || phoneDigits.length > 11)) {
+    if (phoneTouched && phone.trim() && (phoneDigits.length < 10 || phoneDigits.length > 11)) {
       setErrorMsg('연락처는 10~11자리 휴대폰 번호로 입력해 주세요.');
       return;
     }
@@ -73,42 +122,43 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
       return;
     }
 
-    if (showPinChange) {
-      if (!/^\d{6}$/.test(currentPin)) {
-        setErrorMsg('현재 6자리 PIN을 입력해 주세요.');
-        return;
+    // R14-2, R14-3: 바뀐 칸만 전송. 번호 로딩 중/실패/빈칸이면 phone 키 미전송. 성별 미변경이면 gender 키 미전송.
+    const payload: MemberUpdateProfilePayload = { memberToken: sessionToken };
+    let changedCount = 0;
+
+    if (trimmedName !== initialNameRef.current) {
+      payload.name = trimmedName;
+      changedCount += 1;
+    }
+    if (phoneTouched && phoneDigits.length >= 10) {
+      const formatted = formatPhoneNumber(phoneDigits);
+      if (formatted !== initialPhoneRef.current) {
+        payload.phone = formatted;
+        changedCount += 1;
       }
-      if (!/^\d{6}$/.test(newPin)) {
-        setErrorMsg('새 6자리 PIN을 입력해 주세요.');
-        return;
-      }
-      if (newPin !== confirmNewPin) {
-        setErrorMsg('새 PIN 확인이 일치하지 않습니다.');
-        return;
-      }
+    }
+    if (genderTouched && gender.trim() !== initialGenderRef.current) {
+      payload.gender = gender.trim();
+      changedCount += 1;
+    }
+    if (joinedAt.trim() && joinedAt.trim() !== initialJoinedAtRef.current) {
+      payload.joinedAt = joinedAt.trim();
+      changedCount += 1;
+    }
+
+    if (changedCount === 0) {
+      setSuccessMsg('변경된 내용이 없습니다.');
+      return;
     }
 
     setIsSaving(true);
     try {
-      const res = await sheetsService.memberUpdateProfile({
-        memberToken: sessionToken,
-        name: trimmedName,
-        ...(phoneDigits.length >= 10 ? { phone: formatPhoneNumber(phoneDigits) } : {}),
-        gender: gender.trim(),
-        ...(joinedAt.trim() ? { joinedAt: joinedAt.trim() } : {}),
-        ...(showPinChange ? { currentPin, newPin } : {}),
-      });
+      const res = await sheetsService.memberUpdateProfile(payload);
 
       if (!res.success) {
         if (res.code === 'MEMBER_AUTH_REQUIRED') {
           clearMemberSessionToken();
           setSessionToken(null);
-        }
-        if (res.code === 'PIN_TOO_WEAK') {
-          setNewPin('');
-          setConfirmNewPin('');
-          setErrorMsg(res.message || 'PIN을 다시 입력해 주세요.');
-          return;
         }
         setErrorMsg(res.message || '개인정보 저장에 실패했습니다.');
         return;
@@ -119,9 +169,18 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
         setSessionToken(res.token);
       }
 
+      if (payload.name) initialNameRef.current = payload.name;
+      if (payload.phone) initialPhoneRef.current = payload.phone;
+      if (payload.gender !== undefined) initialGenderRef.current = payload.gender;
+      if (payload.joinedAt) initialJoinedAtRef.current = payload.joinedAt;
+      setPhoneTouched(false);
+      phoneTouchedRef.current = false;
+      setGenderTouched(false);
+
       const nextName = res.member?.name || trimmedName;
       const nextLast4 =
-        res.member?.phoneLast4 || (phoneDigits.length >= 4 ? phoneDigits.slice(-4) : member.phoneLast4);
+        res.member?.phoneLast4 ||
+        (phoneDigits.length >= 4 ? phoneDigits.slice(-4) : member.phoneLast4);
 
       const updatedProfile =
         updateBoundDeviceProfile({
@@ -134,13 +193,6 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
 
       if (updatedProfile) {
         onProfileUpdated(updatedProfile);
-      }
-
-      if (showPinChange) {
-        setShowPinChange(false);
-        setCurrentPin('');
-        setNewPin('');
-        setConfirmNewPin('');
       }
       setSuccessMsg('개인정보가 저장되었습니다.');
     } finally {
@@ -157,17 +209,24 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
     onProfileUpdated(profile);
   };
 
+  const phonePlaceholder =
+    phoneLoadState === 'loading'
+      ? '불러오는 중…'
+      : member.phoneLast4
+        ? `현재 뒷자리 ${member.phoneLast4} (변경 시 전체 번호 입력)`
+        : '010-0000-0000';
+
   return (
     <div
-      className="profile-sheet-overlay"
+      className={`mc-sheet-backdrop ${phaseClass}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="member-profile-sheet-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
-      <div className="profile-sheet-content">
+      <div className="mc-sheet-panel">
         <div className="profile-sheet-header">
           <h2 id="member-profile-sheet-title" className="profile-sheet-title">
             개인정보 관리하기
@@ -175,183 +234,184 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
           <button
             type="button"
             className="profile-sheet-close-btn"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="닫기"
           >
             ×
           </button>
         </div>
 
-        <div className="ma-stack">
-          {isPinUnset && (
-            <div className="ma-alert ma-alert-warning" role="status">
-              보안을 위해 PIN을 먼저 설정해 주세요. PIN 설정을 완료하면 이름·연락처·성별·입단일자를
-              수정할 수 있습니다.
-            </div>
-          )}
+        {showPinChange && sessionToken ? (
+          <PinChangeWizard
+            memberToken={sessionToken}
+            onBack={() => setShowPinChange(false)}
+            onTokenUpdated={(nextToken) => setSessionToken(nextToken)}
+            onPinLocked={(msg) => {
+              setShowPinChange(false);
+              setErrorMsg(msg);
+            }}
+            onSessionExpired={(msg) => {
+              clearMemberSessionToken();
+              setSessionToken(null);
+              setShowPinChange(false);
+              setErrorMsg(msg);
+            }}
+          />
+        ) : (
+          <div className="ma-stack">
+            {isPinUnset && (
+              <div className="ma-alert ma-alert-warning" role="status">
+                보안을 위해 PIN을 먼저 설정해 주세요. PIN 설정을 완료하면 이름·연락처·성별·입단일자를
+                수정할 수 있습니다.
+              </div>
+            )}
 
-          {!isPinUnset && !sessionToken && (
-            <div className="ma-alert ma-alert-info" role="status">
-              개인정보 수정을 위해 PIN 로그인이 필요합니다.
-            </div>
-          )}
+            {!isPinUnset && !sessionToken && (
+              <div className="ma-alert ma-alert-info" role="status">
+                개인정보 수정을 위해 PIN 로그인이 필요합니다.
+              </div>
+            )}
 
-          {errorMsg && (
-            <div className="ma-alert ma-alert-error" role="alert">
-              {errorMsg}
-            </div>
-          )}
+            {errorMsg && (
+              <div className="ma-alert ma-alert-error" role="alert">
+                {errorMsg}
+              </div>
+            )}
 
-          {successMsg && (
-            <div className="ma-alert ma-alert-success" role="status">
-              {successMsg}
-            </div>
-          )}
+            {successMsg && (
+              <div className="ma-alert ma-alert-success" role="status">
+                {successMsg}
+              </div>
+            )}
 
-          <form className="ma-stack" onSubmit={handleSave}>
-            <div className="ma-field">
-              <label className="ma-label" htmlFor="profile-edit-name">
-                <span>이름</span>
-                {!canEdit && <span className="ma-label-badge">잠금</span>}
-              </label>
-              <input
-                id="profile-edit-name"
-                type="text"
-                className="ma-input"
-                value={name}
-                disabled={!canEdit || isSaving}
-                readOnly={!canEdit}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
+            <form className="ma-stack" onSubmit={handleSave}>
+              <div className="profile-sheet-pair-row">
+                <div className="ma-field">
+                  <label className="ma-label" htmlFor="profile-edit-name">
+                    <span>이름</span>
+                    {!canEdit && <span className="ma-label-badge">잠금</span>}
+                  </label>
+                  <input
+                    id="profile-edit-name"
+                    type="text"
+                    className="ma-input"
+                    value={name}
+                    disabled={!canEdit || isSaving}
+                    readOnly={!canEdit}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
 
-            <div className="ma-field">
-              <label className="ma-label" htmlFor="profile-edit-phone">
-                <span>연락처</span>
-                {!canEdit && <span className="ma-label-badge">잠금</span>}
-              </label>
-              <input
-                id="profile-edit-phone"
-                type="tel"
-                inputMode="tel"
-                className="ma-input"
-                placeholder={
-                  member.phoneLast4 ? `현재 뒷자리 ${member.phoneLast4} (변경 시 전체 번호 입력)` : '010-0000-0000'
-                }
-                value={phone}
-                maxLength={13}
-                disabled={!canEdit || isSaving}
-                readOnly={!canEdit}
-                onChange={(e) => setPhone(formatPhoneNumber(e.target.value))}
-              />
-            </div>
+                <div className="ma-field">
+                  <span className="ma-label">
+                    <span>성별</span>
+                    {!canEdit && <span className="ma-label-badge">잠금</span>}
+                  </span>
+                  <GenderToggle
+                    value={gender}
+                    disabled={!canEdit || isSaving}
+                    onChange={(next) => {
+                      setGender(next);
+                      setGenderTouched(true);
+                    }}
+                  />
+                </div>
+              </div>
 
-            <div className="ma-field">
-              <label className="ma-label" htmlFor="profile-edit-gender">
-                <span>성별</span>
-                {!canEdit && <span className="ma-label-badge">잠금</span>}
-              </label>
-              <input
-                id="profile-edit-gender"
-                type="text"
-                className="ma-input"
-                placeholder="예: 여성, 남성 또는 자유 입력"
-                value={gender}
-                disabled={!canEdit || isSaving}
-                readOnly={!canEdit}
-                onChange={(e) => setGender(e.target.value)}
-              />
-            </div>
+              <div className="ma-field">
+                <label className="ma-label" htmlFor="profile-edit-phone">
+                  <span>연락처</span>
+                  {!canEdit && <span className="ma-label-badge">잠금</span>}
+                </label>
+                <input
+                  id="profile-edit-phone"
+                  type="tel"
+                  inputMode="tel"
+                  className="ma-input"
+                  placeholder={phonePlaceholder}
+                  value={phone}
+                  maxLength={13}
+                  disabled={!canEdit || isSaving}
+                  readOnly={!canEdit}
+                  onChange={(e) => {
+                    setPhone(formatPhoneNumber(e.target.value));
+                    setPhoneTouched(true);
+                    phoneTouchedRef.current = true;
+                  }}
+                />
+                {phoneLoadState === 'error' && !phoneTouched && (
+                  <p className="profile-sheet-phone-hint" role="status">
+                    연락처를 불러오지 못했습니다.
+                  </p>
+                )}
+              </div>
 
-            <div className="ma-field">
-              <label className="ma-label" htmlFor="profile-edit-joined-at">
-                <span>입단일자</span>
-                {!canEdit && <span className="ma-label-badge">잠금</span>}
-              </label>
-              <input
-                id="profile-edit-joined-at"
-                type="date"
-                className="ma-input"
-                value={joinedAt}
-                disabled={!canEdit || isSaving}
-                readOnly={!canEdit}
-                onChange={(e) => setJoinedAt(e.target.value)}
-              />
-            </div>
+              <div className="ma-field">
+                <label className="ma-label" htmlFor="profile-edit-joined-at">
+                  <span>입단일자</span>
+                  {!canEdit && <span className="ma-label-badge">잠금</span>}
+                </label>
+                <input
+                  id="profile-edit-joined-at"
+                  type="date"
+                  className="ma-input"
+                  value={joinedAt}
+                  disabled={!canEdit || isSaving}
+                  readOnly={!canEdit}
+                  onChange={(e) => setJoinedAt(e.target.value)}
+                />
+              </div>
 
-            {canEdit && (
-              <>
+              {canEdit && (
+                <>
+                  <button type="submit" className="ma-btn ma-btn-primary" disabled={isSaving}>
+                    {isSaving ? '저장 중...' : '저장'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ma-btn ma-btn-secondary"
+                    disabled={isSaving}
+                    onClick={() => {
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                      setShowPinChange(true);
+                    }}
+                  >
+                    PIN 변경
+                  </button>
+                </>
+              )}
+            </form>
+
+            {isPinUnset && (
+              <div className="ma-list-card">
+                <p className="ma-help">
+                  PIN 설정을 완료하면 이름·연락처·성별·입단일자를 수정할 수 있습니다.
+                </p>
                 <button
                   type="button"
-                  className="ma-btn ma-btn-secondary"
+                  className="ma-btn ma-btn-primary"
                   onClick={() => {
-                    setShowPinChange((v) => !v);
-                    setCurrentPin('');
-                    setNewPin('');
-                    setConfirmNewPin('');
-                    setErrorMsg('');
+                    onClose();
+                    onOpenPinSetup?.();
                   }}
                 >
-                  {showPinChange ? 'PIN 변경 접기' : 'PIN 변경하기'}
+                  PIN 만들기
                 </button>
-
-                {showPinChange && (
-                  <div className="ma-list-card">
-                    <PinKeypad
-                      value={currentPin}
-                      onChange={setCurrentPin}
-                      label="현재 6자리 PIN"
-                      inputId="profile-current-pin"
-                      disabled={isSaving}
-                    />
-                    <PinKeypad
-                      value={newPin}
-                      onChange={setNewPin}
-                      label="새 6자리 PIN"
-                      inputId="profile-new-pin"
-                      disabled={isSaving}
-                    />
-                    <PinKeypad
-                      value={confirmNewPin}
-                      onChange={setConfirmNewPin}
-                      label="새 6자리 PIN 확인"
-                      inputId="profile-confirm-new-pin"
-                      disabled={isSaving}
-                    />
-                  </div>
-                )}
-
-                <button type="submit" className="ma-btn ma-btn-primary" disabled={isSaving}>
-                  {isSaving ? '저장 중...' : '변경사항 저장'}
-                </button>
-              </>
+              </div>
             )}
-          </form>
 
-          {isPinUnset && (
-            <div className="ma-list-card">
-              <MemberClaimPinForm
-                initialName={member.name}
-                initialPhone={member.phone || ''}
-                readOnlyName={true}
-                requireClaimCode={forceClaimReset || member.pinMustReset === true}
-                onSuccess={handleAuthCompleted}
-              />
-            </div>
-          )}
-
-          {!isPinUnset && !sessionToken && (
-            <div className="ma-list-card">
-              <MemberPinLoginForm
-                initialName={member.name}
-                initialPhone={member.phone || ''}
-                readOnlyIdentity={true}
-                onSuccess={handleAuthCompleted}
-                onSwitchToClaim={() => setForceClaimReset(true)}
-              />
-            </div>
-          )}
-        </div>
+            {!isPinUnset && !sessionToken && (
+              <div className="ma-list-card">
+                <MemberPinLoginForm
+                  initialName={member.name}
+                  readOnlyIdentity={true}
+                  onSuccess={handleAuthCompleted}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   changeInput,
+  clickEl,
   collectByTag,
   getTextContent,
   mountMockDom,
@@ -18,7 +19,7 @@ import { sheetsService } from '../../services/sheets';
 import type { Member } from '../../types/rollbook';
 import { MemberProfileSheet } from './MemberProfileSheet';
 
-describe('MemberProfileSheet', () => {
+describe('MemberProfileSheet (Plan 26c T4 / R14, R16, R19)', () => {
   let mounted: MountedTestRoot;
 
   const baseMember: Member = {
@@ -47,7 +48,7 @@ describe('MemberProfileSheet', () => {
     clearDeviceProfile();
   });
 
-  it('locks name, phone, gender, and joinedAt fields when member.hasPin is false', () => {
+  it('locks name, phone, gender toggle, and joinedAt fields when member.hasPin is false', () => {
     act(() => {
       mounted.root.render(
         <MemberProfileSheet
@@ -61,13 +62,7 @@ describe('MemberProfileSheet', () => {
     const text = getTextContent(mounted.container);
     expect(text).toContain('보안을 위해 PIN을 먼저 설정해 주세요');
 
-    const ids = [
-      'profile-edit-name',
-      'profile-edit-phone',
-      'profile-edit-gender',
-      'profile-edit-joined-at',
-    ];
-    for (const id of ids) {
+    for (const id of ['profile-edit-name', 'profile-edit-phone', 'profile-edit-joined-at']) {
       const input = collectByTag(mounted.container, 'input').find(
         (el) => el.getAttribute('id') === id
       );
@@ -75,16 +70,39 @@ describe('MemberProfileSheet', () => {
       expect(input?.disabled).toBe(true);
     }
 
-    const saveBtn = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('변경사항 저장')
+    const genderBtns = collectByTag(mounted.container, 'button').filter((b) =>
+      ['남자', '여자'].includes(getTextContent(b).trim())
+    );
+    expect(genderBtns).toHaveLength(2);
+    expect(genderBtns.every((b) => b.disabled)).toBe(true);
+
+    const saveBtn = collectByTag(mounted.container, 'button').find(
+      (b) => getTextContent(b).trim() === '저장'
     );
     expect(saveBtn).toBeUndefined();
   });
 
-  it('allows editing and saves profile with token refresh and member list reload when PIN is set and token exists', async () => {
+  it('R14-1 & R14-3: loads phone via memberSessionCheck without persisting to storage/members, and sends only changed fields (omitting untouched gender)', async () => {
     bindDeviceProfile('mem_1', '김단원', '소프라노', '5678');
     setMemberSessionToken('tok_valid_session_abc');
 
+    vi.spyOn(sheetsService, 'memberSessionCheck').mockResolvedValue({
+      success: true,
+      valid: true,
+      member: {
+        id: 'mem_1',
+        name: '김단원',
+        part: '소프라노',
+        phone: '010-5555-1111',
+        phoneLast4: '1111',
+        gender: '여성',
+        joinedAt: '2026-01-15',
+        memberStatus: '정단원',
+        hasPin: true,
+        pinMustReset: false,
+        privacyAgreedAt: '2026-12-13 16:00:00',
+      },
+    });
     const updateSpy = vi.spyOn(sheetsService, 'memberUpdateProfile').mockResolvedValue({
       success: true,
       token: 'tok_rotated_xyz',
@@ -92,9 +110,9 @@ describe('MemberProfileSheet', () => {
         id: 'mem_1',
         name: '김새이름',
         part: '소프라노',
-        phoneLast4: '9999',
+        phoneLast4: '1111',
         gender: '여성',
-        joinedAt: '2025-09-01',
+        joinedAt: '2026-01-15',
         memberStatus: '정단원',
         hasPin: true,
         pinMustReset: false,
@@ -105,64 +123,66 @@ describe('MemberProfileSheet', () => {
     const getMembersSpy = vi.spyOn(sheetsService, 'getMembers').mockReturnValue([]);
     const onProfileUpdated = vi.fn();
 
-    act(() => {
+    await act(async () => {
       mounted.root.render(
         <MemberProfileSheet
-          member={{ ...baseMember, hasPin: true }}
+          member={{ ...baseMember, phone: '', hasPin: true }}
           onClose={vi.fn()}
           onProfileUpdated={onProfileUpdated}
         />
       );
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     const findInput = (id: string) =>
       collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === id)!;
 
-    expect(findInput('profile-edit-name').disabled).toBe(false);
-    expect(findInput('profile-edit-phone').disabled).toBe(false);
-    expect(findInput('profile-edit-gender').disabled).toBe(false);
-    expect(findInput('profile-edit-joined-at').disabled).toBe(false);
+    // R14-1: phone filled from memberSessionCheck, NOT saved to localStorage
+    expect(findInput('profile-edit-phone').value).toBe('010-5555-1111');
+    expect(JSON.stringify(getBoundDeviceProfile())).not.toContain('010-5555-1111');
 
+    // Change only name -> R14-3: payload must contain ONLY { memberToken, name } (no gender, no phone, no joinedAt)
     act(() => {
       changeInput(findInput('profile-edit-name'), '김새이름');
-      changeInput(findInput('profile-edit-phone'), '01022229999');
-      changeInput(findInput('profile-edit-joined-at'), '2025-09-01');
     });
 
-    const form = collectByTag(mounted.container, 'form')[0];
     await act(async () => {
-      submitForm(form);
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
 
     expect(updateSpy).toHaveBeenCalledWith({
       memberToken: 'tok_valid_session_abc',
       name: '김새이름',
-      phone: '010-2222-9999',
-      gender: '여성',
-      joinedAt: '2025-09-01',
     });
+    const sent = updateSpy.mock.calls[0][0] as unknown as Record<string, unknown>;
+    expect('gender' in sent).toBe(false);
+    expect('phone' in sent).toBe(false);
+    expect('joinedAt' in sent).toBe(false);
     expect(refreshSpy).toHaveBeenCalledWith({ force: true });
     expect(getMembersSpy).toHaveBeenCalledWith(true);
     expect(onProfileUpdated).toHaveBeenCalledTimes(1);
-    expect(getBoundDeviceProfile()?.name).toBe('김새이름');
-    expect(getBoundDeviceProfile()?.phoneLast4).toBe('9999');
     expect(getBoundDeviceProfile()?.sessionToken).toBe('tok_rotated_xyz');
   });
 
-  it('R1-6: starts with blank phone when snapshot masks phone and omits phone key when untouched', async () => {
+  it('R14-2: shows loading and error hints for phone fetch and never sends blank phone on save', async () => {
     bindDeviceProfile('mem_1', '김단원', '소프라노', '5678');
     setMemberSessionToken('tok_valid_session_abc');
 
+    let resolveCheck!: (val: { success: boolean; valid: boolean }) => void;
+    vi.spyOn(sheetsService, 'memberSessionCheck').mockImplementation(
+      () => new Promise((r) => { resolveCheck = r; })
+    );
     const updateSpy = vi.spyOn(sheetsService, 'memberUpdateProfile').mockResolvedValue({
       success: true,
       member: {
         id: 'mem_1',
-        name: '김단원',
+        name: '김수정',
         part: '소프라노',
         phoneLast4: '5678',
         gender: '여성',
-        joinedAt: '2025-03-01',
+        joinedAt: '2026-01-15',
         memberStatus: '정단원',
         hasPin: true,
         pinMustReset: false,
@@ -185,38 +205,55 @@ describe('MemberProfileSheet', () => {
     const phoneInput = collectByTag(mounted.container, 'input').find(
       (el) => el.getAttribute('id') === 'profile-edit-phone'
     )!;
-    expect(phoneInput.value).toBe('');
+    expect(phoneInput.getAttribute('placeholder')).toBe('불러오는 중…');
 
-    const form = collectByTag(mounted.container, 'form')[0];
     await act(async () => {
-      submitForm(form);
+      resolveCheck({ success: false, valid: false });
       await Promise.resolve();
     });
 
-    expect(updateSpy).toHaveBeenCalledTimes(1);
-    const sentPayload = updateSpy.mock.calls[0][0] as unknown as Record<string, unknown>;
-    expect('phone' in sentPayload).toBe(false);
+    expect(getTextContent(mounted.container)).toContain('연락처를 불러오지 못했습니다.');
+
+    // Save name change while phone fetch failed -> phone key must NOT be sent
+    const nameInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'profile-edit-name'
+    )!;
+    act(() => changeInput(nameInput, '김수정'));
+    await act(async () => {
+      submitForm(collectByTag(mounted.container, 'form')[0]);
+      await Promise.resolve();
+    });
+
+    expect(updateSpy).toHaveBeenCalledWith({
+      memberToken: 'tok_valid_session_abc',
+      name: '김수정',
+    });
   });
 
-  it('R1-6(claim & login): passes blank initialPhone to embedded claim and login forms when snapshot masks phone', () => {
+  it('R19-1 & R16-1: opens PinSetupSheet when PIN unset, shows name+PIN login without phone when PIN set without token, and closes once via transition', () => {
+    const onClose = vi.fn();
+    const onOpenPinSetup = vi.fn();
+
     act(() => {
       mounted.root.render(
         <MemberProfileSheet
           member={{ ...baseMember, phone: '', hasPin: false }}
-          onClose={vi.fn()}
+          onClose={onClose}
           onProfileUpdated={vi.fn()}
+          onOpenPinSetup={onOpenPinSetup}
         />
       );
     });
 
-    const claimPhoneInput = collectByTag(mounted.container, 'input').find(
-      (el) => el.getAttribute('id') === 'claim-pin-phone'
+    const makePinBtn = collectByTag(mounted.container, 'button').find((b) =>
+      getTextContent(b).includes('PIN 만들기')
     )!;
-    expect(claimPhoneInput).toBeDefined();
-    expect(claimPhoneInput.value).toBe('');
-    expect(claimPhoneInput.readOnly).toBe(false);
+    expect(makePinBtn).toBeDefined();
+    act(() => clickEl(makePinBtn));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenPinSetup).toHaveBeenCalledTimes(1);
 
-    // PIN은 설정돼 있지만 세션 토큰이 없을 때 embedded MemberPinLoginForm도 빈칸·입력 가능
+    // PIN set without session token -> embedded MemberPinLoginForm without phone input
     act(() => {
       mounted.root.render(
         <MemberProfileSheet
@@ -227,11 +264,13 @@ describe('MemberProfileSheet', () => {
       );
     });
 
-    const loginPhoneInput = collectByTag(mounted.container, 'input').find(
-      (el) => el.getAttribute('id') === 'pin-login-phone'
+    const loginNameInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'pin-login-name'
     )!;
-    expect(loginPhoneInput).toBeDefined();
-    expect(loginPhoneInput.value).toBe('');
-    expect(loginPhoneInput.readOnly).toBe(false);
+    expect(loginNameInput.value).toBe('김단원');
+    expect(loginNameInput.readOnly).toBe(true);
+    expect(
+      collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === 'pin-login-phone')
+    ).toBeUndefined();
   });
 });

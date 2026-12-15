@@ -98,7 +98,7 @@ describe('MemberInviteSignupForm', () => {
 
     // Step 3: submit button must be disabled before privacy checkbox is checked
     const submitBtnBefore = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('가입 완료')
+      getTextContent(b).trim() === '회원가입'
     )!;
     expect(submitBtnBefore.disabled).toBe(true);
 
@@ -108,7 +108,7 @@ describe('MemberInviteSignupForm', () => {
     act(() => toggleCheckbox(checkbox, true));
 
     const submitBtnAfter = collectByTag(mounted.container, 'button').find((b) =>
-      getTextContent(b).includes('가입 완료')
+      getTextContent(b).trim() === '회원가입'
     )!;
     expect(submitBtnAfter.disabled).toBe(false);
 
@@ -130,18 +130,15 @@ describe('MemberInviteSignupForm', () => {
     expect(getBoundDeviceProfile()?.sessionToken).toBe('tok_new_member_123456');
   });
 
-  it('displays ALREADY_MEMBER notice and offers switch-to-claim button', async () => {
+  it('displays NAME_TAKEN message without switch-to-claim button (R11-1)', async () => {
     vi.spyOn(sheetsService, 'memberSignupWithInvite').mockResolvedValue({
       success: false,
-      code: 'ALREADY_MEMBER',
-      message: '이미 등록된 단원입니다. PIN 설정으로 이동해 주세요.',
+      code: 'NAME_TAKEN',
+      message: '이미 등록된 이름입니다. 기존 단원이면 PIN 만들기를 이용해 주세요.',
     });
-    const onSwitchToClaim = vi.fn();
 
     act(() => {
-      mounted.root.render(
-        <MemberInviteSignupForm onSuccess={vi.fn()} onSwitchToClaim={onSwitchToClaim} />
-      );
+      mounted.root.render(<MemberInviteSignupForm onSuccess={vi.fn()} />);
     });
 
     fillSteps1And2();
@@ -158,16 +155,11 @@ describe('MemberInviteSignupForm', () => {
     });
 
     const fullText = getTextContent(mounted.container);
-    expect(fullText).toContain('이미 등록된 단원입니다');
+    expect(fullText).toContain('이미 등록된 이름입니다');
 
     const switchBtn = collectByTag(mounted.container, 'button').find((b) =>
       getTextContent(b).includes('기존 단원 PIN 만들기로 이동')
     );
-    expect(switchBtn).toBeTruthy();
-    act(() => clickEl(switchBtn!));
-    expect(onSwitchToClaim).toHaveBeenCalledWith({
-      name: '박새봄',
-      phone: '010-9876-5432',
-    });
+    expect(switchBtn).toBeUndefined();
   });
 });

@@ -95,7 +95,7 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
 
     act(() => {
       mounted.root.render(
-        <MemberInviteSignupForm onSuccess={vi.fn()} onSwitchToClaim={vi.fn()} />
+        <MemberInviteSignupForm onSuccess={vi.fn()} />
       );
     });
 
@@ -140,10 +140,14 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
     expect(pinFirstAfter?.value).toBe('');
   });
 
-  it('MemberProfileSheet shows server message and clears newPin/confirmNewPin on PIN_TOO_WEAK', async () => {
+  it('MemberProfileSheet shows server message and clears newPin on PIN_TOO_WEAK via PinChangeWizard', async () => {
     bindDeviceProfile('mem_1', '김단원', '소프라노', '5678');
     setMemberSessionToken('tok_valid_session_abc');
 
+    vi.spyOn(sheetsService, 'memberSessionCheck').mockResolvedValue({
+      success: true,
+      valid: true,
+    });
     vi.spyOn(sheetsService, 'memberUpdateProfile').mockResolvedValue({
       success: false,
       code: 'PIN_TOO_WEAK',
@@ -171,20 +175,20 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
       collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === id)!;
 
     act(() => {
-      changeInput(findInput('profile-current-pin'), '135790');
-      changeInput(findInput('profile-new-pin'), '123456');
-      changeInput(findInput('profile-confirm-new-pin'), '123456');
+      changeInput(findInput('pin-change-current'), '135790');
     });
-
+    act(() => {
+      changeInput(findInput('pin-change-new'), '123456');
+    });
     await act(async () => {
-      submitForm(collectByTag(mounted.container, 'form')[0]);
+      changeInput(findInput('pin-change-confirm'), '123456');
       await Promise.resolve();
     });
 
     expect(getTextContent(mounted.container)).toContain(
       '너무 쉬운 PIN은 사용할 수 없습니다. 다른 번호를 입력해 주세요.'
     );
-    expect(findInput('profile-new-pin').value).toBe('');
-    expect(findInput('profile-confirm-new-pin').value).toBe('');
+    expect(getTextContent(mounted.container)).toContain('2/3');
+    expect(findInput('pin-change-new').value).toBe('');
   });
 });

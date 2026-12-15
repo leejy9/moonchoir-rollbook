@@ -173,11 +173,104 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
       expect(html).not.toMatch(/<input type="tel"[^>]*required/);
     });
 
-    it('전체 번호가 있는 일반 단원에게는 기존 안내 문구를 그대로 보여준다', () => {
+    it('전체 번호가 있는 일반 단원에게는 연락처 하단 안내 문구를 표시하지 않는다 (R17-1)', () => {
       const html = renderToString(<MemberProfileModal {...defaultProps} />);
 
-      expect(html).toContain('전체 휴대폰 번호를 저장합니다');
+      expect(html).not.toContain('전체 휴대폰 번호를 저장합니다');
       expect(html).not.toContain('가 보존됩니다');
+    });
+  });
+
+  describe('Plan 26c T6 (R17-1, R17-2, R17-3)', () => {
+    it('R17-1: renders 50:50 pair rows, full-width status, shortened role labels, and GenderToggle', async () => {
+      const existing = { ...mockMemberDefault, id: 'mem_r171_existing', gender: '여성' };
+      await sheetsService.addMember(existing);
+      const html = renderToString(<MemberProfileModal {...defaultProps} member={existing} />);
+      expect(html).toContain('admin-form-pair-row');
+      expect(html).toContain('modern-field-group full-width');
+      expect(html).toContain('>일반 단원</option>');
+      expect(html).toContain('>관리자·선생님</option>');
+      expect(html).toContain('>객원</option>');
+      expect(html).toContain('남자');
+      expect(html).toContain('여자');
+    });
+
+    it('R17-2: renders read-only PIN and privacyAgreedAt info strip', () => {
+      const htmlSetWithDate = renderToString(
+        <MemberProfileModal
+          {...defaultProps}
+          member={{ ...mockMemberDefault, hasPin: true, privacyAgreedAt: '2026-12-15 10:20:30' }}
+        />
+      );
+      expect(htmlSetWithDate).toContain('PIN 설정됨 · 동의일 2026-12-15');
+
+      const htmlSetNoDate = renderToString(
+        <MemberProfileModal
+          {...defaultProps}
+          member={{ ...mockMemberDefault, hasPin: true, privacyAgreedAt: '' }}
+        />
+      );
+      expect(htmlSetNoDate).toContain('PIN 설정됨');
+      expect(htmlSetNoDate).not.toContain('동의일');
+
+      const htmlUnset = renderToString(
+        <MemberProfileModal
+          {...defaultProps}
+          member={{ ...mockMemberDefault, hasPin: false }}
+        />
+      );
+      expect(htmlUnset).toContain('PIN 미설정');
+    });
+
+    it('R17-1 보완: 기존 단원은 성별 토글이 보이고, 신규 단원 추가 모드에서는 성별이 없고 연락처가 한 줄 전체를 쓴다', async () => {
+      // 기존 단원: 서비스에 등록된 id
+      const existing = { ...mockMemberDefault, id: 'mem_r171_edit', gender: '남성' };
+      await sheetsService.addMember(existing);
+      const editHtml = renderToString(<MemberProfileModal {...defaultProps} member={existing} />);
+      expect(editHtml).toContain('성별');
+      expect(editHtml).toContain('남자');
+      expect(editHtml).toContain('여자');
+      expect(editHtml).not.toContain('is-single');
+
+      // 신규 단원 추가: 서비스에 없는 id(서버 신규 등록 함수는 성별을 저장하지 않는다)
+      const brandNew = { ...mockMemberDefault, id: 'mem_r171_brand_new', name: '', phone: '', phoneLast4: '' };
+      const newHtml = renderToString(<MemberProfileModal {...defaultProps} member={brandNew} />);
+      expect(newHtml).not.toContain('성별');
+      expect(newHtml).not.toContain('남자');
+      expect(newHtml).toContain('admin-form-pair-row is-single');
+      expect(newHtml).toContain('연락처');
+    });
+
+    it('R17-3: sheetsService.updateMember omits gender from UPDATE_MEMBER when updates lacks gender, and includes it when explicitly provided', async () => {
+      const target = sheetsService.getMembers(true).find((m) => m.id === mockMemberDefault.id);
+      if (target) {
+        target.gender = '남성';
+      }
+
+      const syncSpy = vi.spyOn(
+        sheetsService as unknown as { syncInBackground: (action: string, payload: Record<string, unknown>) => void },
+        'syncInBackground'
+      );
+      vi.spyOn(
+        sheetsService as unknown as { isBackendActive: () => boolean },
+        'isBackendActive'
+      ).mockReturnValue(true);
+
+      // 1) 파트만 변경 (updates에 gender 없음) -> UPDATE_MEMBER 요청에 gender 키가 없어야 함
+      await sheetsService.updateMember(mockMemberDefault.id, { part: '베이스' });
+      const callWithoutGender = syncSpy.mock.calls.find(([action]) => action === 'UPDATE_MEMBER');
+      expect(callWithoutGender).toBeDefined();
+      expect('gender' in (callWithoutGender![1] as Record<string, unknown>)).toBe(false);
+
+      syncSpy.mockClear();
+
+      // 2) 성별 명시 변경 (updates에 gender 있음) -> UPDATE_MEMBER 요청에 gender 포함
+      await sheetsService.updateMember(mockMemberDefault.id, { gender: '여성' });
+      const callWithGender = syncSpy.mock.calls.find(([action]) => action === 'UPDATE_MEMBER');
+      expect(callWithGender).toBeDefined();
+      expect((callWithGender![1] as Record<string, unknown>).gender).toBe('여성');
+
+      vi.restoreAllMocks();
     });
   });
 });
