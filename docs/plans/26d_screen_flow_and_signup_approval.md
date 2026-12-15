@@ -88,7 +88,7 @@
 
 ## 4. 화면 규칙
 
-### R1. 전체 화면 단계 이동 (공용)
+### R1. 전체 화면 단계 이동 (공용) — 구현: PR-F(#85)
 - 새 컴포넌트 `src/components/auth/StepScreen.tsx`(+ `src/styles/v3/stepScreen.css`, **index.css에 스타일 추가 금지**). 화면 전체를 덮고(`position:fixed; inset:0`, 안전영역 패딩), 위에 **← 뒤로** 버튼(터치 44px 이상)과 `n / 전체` 표시, 아래 본문, 하단에 큰 주 버튼 영역.
 - 단계가 바뀌면 방향에 따라 본문이 옆으로 이동한다: 앞으로 = 오른쪽에서 들어옴, 뒤로 = 왼쪽에서 들어옴, 220ms. `prefers-reduced-motion`이면 애니메이션 없이 즉시 교체(`useSheetTransition.ts:5`의 `prefersReducedMotion`은 export되지 않은 지역 함수다 — **export로 바꿔 재사용**한다).
 - 호출부는 단계 번호만 바꾸면 되도록 `<StepScreen step={n} total={t} onBack={...} title="...">children</StepScreen>` 형태. 방향은 이전 `step`과 비교해 컴포넌트가 계산한다.
@@ -96,7 +96,7 @@
 - 팝업(`mc-sheet-*`) 모양은 이 흐름에서 쓰지 않는다. `PinSetupSheet`와 `PinChangeWizard`의 이름은 유지해도 되지만 겉모양은 `StepScreen`이다. `useSheetTransition`은 `MemberProfileSheet`(개인정보 관리 시트)에서 계속 쓴다.
 - 파일 400줄 이하(반복 실수 #9). 현재 `PinSetupSheet.tsx`가 366줄이므로 단계별 화면을 별도 파일로 쪼개는 것을 권장.
 
-### R2. PIN 입력칸 (공용)
+### R2. PIN 입력칸 (공용) — 구현: PR-F(#85)
 - 새 컴포넌트 `src/components/auth/PinField.tsx`: `<input type="password" inputMode="numeric" autoComplete="..." maxLength={6} pattern="[0-9]*">` 하나 + 보기/숨기기 토글(44px). 숫자 외 문자는 입력 즉시 제거. `label`·`id`·`autoComplete`(`current-password`/`new-password`)·`disabled`를 props로.
 - 로그인(`MemberPinLoginForm`)의 `PinKeypad`를 `PinField`로 교체. **이름 칸은 `autoComplete="username"`** 으로 해 비밀번호 관리자가 이름+PIN을 저장·채우게 한다.
 - 로그인 버튼은 6자리일 때 활성(현재와 같음). 엔터로 제출.
@@ -179,28 +179,135 @@
 | 일반(비최고) 토큰으로 목록·승인·거절 | `fn_admin_auth_required()` 응답 |
 | `anon`으로 `member_signup_requests` 직접 SELECT | 권한 거부 |
 
-## 6. 티켓
+## 6. 티켓과 담당 (D2·D3는 동시에 진행한다)
 
-| 순서 | 티켓 | 내용 |
+| 단계 | 담당 | 내용 | 상태 |
+|---|---|---|---|
+| 서버 PR-D1 | 개발 에이전트 | §3 마이그레이션 + 검증 스크립트 | **완료**: PR #84 머지(`2b087a0`), 운영 적용·검증 완료 |
+| 공용 부품 PR-F | **리뷰어(Claude)** | `StepScreen`, `PinField`, 서비스 래퍼 4개, `prefersReducedMotion`·`callMemberAuthRpc` export | **PR #85**. D2·D3 시작 전에 머지되어 있어야 한다 |
+| PR-D2 | 개발 에이전트 A | 로그인·가입 신청·PIN 재설정 (**§6-1**) | 동시 진행 |
+| PR-D3 | 개발 에이전트 B | 처음 PIN 설정·PIN 변경·관리자 가입 신청 탭 (**§6-2**) | 동시 진행 |
+
+### 6-0. 두 PR이 서로 부딪치지 않게 하는 규칙 (반드시 지킨다)
+
+**파일 소유권(겹치지 않는다).** 아래 표에 없는 파일은 건드리지 않는다. 필요해 보이면 멈추고 보고한다.
+
+| 파일 | PR-D2 | PR-D3 |
 |---|---|---|
-| 1 | **PR-D1 (서버)** | §3 마이그레이션 파일 + `supabase/tests/member_signup_requests_check.sql`. UI 변경 없음. 머지 후 리뷰어가 운영 적용·검증 |
-| 2 | **PR-D2 (공용·로그인·가입·재설정)** | R1 `StepScreen`, R2 `PinField`, R3 로그인, R4 가입 신청, R5 재설정, `BindingModal` 문구(가입 안내문 "운영진에게 받은 초대 코드로…"를 "가입 신청 후 운영진이 승인하면…"으로), 서비스 래퍼 + 타입, 테스트 |
-| 3 | **PR-D3 (로그인 후 화면·관리자)** | R6 처음 PIN 설정, R7 PIN 변경, R8 관리자 탭, R9 안내문, 테스트 |
+| `src/components/BindingModal.tsx` | 소유 | 금지 |
+| `src/components/auth/MemberPinLoginForm.tsx` | 소유 | 금지 |
+| `src/components/auth/PinResetForm.tsx` | 소유(개편) | 금지 |
+| `src/components/auth/MemberSignupRequestForm.tsx` (새 파일) | 소유 | 금지 |
+| `src/components/auth/BindingModalAndAuth.test.tsx` | 소유 | 금지 |
+| 새 테스트: `MemberSignupRequestForm.test.tsx`, `PinResetForm.test.tsx` | 소유 | 금지 |
+| `src/components/auth/PinSetupSheet.tsx`, `PinSetupSheet.test.tsx` | 금지 | 소유(개편) |
+| `src/components/profile/PinChangeWizard.tsx` (+ 테스트) | 금지 | 소유(개편) |
+| `src/components/profile/MemberProfileSheet.tsx` | 금지 | 소유(PinChangeWizard 연결부만) |
+| `src/components/admin/SuperAdminDashboard.tsx` | 금지 | 소유(탭 추가 3곳만, §6-2) |
+| `src/components/admin/SuperSignupRequestPanel.tsx` (새 파일, + 테스트) | 금지 | 소유 |
+| `src/styles/v3/` 새 CSS | `authFlows.css` (새 파일) | `profileFlows.css`, `superSignupRequests.css` (새 파일) |
+| `StepScreen`, `PinField`, `stepScreen.css`, `memberSignupRequests.ts`, `sheets.ts`, `memberAuth.ts`, `useSheetTransition.ts` | **수정 금지**(PR-F 소유). 부족하면 멈추고 보고 | 같음 |
+| `src/index.css` | 금지 | 금지 |
+| `PinKeypad*`, `MemberClaimPinForm*`, `MemberInviteSignupForm*`, `PinTooWeakUi.test.tsx` | 금지(그대로 유지) | 금지 |
 
-- PR-D2는 PR-D1이 **운영에 적용된 뒤** 머지한다(화면이 새 RPC를 부른다. 서버 먼저).
-- PR-D3의 관리자 탭은 PR-D1 적용 후에만 동작한다.
+**공용 부품 계약(고정, PR-F에서 이미 구현됨).**
+- `StepScreen` props: `step`(1부터) · `total` · `title` · `subtitle?` · `onBack?`(없으면 뒤로 버튼 없음) · `backDisabled?` · `showProgress?`(기본 true, 완료·안내 화면은 false) · `footer?`(하단 주 버튼 영역) · `children`. 방향(앞/뒤)은 `step` 증감으로 컴포넌트가 계산한다. 단계가 바뀌면 첫 입력칸에 포커스가 간다. `z-index 1300`으로 `BindingModal`·시트 위를 덮는다.
+- `PinField` props: `id` · `label` · `value` · `onChange(next)`(이미 숫자만·6자리로 정리된 값) · `autoComplete`(`'current-password'` 로그인 / `'new-password'` 만들기·확인) · `disabled?` · `placeholder?`. `sanitizePin`, `PIN_LENGTH`도 export.
+- 서비스: `sheetsService.memberRequestSignup({name,phone,part,gender?,pin,privacyAgreed})`, `superListSignupRequests()`, `superApproveSignupRequest(id, memberStatus?)`, `superRejectSignupRequest(id, note?)`. 타입은 `src/services/memberSignupRequests.ts`.
+- **푸터 버튼 규칙**: 단계 화면의 주 버튼은 `StepScreen`의 `footer`에 `ma-btn ma-btn-primary`로 둔다(전체 폭, 높이 46px 이상). 보조 버튼(예: "이미 코드를 받았어요")은 같은 `footer`에 `ma-btn ma-btn-secondary`로 그 아래에.
+- 입력 화면은 `<form onSubmit>` 안에 입력칸을 두고, `footer`의 주 버튼이 그 폼을 제출하도록 한다(`<button type="submit" form="폼id">`). 그래야 키보드 "이동/완료"로도 넘어간다.
+
+**공통 완료 조건**: §9 점검표 + 아래 각 티켓 끝의 "화면 확인". 보고 전에 Playwright로 390px 폭에서 해당 화면들을 직접 열어 스크린샷을 찍고(`deviceScaleFactor: 2`), 가로 넘침(`scrollWidth > 390`)이 없고 터치 요소가 44px 이상인지 숫자로 확인한다. 하네스 파일을 만들었다면 커밋하지 말고 지운다. 저장소의 `package.json`·`package-lock.json`은 건드리지 않는다.
+
+### 6-1. PR-D2 — 로그인·가입 신청·PIN 재설정
+
+**R3 로그인(`MemberPinLoginForm`)**
+- `PinKeypad`를 `PinField`로 교체(`id="pin-login-pin"`, `label="PIN"`, `autoComplete="current-password"`). 이름 칸은 `autoComplete="username"`, `id="pin-login-name"` 유지.
+- 로그인 버튼은 6자리일 때만 활성. 엔터(폼 제출)로도 로그인.
+- `PIN_RESET_REQUIRED` 처리는 `onResetRequired(name)` 그대로(BindingModal이 §R5대로 1단계로 연다).
+- 로그인 화면 자체는 `BindingModal` 카드 안(전체 화면 아님)이다. 가입·재설정을 누르면 `StepScreen`이 화면 전체를 덮는다.
+
+**R4 가입 신청(`MemberSignupRequestForm`, 새 파일, `MemberInviteSignupForm` 대체)** — 입력 4단계(`total={4}`) + 완료 화면(`step=5`, `showProgress={false}`). 푸터 주 버튼은 문구와 활성 조건이 아래와 같다.
+
+| step | 제목 | 내용 | 주 버튼 | 활성 조건 | 뒤로 |
+|---|---|---|---|---|---|
+| 1 | 개인정보 수집·이용 동의 | `PrivacyConsentBox`(`id="signup-privacy"`) | 동의하고 계속 | 체크함 | 로그인으로 `onBackToLogin` |
+| 2 | 기본 정보 | 이름(`autoComplete="name"`), 전화번호(`formatPhoneNumber`, `inputMode="numeric"`, `autoComplete="tel"`), 파트 칩(`sheetsService.getParts()` + `기타` 직접 입력 — `MemberInviteSignupForm`의 칩·직접 입력 코드를 복사해 쓴다), 성별 `GenderToggle`(선택 안 해도 됨, 보내지 않음) | 다음 | 이름 비어 있지 않음 · 전화번호 10~11자리 · 파트 선택(기타면 직접 입력 필요) | 1 |
+| 3 | PIN 만들기 | `PinField`(`autoComplete="new-password"`, 라벨 "PIN 6자리"). 아래에 규칙 안내: "생일·같은 숫자 반복·연속 숫자·전화번호 뒷자리는 쓸 수 없습니다"(서버 규칙은 `fn_pin_policy_violation`이 최종 판단) | 다음 | 6자리 | 2 |
+| 4 | PIN 확인 | `PinField`("PIN 다시 입력") | 가입 신청 | 6자리이고 3과 같음. 다르면 인라인 오류 "두 번 입력한 PIN이 일치하지 않습니다."를 표시하고 입력을 비운다(3으로 돌아가지 않음) | 3(입력값 비움) |
+| 5(완료) | 가입 신청 완료 | "가입 신청이 접수되었습니다. 운영진이 승인하면 이름과 PIN으로 로그인할 수 있습니다." | 로그인 화면으로 | — | 없음(`onBack` 미전달), `showProgress={false}` |
+
+- 제출은 4단계에서 `sheetsService.memberRequestSignup({name: name.trim(), phone: formatPhoneNumber(digits), part: 해석된 파트, gender: 선택했을 때만, pin, privacyAgreed: true})`. 제출 중에는 버튼·뒤로 비활성.
+- 서버 코드별 이동: `PRIVACY_REQUIRED`→1, `INVALID_INPUT`→2, `INVALID_PIN`·`PIN_TOO_WEAK`(및 `fn_pin_policy_error`가 돌려주는 다른 PIN 코드)→3, `NAME_TAKEN`→2, `RATE_LIMITED`→4에 문구 표시, 네트워크 오류(`NETWORK_ERROR`·`BACKEND_UNAVAILABLE`·`HTTP_*`)→4에 "서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요." 표시(입력은 유지, 같은 버튼으로 재시도). **모르는 `code`면 서버 `message`를 그대로** 보여 주고 현재 화면에 머문다. 오류는 `ma-alert ma-alert-error`(`role="alert"`)로 본문 맨 아래.
+- 개인정보를 `localStorage`에 저장하지 않는다.
+- `MemberInviteSignupForm.tsx`는 삭제하지 않는다(화면에서만 안 씀). `BindingModal`의 가입 안내문구를 "가입을 신청하면 운영진이 승인한 뒤 로그인할 수 있습니다."로 바꾼다(모달 상단 `modal-desc`가 있는 모드에서).
+
+**R5 PIN 재설정(`PinResetForm` 개편)** — `StepScreen` 6단계(`total={6}`) + 완료. 흐름:
+
+| step | 제목 | 내용 | 주 버튼 / 보조 | 뒤로 |
+|---|---|---|---|---|
+| 1 | 개인정보 수집·이용 동의 | `PrivacyConsentBox`(`id="reset-privacy"`) | 동의하고 계속(체크 필요) | 로그인으로 `onBackToLogin` |
+| 2 | 본인 확인 | 이름(`initialName` 있으면 채움), 전화번호 | 주: **재설정 요청하기** / 보조: **이미 코드를 받았어요**(요청 없이 4로). 둘 다 이름 비어 있지 않고 번호 10~11자리일 때만 활성 | 1 |
+| 3 | 요청이 전달되었습니다 | "운영진에게 요청이 전달되었습니다. 코드를 받으면 이어서 진행해 주세요." | 주: 코드 입력하러 가기(→4) / 보조: 로그인으로 | 2 |
+| 4 | 인증 코드 | 6자리 숫자 입력칸(`ma-input`, `inputMode="numeric"`, `maxLength=6`, `autoComplete="one-time-code"`, 숫자만) | 다음(6자리일 때) | 2(요청 안내를 이미 봤더라도 2로) |
+| 5 | 새 PIN | `PinField`(`new-password`) | 다음 | 4 |
+| 6 | 새 PIN 확인 | `PinField` | **PIN 설정 완료**. 불일치면 인라인 오류+입력 비움(5로 안 감) | 5 |
+| 완료 | — | 서버 성공 시 `completeMemberAuth(res)` 후 `onSuccess(profile)` 호출(앱 진입). 별도 완료 화면 없음 | — | — |
+
+- 진행 표시는 접수 안내(3)를 건너뛴 경우에도 `4/6`부터 시작해도 괜찮다(번호는 고정).
+- 요청: `sheetsService.memberRequestPinReset({name, phone})`. 서버는 항상 같은 성공 문구를 준다. `RATE_LIMITED`는 2단계에 문구 표시.
+- 제출(6단계): `sheetsService.memberClaimPin({name: name.trim(), phone: formatPhoneNumber(digits), pin, claimCode, privacyAgreed: true})`. 서버 코드별 이동: `IDENTITY_MISMATCH`→2(문구 "이름 또는 전화번호가 맞지 않습니다. 계속 안 되면 운영진에게 문의해 주세요."), `CLAIM_CODE_REQUIRED`·`CLAIM_CODE_INVALID`→4, `PIN_TOO_WEAK`·`INVALID_PIN`→5, `PRIVACY_REQUIRED`→1, `RATE_LIMITED`·네트워크 오류→6에 문구(재시도 가능), 모르는 코드는 `message` 그대로.
+- `BindingModal`: `openReset(step, name)`의 `step`은 이제 `1 | 2`가 아니라 **항상 1부터 시작**한다. 로그인에서 `PIN_RESET_REQUIRED`가 오면 `initialName`만 채우고 1단계(동의)부터. `PinResetForm`의 `initialStep` prop은 없애거나 무시한다(테스트 갱신).
+- `MemberClaimPinForm.tsx`는 이제 쓰지 않지만 삭제하지 않는다.
+
+**D2 테스트(필수)**: 로그인(키패드 없음·`PinField`·6자리 미만 버튼 비활성·엔터 제출), 가입 5단계 진행과 뒤로 가기·불일치 PIN·서버 코드별 이동(§R4)·초대 코드 칸 없음·개인정보 localStorage 미저장, 재설정(동의 없이는 2로 못 감·두 버튼 동작·"이미 코드를 받았어요"가 3을 건너뜀·코드별 이동·`PIN_RESET_REQUIRED` 진입 시 1단계+이름 채움), `BindingModalAndAuth.test.tsx` 갱신. 방향 클래스(`is-forward`/`is-backward`)가 단계 이동에서 바뀌는지 한 곳 이상.
+
+**D2 화면 확인(390px)**: 로그인, 가입 1~5, 재설정 1~6, 각 오류 상태 1개씩.
+
+### 6-2. PR-D3 — 처음 PIN 설정·PIN 변경·관리자 가입 신청 탭
+
+**R6 처음 PIN 설정(`PinSetupSheet` 개편, 파일·이름·props 유지)** — 팝업 대신 `StepScreen`. 안내(INTRO)는 `showProgress={false}`, 그 뒤 4단계:
+
+| 화면 | 제목 | 내용 | 주 버튼 | 뒤로 |
+|---|---|---|---|---|
+| INTRO | PIN 로그인으로 바뀝니다 | 현재 안내문 그대로(`pinMustReset` 분기 유지) | PIN 만들기 / 보조: 나중에(`isAuthEnforced`면 숨김, 누르면 `onDismiss` 경로) | 없음 |
+| 1 | 개인정보 수집·이용 동의 | `PrivacyConsentBox` | 동의하고 계속 | INTRO |
+| 2 | 본인 확인 | 이름(채워짐), 전화번호, (`showClaimCode`일 때) 인증 코드, **연락처 안내문(R9)** | 다음 | 1 |
+| 3 | 새 PIN | `PinField`(`new-password`) | 다음 | 2 |
+| 4 | 새 PIN 확인 | `PinField` | PIN 설정 완료(서버 호출 시점·오류 이동은 현재 `submitPinClaim` 로직 그대로) | 3 |
+| DONE | PIN 설정이 완료되었습니다. | | 확인(`onComplete`) | 없음 |
+
+- 6자리 자동 진행(`PinSetupSheet.tsx:308`)은 없앤다: 3단계는 "다음" 버튼으로 넘어간다. 확인 단계에서 값이 다르면 인라인 오류+입력 비움(3으로 안 감).
+- `useSheetTransition`은 더 이상 이 화면에서 쓰지 않는다(종료는 `onDismiss`/`onComplete` 직접 호출). `MemberProfileSheet`는 계속 쓴다.
+- R9 안내문(고정 문구): "명부에 등록된 번호를 입력해 주세요. 보안을 위해 저장된 번호는 미리 보여드리지 않습니다." — 전화번호 칸 바로 아래 `profileFlows.css`에 정의한 `.pin-setup-phone-hint`(12~13px, `var(--text-muted)`).
+- 파일이 400줄을 넘지 않게 단계별 부분을 `src/components/auth/pinSetup/` 아래 파일로 쪼갠다(예: `PinSetupIntro.tsx`, `PinSetupConsentStep.tsx`, `PinSetupIdentityStep.tsx`, `PinSetupPinSteps.tsx`). 기존 `PinSetupSheet.tsx`는 상태·서버 호출만 남긴다.
+
+**R7 PIN 변경(`PinChangeWizard`)** — `StepScreen` 3화면 + 완료. 제목 `현재 PIN` / `새 PIN` / `새 PIN 확인`, 각 `PinField`(현재: `current-password`, 나머지: `new-password`), 주 버튼 `다음`·`다음`·`PIN 변경`, 뒤로는 이전 단계(1에서는 개인정보 시트로 `onBack`). 완료 화면 "PIN이 변경되었습니다." + 확인(`onBack`). 6자리 자동 진행 폐지, 오류 이동(`CURRENT_PIN_MISMATCH`→1, `PIN_TOO_WEAK`/`INVALID_PIN`→2, 불일치→2에서 입력 비움 + 오류 문구, `PIN_LOCKED`·`MEMBER_AUTH_REQUIRED` 부모 콜백)은 지금 코드 그대로. API 호출 `memberUpdateProfile({memberToken, currentPin, newPin})`도 그대로. `MemberProfileSheet`에서는 `showPinChange`일 때 시트 안 내용을 바꾸지 않고 **시트 위에 `PinChangeWizard`(전체 화면)를 겹쳐 렌더**한다(시트 본문은 그대로 두어 닫힘 시 상태 유지).
+
+**R8 최고 관리자 "가입 신청" 탭** — `SuperAdminDashboard.tsx` 수정은 **정확히 3곳**: ① `SuperAdminTab` 유니온에 `| 'SIGNUP_REQUESTS'`(`'INVITES'` 바로 앞), ② 탭 버튼 블록 하나(`INVITES` 버튼과 같은 모양, 문구 "가입 신청" + 대기 건수 배지는 아래), ③ `{activeTab === 'SIGNUP_REQUESTS' && <SuperSignupRequestPanel onPendingCount={...} />}` 한 줄. 대기 건수 배지를 탭 버튼에 쓰려면 대시보드가 건수를 알아야 하므로 `SuperAdminDashboard`에 `const [signupPending, setSignupPending] = useState(0)` 1개만 추가하고(수정 4번째 곳으로 허용) 패널이 조회·처리 때마다 `onPendingCount(n)`으로 알려 준다. 대시보드가 처음 열릴 때 건수를 따로 조회하지 않는다(패널을 열어야 갱신됨 — 한계로 §8에 명시).
+- `SuperSignupRequestPanel`(새 파일, 400줄 이하, 필요하면 분할): 위에 "새로고침"(44px). 처음 마운트에서 `superListSignupRequests()` 호출(`useEffect`+`useCallback`, `SuperInviteCodePanel.tsx:56-78` 패턴). 실패하면 `ma-alert-error`. **대기(`status==='PENDING'`) 목록**을 먼저 카드로: 이름(굵게)·파트·성별·전화번호(탭하면 걸리게 `tel:` 링크는 쓰지 않는다 — 번호는 텍스트로만)·신청 시각(`createdAt`에서 앞 16자 `YYYY-MM-DD HH:mm`). 각 카드에 **승인** / **거절** 버튼(44px 이상). 승인을 누르면 인라인 영역이 열려 `단원 상태` 선택(`sheetsService.getMemberStatuses()`, 기본 `준단원`, 목록에 없으면 기본값만) + **승인 확정** 버튼. 거절은 사유 입력칸(선택, 200자) + **거절 확정**. 처리 중에는 해당 카드의 버튼 비활성. 서버 코드 처리: 성공→목록 재조회+`sheetsService.refreshRemoteData({ force: true })`(승인일 때만), `ALREADY_RESOLVED`→"이미 처리된 신청입니다." 안내 후 재조회, `NAME_TAKEN`→"같은 이름의 단원이 이미 있어 승인할 수 없습니다. 거절하거나 운영진이 정리해 주세요.", `NOT_FOUND`·그 밖: 서버 `message` 그대로.
+- **처리된 건**(`APPROVED`·`REJECTED`·그 밖의 값)은 맨 아래 "처리된 신청 (n)" 접힘 영역에 이름·상태 배지(`승인` / `거절` / 모르는 값은 원문)·처리 시각·사유 한 줄. 기본 접힘.
+- 대기 0건이면 "대기 중인 가입 신청이 없습니다."
+- 서비스 호출은 반드시 `sheetsService.*`만(UI에서 `fetch` 금지).
+
+**D3 테스트(필수)**: `PinSetupSheet.test.tsx` 갱신(안내→1~4 단계, 자동 진행 폐지로 "다음" 필요, 연락처 안내문 표시, 코드별 이동 유지, `isAuthEnforced`에서 "나중에" 숨김), `PinChangeWizard` 테스트(3단계·오류 이동·완료), `MemberProfileSheet` 연결(PIN 변경 열면 `PinChangeWizard` 렌더, 닫으면 시트 유지), `SuperSignupRequestPanel.test.tsx`(대기/처리 분리·승인 흐름 호출 인자·거절 흐름·`ALREADY_RESOLVED`·`NAME_TAKEN`·빈 목록·모르는 status 원문 표시·승인 후 `refreshRemoteData` 호출·`onPendingCount` 호출), 대시보드 탭이 열리고 배지가 건수와 맞는지 한 곳.
+
+**D3 화면 확인(390px)**: PIN 설정 안내~완료, PIN 변경 1~3·완료, 개인정보 시트 위 겹침, 관리자 가입 신청 탭(대기 카드 2건+승인 인라인 열림+거절 인라인 열림+처리된 신청 펼침).
 
 ## 7. 리뷰어 적용 순서와 확인 (개발자 참고)
 
-1. PR-D1 머지 → 리뷰어가 `20261217000000_member_signup_requests.sql` 원본을 운영에 적용, MD5로 파일과 대조, `anon` 직접 접근 거부·함수 실행권한 확인.
-2. PR-D2, PR-D3 머지 → 리뷰어가 `main`에서 빌드해 `gh-pages`에 배포.
-3. 폰에서: 로그인 입력칸, 가입 신청→관리자 승인→로그인, 재설정 5단계, PIN 변경 3단계가 한 화면씩 넘어가는지.
+1. PR-D1(#84): 머지·운영 적용·검증 **완료**.
+2. PR-F(#85, 리뷰어 작성): 머지. D2·D3는 이 머지 이후의 `main`에서 새 브랜치를 딴다.
+3. PR-D2, PR-D3: 각각 리뷰어가 파일 소유권(§6-0) 위반 여부, 지시서 대조, 390px 확인을 하고 머지(어느 쪽이 먼저여도 충돌 없어야 한다).
+4. 리뷰어가 `main`에서 빌드해 `gh-pages`에 배포.
+5. 폰에서: 로그인 입력칸, 가입 신청→관리자 승인→로그인, 재설정 6단계, PIN 변경 3단계가 한 화면씩 넘어가는지.
 
 ## 8. 알려진 한계 (이번에 해결하지 않음)
 
 - 가입 신청 알림(푸시·이메일) 없음. 운영진이 탭을 열어 봐야 한다.
 - 신청자는 승인 전에 상태를 확인할 방법이 없다(로그인이 실패로만 보인다). 필요하면 이후에 "신청 상태 조회"를 추가.
 - 초대 코드 함수·탭은 남겨 둔다. `fn_member_signup_with_invite`에는 이름 직렬화 잠금을 넣지 않는다(UI에서 안 쓰는 경로, 이번 변경 범위 밖).
+- 최고 관리자 대시보드를 열었을 때 "가입 신청" 탭의 대기 건수 배지는 **탭을 한 번 열어야** 갱신된다(대시보드 진입 시 자동 조회 없음).
 - 신청 한도(`signup_global` 15분 30건)를 채우면 모든 신청이 막힌다(DoS 가능). 소규모 합창단 규모라 감수.
 - 신청 후 같은 이름 단원이 다른 경로로 생기면 승인이 `NAME_TAKEN`으로 막히고 운영진이 거절·정리해야 한다.
 - 번호가 다른 사람이 같은 이름으로 신청해도 `NAME_TAKEN`으로 막힌다(동명이인은 26c와 같이 이번에 다루지 않음).
