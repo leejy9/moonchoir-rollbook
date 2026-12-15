@@ -5,6 +5,8 @@ import { FailedJobsList } from './FailedJobsList';
 
 interface PieceScoreSectionProps {
   piece: Partial<PracticePiece>;
+  pieceId?: string;
+  activeJob?: UploadJob | null;
   stagedScore?: { file: File; name: string } | null;
   failedJobs?: UploadJob[];
   onRetryJob?: (id: string) => void;
@@ -16,6 +18,8 @@ interface PieceScoreSectionProps {
 
 export const PieceScoreSection: React.FC<PieceScoreSectionProps> = ({
   piece,
+  pieceId,
+  activeJob,
   stagedScore,
   failedJobs = [],
   onRetryJob,
@@ -25,6 +29,7 @@ export const PieceScoreSection: React.FC<PieceScoreSectionProps> = ({
   onRemoveStagedScore,
 }) => {
   const scoreFailedJobs = failedJobs.filter((j) => j.pieceId === piece.id && j.kind === 'score');
+  const isActiveScoreJob = activeJob && activeJob.pieceId === pieceId && activeJob.kind === 'score';
   return (
     <>
       <hr className="admin-section-divider" />
@@ -64,6 +69,14 @@ export const PieceScoreSection: React.FC<PieceScoreSectionProps> = ({
             onRetryJob={onRetryJob}
             onDismissJob={onDismissJob}
           />
+        </div>
+      )}
+      {isActiveScoreJob && (
+        <div style={{ padding: '8px 12px', background: 'var(--brand-primary-light)', borderRadius: 'var(--radius-md)', fontSize: '13px', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+            <span>{activeJob.title}</span>
+            <span>올리는 중 {activeJob.progress}%</span>
+          </div>
         </div>
       )}
       {stagedScore ? (

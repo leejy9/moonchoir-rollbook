@@ -56,6 +56,7 @@ export const MediaUploadSheet: React.FC<MediaUploadSheetProps> = ({
   const [mediaUsage, setMediaUsage] = useState<MediaUsage | null>(null);
   const [usageError, setUsageError] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [scorePageWarning, setScorePageWarning] = useState<string | null>(null);
   const hasMediaStorage = Boolean(config.mediaPublicBaseUrl?.trim());
 
   useEffect(() => {
@@ -81,10 +82,11 @@ export const MediaUploadSheet: React.FC<MediaUploadSheetProps> = ({
     };
   }, []);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     setFileError(null);
+    setScorePageWarning(null);
 
     if (kind === 'audio' && !replaceTrackId && files.length > 1) {
       const batch = prepareUploadBatch(files, { kind: 'audio' });
@@ -114,6 +116,27 @@ export const MediaUploadSheet: React.FC<MediaUploadSheetProps> = ({
         setFileError('악보 파일은 20MB 이하의 PDF만 가능합니다.');
         setSelectedFile(null);
         return;
+      }
+      // MediaBox 파싱으로 페이지 크기 검사 (A3 = 842×1191pt 초과 경고)
+      try {
+        const bytes = await file.arrayBuffer();
+        const text = new TextDecoder('latin1').decode(bytes);
+        const match = /\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(text);
+        if (match) {
+          const w = parseFloat(match[3]) - parseFloat(match[1]);
+          const h = parseFloat(match[4]) - parseFloat(match[2]);
+          const A3_LONG = 1191; // A3 긴 변 (pt)
+          if (w > A3_LONG || h > A3_LONG) {
+            const wmm = Math.round(w * 25.4 / 72);
+            const hmm = Math.round(h * 25.4 / 72);
+            setScorePageWarning(
+              `페이지 크기가 ${wmm}×${hmm}mm로 감지됐습니다 (A3 초과). ` +
+              `macOS 미리보기 앱 또는 ilovepdf.com에서 A4로 변환 후 올려주세요.`
+            );
+          }
+        }
+      } catch {
+        // 파싱 실패는 무시 — 업로드는 계속
       }
     }
 
@@ -239,6 +262,11 @@ export const MediaUploadSheet: React.FC<MediaUploadSheetProps> = ({
                 style={{ padding: '10px' }}
               />
               {fileError && <div className="admin-field-error">{fileError}</div>}
+              {scorePageWarning && (
+                <div className="admin-field-error" style={{ color: 'var(--status-warning)', borderColor: 'var(--status-warning)' }}>
+                  ⚠️ {scorePageWarning}
+                </div>
+              )}
             </div>
           )}
 
@@ -272,6 +300,11 @@ export const MediaUploadSheet: React.FC<MediaUploadSheetProps> = ({
                   />
                 </label>
               </div>
+              {scorePageWarning && (
+                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-subtle)', color: 'var(--status-warning)', fontSize: '12px', lineHeight: '1.5' }}>
+                  ⚠️ {scorePageWarning}
+                </div>
+              )}
             </div>
           )}
 
