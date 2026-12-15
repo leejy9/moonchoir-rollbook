@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { AppConfig, PracticePiece, PracticeTrack } from '../../types/rollbook';
 import { useAudioPlayer, useAudioPosition } from './audioPlayerContext';
 import { buildPieceQueue, indexOnNext, nearestRate } from '../../utils/practiceQueue';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { PlayerControls } from './PlayerControls';
 import { PieceTracksCard } from './PieceTracksCard';
 import { QueueSheet } from './QueueSheet';
@@ -73,6 +74,8 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
   const [showSpeedSheet, setShowSpeedSheet] = useState(false);
   const [showQueueSheet, setShowQueueSheet] = useState(false);
   const playerBodyRef = useRef<HTMLDivElement>(null);
+  // 풀스크린 동안 뒤 화면이 같이 스크롤되지 않게 한다
+  useBodyScrollLock(true);
 
   // YouTube player state
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);

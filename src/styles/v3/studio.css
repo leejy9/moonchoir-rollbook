@@ -493,3 +493,39 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 공연 화면 처음 한 번만 보이는 작은 말풍선 (탭하면 사라짐) */
+.studio-scope-row {
+  position: relative;
+}
+
+.studio-actions-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--brand-primary);
+  color: var(--text-white);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+.studio-actions-tip::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 40px;
+  width: 12px;
+  height: 12px;
+  background: var(--brand-primary);
+  transform: rotate(45deg);
+}

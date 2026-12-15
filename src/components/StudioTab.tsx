@@ -74,6 +74,19 @@ export const StudioTab: React.FC<StudioTabProps> = ({
 
   const todayStr = useMemo(() => getKSTDateString(), []);
 
+  // 공연 화면에서 처음 한 번만 보여 주는 작은 말풍선(탭하면 사라지고 다시 뜨지 않는다)
+  const [actionsTipSeen, setActionsTipSeen] = useState<boolean>(() =>
+    readPreference<boolean>(
+      PREFERENCE_KEYS.STUDIO_ACTIONS_TIP_SEEN,
+      (v): v is boolean => typeof v === 'boolean',
+      false
+    )
+  );
+  const dismissActionsTip = useCallback(() => {
+    setActionsTipSeen(true);
+    writePreference(PREFERENCE_KEYS.STUDIO_ACTIONS_TIP_SEEN, true);
+  }, []);
+
   // Remote catalog refresh on tab mount
   useEffect(() => {
     let isCancelled = false;
@@ -138,8 +151,9 @@ export const StudioTab: React.FC<StudioTabProps> = ({
 
   const handleOpenScoreSuite = useCallback(() => {
     if (!isPerformanceScope || !firstSuiteScorePiece || !onOpenScore) return;
+    dismissActionsTip();
     onOpenScore(firstSuiteScorePiece, effectiveScopeId);
-  }, [isPerformanceScope, firstSuiteScorePiece, onOpenScore, effectiveScopeId]);
+  }, [isPerformanceScope, firstSuiteScorePiece, onOpenScore, effectiveScopeId, dismissActionsTip]);
 
   // "전체 재생"은 바로 재생하지 않고, 어떤 곡을 어떤 음원으로 재생할지 고르는 창을 먼저 연다.
   const [showPlayAllPicker, setShowPlayAllPicker] = useState(false);
@@ -159,8 +173,9 @@ export const StudioTab: React.FC<StudioTabProps> = ({
 
   const handlePlayAll = useCallback(() => {
     if (!isPerformanceScope || perfQueue.length === 0) return;
+    dismissActionsTip();
     setShowPlayAllPicker(true);
-  }, [isPerformanceScope, perfQueue.length]);
+  }, [isPerformanceScope, perfQueue.length, dismissActionsTip]);
 
   const handleStartPlayAll = useCallback(
     (queue: PlayableTrackItem[]) => {
@@ -371,11 +386,16 @@ export const StudioTab: React.FC<StudioTabProps> = ({
             )}
           </div>
         )}
+        {(canOpenScoreSuite || canPlayAll) && !actionsTipSeen && (
+          <button type="button" className="studio-actions-tip" onClick={dismissActionsTip}>
+            곡을 골라 이어 듣고, 악보도 이어 볼 수 있어요
+          </button>
+        )}
       </div>
 
       {effectiveScopeId === 'ALL' && guideScopeId && !searchQuery && (
         <div className="studio-scope-hint" role="note">
-          <span>공연을 고르면 악보 연속 보기와 전체 재생을 쓸 수 있어요.</span>
+          <span>공연을 고르면 전체 재생·악보 연속을 쓸 수 있어요.</span>
           <button
             type="button"
             className="studio-scope-hint-btn"

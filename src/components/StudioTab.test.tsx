@@ -386,7 +386,7 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       expect(html).toContain('전체 곡');
       expect(html).not.toContain('studio-play-all-btn');
       expect(html).toContain('studio-scope-hint');
-      expect(html).toContain('공연을 고르면 악보 연속 보기와 전체 재생을 쓸 수 있어요');
+      expect(html).toContain('공연을 고르면 전체 재생·악보 연속을 쓸 수 있어요');
     });
 
     it('직접 전체 곡을 고르면 가까운 공연이 있어도 전체 곡을 보여 준다', () => {
@@ -395,6 +395,27 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       const html = render();
       expect(html).toContain('전체 곡');
       expect(html).toContain('studio-scope-hint');
+    });
+  });
+
+  describe('처음 한 번만 보이는 말풍선', () => {
+    const render = () =>
+      renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      );
+
+    it('공연 화면에서 아직 안 봤으면 말풍선이 보이고, 본 뒤에는 보이지 않는다', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
+      expect(render()).toContain('studio-actions-tip');
+      writePreference(PREFERENCE_KEYS.STUDIO_ACTIONS_TIP_SEEN, true);
+      expect(render()).not.toContain('studio-actions-tip');
+    });
+
+    it('전체 곡에서는 버튼이 없으므로 말풍선도 없다', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+      expect(render()).not.toContain('studio-actions-tip');
     });
   });
 });
