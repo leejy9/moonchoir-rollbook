@@ -1,0 +1,33 @@
+/* Plan 26d — 로그인·가입·재설정 화면 고유 스타일 */
+/* 공용 단계 화면 스타일은 src/styles/v3/stepScreen.css */
+
+.auth-flow-notice {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text-main);
+  text-align: center;
+  padding: 24px 0 8px;
+}
+
+.auth-flow-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.auth-flow-sent-notice {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text-main);
+  padding: 8px 0;
+}
+
+.auth-flow-code-input {
+  width: 100%;
+  letter-spacing: 0.3em;
+  font-size: 22px;
+  text-align: center;
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
