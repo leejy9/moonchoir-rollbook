@@ -66,7 +66,7 @@ import type { RemoteBackend, RemoteSnapshot } from './backend/types';
 import { normalizeAppConfig } from './configNormalize';
 import { SupabaseBackend, type SupabaseConfig } from './backend/supabaseBackend';
 import { extractIssuedToken, getAdminToken, setAdminToken, type AdminTier } from './adminSession';
-import { mergeAdminPrivateFields, stripAdminPrivateFields } from './adminMembersPrivate';
+import { mergeAdminPrivateFields, stripAdminPrivateFields, stripMemberPhones } from './adminMembersPrivate';
 import {
   memberLogin as callMemberLogin,
   memberClaimPin as callMemberClaimPin,
@@ -229,7 +229,15 @@ export class SheetsService {
     const storedConfig = loadFromStorage(STORAGE_KEYS.CONFIG, { ...INITIAL_CONFIG, locationPresets: [] });
     this.config = { ...INITIAL_CONFIG, locationPresets: [], ...normalizeAppConfig(storedConfig) };
     this.backend = backend || createDefaultBackend();
-    this.members = loadFromStorage(STORAGE_KEYS.MEMBERS, []);
+    const loadedMembers = loadFromStorage<Member[]>(STORAGE_KEYS.MEMBERS, []);
+    const hadCachedPhone = loadedMembers.some((m) => Boolean(m.phone));
+    this.members =
+      this.config.memberAuthEnforced === 'true'
+        ? stripAdminPrivateFields(loadedMembers)
+        : stripMemberPhones(loadedMembers);
+    if (hadCachedPhone) {
+      this.persistMembersCache();
+    }
     this.schedules = loadFromStorage(STORAGE_KEYS.SCHEDULES, []);
     this.rsvpVotes = loadFromStorage(STORAGE_KEYS.RSVP_VOTES, []);
     this.logs = loadFromStorage(STORAGE_KEYS.LOGS, []);
@@ -1846,12 +1854,11 @@ export class SheetsService {
         console.warn('[SheetsService] Admin logout request failed:', err);
       });
     }
-    if (
-      this.config.memberAuthEnforced === 'true' &&
-      !getAdminToken('admin') &&
-      !getAdminToken('super')
-    ) {
-      this.members = stripAdminPrivateFields(this.members);
+    if (!getAdminToken('admin') && !getAdminToken('super')) {
+      this.members =
+        this.config.memberAuthEnforced === 'true'
+          ? stripAdminPrivateFields(this.members)
+          : stripMemberPhones(this.members);
       this.persistMembersCache();
       this.setSyncState({ ...this.syncState });
     }
@@ -2112,21 +2119,20 @@ export class SheetsService {
     return parseRemoteMembers(result.data as Member[]);
   }
 
-  /** 스위치가 켜져 공개 스냅샷의 phone·boundDeviceId가 가려진 경우, 운영진 화면의 단원 목록을 보강한다. */
+  /** 운영진 토큰이 있으면 스위치와 무관하게 서버 비공개 목록으로 phone·boundDeviceId를 보강한다(R1-3). */
   private async overlayAdminPrivateMembers(): Promise<void> {
-    if (this.config.memberAuthEnforced !== 'true') return;
     const privateMembers = await this.getAdminMembersPrivate();
     if (!privateMembers) return;
     this.members = mergeAdminPrivateFields(this.members, privateMembers);
     this.setSyncState({ ...this.syncState });
   }
 
-  /** localStorage 단원 캐시 저장: 스위치가 켜져 있으면 비공개 phone·boundDeviceId는 절대 저장하지 않는다. */
+  /** localStorage 단원 캐시 저장: 전화번호는 항상 지우고(R1-5), 기기ID는 스위치 on일 때만 지운다. */
   private persistMembersCache(): void {
     const toStore =
       this.config.memberAuthEnforced === 'true'
         ? stripAdminPrivateFields(this.members)
-        : this.members;
+        : stripMemberPhones(this.members);
     saveToStorage(STORAGE_KEYS.MEMBERS, toStore);
   }
 

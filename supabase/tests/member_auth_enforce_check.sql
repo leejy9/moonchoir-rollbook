@@ -81,8 +81,8 @@ begin
   v_snap := fn_get_initial_snapshot();
   select m into v_snap_member
     from jsonb_array_elements(v_snap->'data'->'members') m where m->>'id' = 'p26e_1';
-  if v_snap_member->>'phone' <> '010-5555-1111' or v_snap_member->>'boundDeviceId' <> 'dev-secret-1' then
-    raise exception 'T6-OFF FAIL: snapshot must be unchanged while switch is off: %', v_snap_member;
+  if v_snap_member->>'phone' <> '' or v_snap_member->>'boundDeviceId' <> 'dev-secret-1' then
+    raise exception 'T6-OFF FAIL: phone must be blank while boundDeviceId stays visible when switch is off: %', v_snap_member;
   end if;
 
   v_res := fn_bind_existing_member(jsonb_build_object(

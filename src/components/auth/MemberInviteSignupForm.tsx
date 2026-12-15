@@ -105,6 +105,14 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
           setErrorMsg(res.message || '이미 등록된 단원입니다. 기존 단원 PIN 만들기로 이동해 주세요.');
           return;
         }
+        if (res.code === 'PIN_TOO_WEAK') {
+          setPin('');
+          setConfirmPin('');
+          setPinPhase('FIRST');
+          setStep(2);
+          setErrorMsg(res.message || 'PIN을 다시 입력해 주세요.');
+          return;
+        }
         setErrorMsg(res.message || '신규 가입에 실패했습니다. 입력 내용을 확인해 주세요.');
         return;
       }

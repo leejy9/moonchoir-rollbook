@@ -104,6 +104,12 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
           clearMemberSessionToken();
           setSessionToken(null);
         }
+        if (res.code === 'PIN_TOO_WEAK') {
+          setNewPin('');
+          setConfirmNewPin('');
+          setErrorMsg(res.message || 'PIN을 다시 입력해 주세요.');
+          return;
+        }
         setErrorMsg(res.message || '개인정보 저장에 실패했습니다.');
         return;
       }

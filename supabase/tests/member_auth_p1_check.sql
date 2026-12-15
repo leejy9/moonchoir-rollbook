@@ -236,6 +236,9 @@ begin
     raise exception 'T1-CLAIM FAIL: privacyAgreed=false must fail: %', v_res;
   end if;
 
+  insert into app_config (key, value) values ('memberClaimMode', 'open')
+  on conflict (key) do update set value = excluded.value;
+
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '홍길동',
     'phone', '010-1111-1111',
@@ -390,7 +393,7 @@ begin
     'gender', '기타',
     'joinedAt', '2025-01-15',
     'currentPin', '246810',
-    'newPin', '654321'
+    'newPin', '604829'
   ));
   if coalesce((v_res->>'success')::boolean, false) is not true then
     raise exception 'T1-PROFILE FAIL: valid profile update failed: %', v_res;
