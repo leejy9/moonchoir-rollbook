@@ -1,0 +1,106 @@
+/* Plan 26c T4·T5·T6 — 개인정보 시트 50:50 행, PIN 변경 3단계, 관리자 단원 창 2열 짝 행
+   모든 색상은 src/index.css 정의 토큰만 사용 (raw hex 금지). */
+
+.profile-sheet-pair-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.profile-sheet-pair-row > .ma-field {
+  min-width: 0;
+}
+
+.profile-sheet-phone-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--status-danger);
+}
+
+/* PIN 변경 3단계 위저드 (R15-1) */
+.pin-change-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pin-change-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pin-change-back-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pin-change-progress {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--brand-primary);
+  background: var(--brand-primary-light);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.pin-change-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+/* 관리자 단원 수정 창 (R17-1, R17-2) */
+.admin-member-info-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.admin-form-pair-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.admin-form-pair-row > .modern-field-group {
+  min-width: 0;
+}
+
+/* 신규 단원 추가 모드: 성별 칸이 없으므로 연락처가 한 줄 전체를 쓴다 */
+.admin-form-pair-row.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-form-pair-row .modern-input,
+.admin-form-pair-row .modern-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.admin-form-full-row {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
