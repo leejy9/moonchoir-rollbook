@@ -97,6 +97,13 @@ export const MemberClaimPinForm: React.FC<MemberClaimPinFormProps> = ({
         if (res.code === 'CLAIM_CODE_REQUIRED') {
           setShowClaimCode(true);
         }
+        if (res.code === 'PIN_TOO_WEAK') {
+          setFirstPin('');
+          setConfirmPin('');
+          setPinStep('FIRST');
+          setErrorMsg(res.message || 'PIN을 다시 입력해 주세요.');
+          return;
+        }
         setErrorMsg(res.message || 'PIN 설정에 실패했습니다. 입력 정보를 확인해 주세요.');
         return;
       }
