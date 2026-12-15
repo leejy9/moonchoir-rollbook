@@ -58,7 +58,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
     if (confirmPin.length !== PIN_LENGTH) return;
     if (confirmPin !== pin) {
       setConfirmPin('');
-      setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다.');
+      setErrorMsg('두 번 입력한 비밀번호가 일치하지 않습니다.');
       return;
     }
     if (isSubmitting) return;
@@ -85,7 +85,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
       }
       if (code === 'INVALID_PIN' || code === 'PIN_TOO_WEAK') {
         setPin(''); setConfirmPin('');
-        goTo(3, res.message || 'PIN을 다시 입력해 주세요.'); return;
+        goTo(3, res.message || '비밀번호를 다시 입력해 주세요.'); return;
       }
       if (code === 'RATE_LIMITED') {
         setErrorMsg(res.message || '잠시 후 다시 시도해 주세요.'); return;
@@ -98,7 +98,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
     }
   };
 
-  const titles = ['개인정보 수집·이용 동의', '기본 정보', 'PIN 만들기', 'PIN 확인', '가입 신청 완료'];
+  const titles = ['개인정보 수집·이용 동의', '기본 정보', '비밀번호 만들기', '비밀번호 확인', '가입 신청 완료'];
 
   const footer = step === 1 ? (
     <>
@@ -131,7 +131,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
       )}
 
       {step === 2 && (
-        <form id="signup-step2-form" onSubmit={handleStep2} className="ma-form">
+        <form id="signup-step2-form" onSubmit={handleStep2} className="ma-form auth-flow-form-lg">
           <div className="ma-field">
             <label className="ma-label" htmlFor="signup-name">이름</label>
             <input id="signup-name" type="text" className="ma-input" autoComplete="name"
@@ -145,21 +145,27 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
               onChange={(e) => { setPhone(formatPhoneNumber(e.target.value)); setErrorMsg(''); }} />
           </div>
           <div className="ma-field">
-            <span className="ma-label">파트</span>
-            <div className="ma-chip-row">
-              {[...availableParts, '기타'].map((p) => (
-                <button key={p} type="button"
-                  className={`ma-chip${selectedPart === p ? ' is-selected' : ''}`}
-                  onClick={() => { setSelectedPart(p); setErrorMsg(''); }}>{p}</button>
-              ))}
+            <span className="ma-label" id="signup-part-label">파트</span>
+            <div className="auth-part-grid" role="radiogroup" aria-labelledby="signup-part-label">
+              {[...availableParts, '기타'].map((p) => {
+                const selected = selectedPart === p;
+                return (
+                  <button key={p} type="button" role="radio" aria-checked={selected}
+                    className={`auth-part-tile${selected ? ' is-selected' : ''}`}
+                    onClick={() => { setSelectedPart(p); setErrorMsg(''); }}>{p}</button>
+                );
+              })}
             </div>
             {selectedPart === '기타' && (
               <input type="text" className="ma-input" placeholder="파트 이름을 직접 입력"
-                value={customPart} onChange={(e) => setCustomPart(e.target.value)} />
+                aria-label="파트 직접 입력" value={customPart}
+                onChange={(e) => setCustomPart(e.target.value)} />
             )}
           </div>
           <div className="ma-field">
-            <span className="ma-label">성별 (선택)</span>
+            <span className="ma-label">
+              <span>성별</span> <span className="auth-label-optional">선택</span>
+            </span>
             <GenderToggle value={gender} onChange={setGender} />
           </div>
           {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
@@ -168,7 +174,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
 
       {step === 3 && (
         <form id="signup-step3-form" onSubmit={handleStep3} className="ma-form">
-          <PinField id="signup-pin" label="PIN 6자리" value={pin} autoComplete="new-password"
+          <PinField id="signup-pin" label="비밀번호" value={pin} autoComplete="new-password"
             onChange={(v) => { setPin(v); setErrorMsg(''); }} />
           <p className="auth-flow-hint">생일·같은 숫자 반복·연속 숫자·전화번호 뒷자리는 쓸 수 없습니다.</p>
           {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
@@ -177,7 +183,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
 
       {step === 4 && (
         <form id="signup-step4-form" onSubmit={handleStep4} className="ma-form">
-          <PinField id="signup-pin-confirm" label="PIN 다시 입력" value={confirmPin}
+          <PinField id="signup-pin-confirm" label="비밀번호 다시 입력" value={confirmPin}
             autoComplete="new-password" disabled={isSubmitting}
             onChange={(v) => { setConfirmPin(v); setErrorMsg(''); }} />
           {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
@@ -186,7 +192,7 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
 
       {step === 5 && (
         <p className="auth-flow-notice">
-          가입 신청이 접수되었습니다. 운영진이 승인하면 이름과 PIN으로 로그인할 수 있습니다.
+          가입 신청이 접수되었습니다. 운영진이 승인하면 이름과 비밀번호로 로그인할 수 있습니다.
         </p>
       )}
     </StepScreen>

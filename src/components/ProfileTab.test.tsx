@@ -174,8 +174,10 @@ describe('ProfileTab Component (Spec §5-1 ~ §5-4, §5-7, V3-11)', () => {
       />
     );
 
-    expect(html).toContain('min-height:44px');
-    expect(html).toContain('min-width:44px');
+    // 표시 모드·테마는 버튼형(SegmentedControl, CSS min-height 44px). 드롭다운이 아니어야 한다.
+    expect(html).toContain('segmented-btn');
+    expect(html).toContain('role="radiogroup"');
+    expect(html).not.toContain('<select');
   });
 
   it('renders LevelLineageSheet with current tier and 6 tiers list (Spec §5-3)', () => {

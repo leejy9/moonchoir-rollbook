@@ -151,10 +151,34 @@
   gap: 8px;
 }
 
+.pin-field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pin-field-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .pin-field-input {
   flex: 1;
   min-width: 0;
-  letter-spacing: 0.2em;
+  min-height: 52px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.5em;
+  padding-left: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pin-field-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.45;
+  font-weight: 400;
+  letter-spacing: 0.5em;
 }
 
 .pin-field-toggle {

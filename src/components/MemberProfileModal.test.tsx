@@ -195,14 +195,14 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
       expect(html).toContain('여자');
     });
 
-    it('R17-2: renders read-only PIN and privacyAgreedAt info strip', () => {
+    it('R17-2: renders read-only 비밀번호 and privacyAgreedAt info strip', () => {
       const htmlSetWithDate = renderToString(
         <MemberProfileModal
           {...defaultProps}
           member={{ ...mockMemberDefault, hasPin: true, privacyAgreedAt: '2026-12-15 10:20:30' }}
         />
       );
-      expect(htmlSetWithDate).toContain('PIN 설정됨 · 동의일 2026-12-15');
+      expect(htmlSetWithDate).toContain('비밀번호 설정됨 · 동의일 2026-12-15');
 
       const htmlSetNoDate = renderToString(
         <MemberProfileModal
@@ -210,7 +210,7 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
           member={{ ...mockMemberDefault, hasPin: true, privacyAgreedAt: '' }}
         />
       );
-      expect(htmlSetNoDate).toContain('PIN 설정됨');
+      expect(htmlSetNoDate).toContain('비밀번호 설정됨');
       expect(htmlSetNoDate).not.toContain('동의일');
 
       const htmlUnset = renderToString(
@@ -219,7 +219,7 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
           member={{ ...mockMemberDefault, hasPin: false }}
         />
       );
-      expect(htmlUnset).toContain('PIN 미설정');
+      expect(htmlUnset).toContain('비밀번호 미설정');
     });
 
     it('R17-1 보완: 기존 단원은 성별 토글이 보이고, 신규 단원 추가 모드에서는 성별이 없고 연락처가 한 줄 전체를 쓴다', async () => {

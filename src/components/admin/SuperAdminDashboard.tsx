@@ -825,7 +825,7 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
               textAlign: 'center',
             }}
           >
-            단원 PIN 관리
+            단원 비밀번호 관리
           </button>
         </div>
 

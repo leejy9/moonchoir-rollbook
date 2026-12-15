@@ -31,14 +31,15 @@ export const PinField: React.FC<PinFieldProps> = ({
   onChange,
   autoComplete,
   disabled = false,
-  placeholder = '숫자 6자리',
+  placeholder = '••••••',
 }) => {
   const [visible, setVisible] = useState(false);
 
   return (
     <div className="ma-field pin-field">
-      <label className="ma-label" htmlFor={id}>
-        {label}
+      <label className="ma-label pin-field-label" htmlFor={id}>
+        <span>{label}</span>
+        <span className="pin-field-sub">6자리 숫자</span>
       </label>
       <div className="pin-field-row">
         <input
@@ -58,7 +59,7 @@ export const PinField: React.FC<PinFieldProps> = ({
           type="button"
           className="pin-field-toggle"
           aria-pressed={visible}
-          aria-label={visible ? 'PIN 숨기기' : 'PIN 보기'}
+          aria-label={visible ? '비밀번호 숨기기' : '비밀번호 보기'}
           disabled={disabled}
           onClick={() => setVisible((v) => !v)}
         >

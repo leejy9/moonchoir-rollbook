@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../../hooks/useSheetTransition';
 import { useBlockingOverlay } from '../../hooks/useBlockingOverlay';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import '../../styles/v3/stepScreen.css';
 
 export interface StepScreenProps {
@@ -47,6 +48,7 @@ export const StepScreen: React.FC<StepScreenProps> = ({
   children,
 }) => {
   useBlockingOverlay(blockOverlay);
+  useBodyScrollLock(true);
   const titleId = useId();
   const pageRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<{ step: number; dir: Direction }>({ step, dir: '' });
@@ -60,10 +62,35 @@ export const StepScreen: React.FC<StepScreenProps> = ({
     target?.focus?.({ preventScroll: true });
   }, [step]);
 
+  // 모바일 키보드가 올라오면 보이는 영역(visualViewport)만큼 화면을 줄여, 하단 버튼이 키보드 뒤에 가려지지 않게 한다.
+  const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!vv) return;
+    const update = () => setViewport({ height: vv.height, top: vv.offsetTop });
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+
   const dirClass = state.dir && !prefersReducedMotion() ? ` is-${state.dir}` : '';
 
   return (
-    <div className="step-screen" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <div
+      className="step-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      style={
+        viewport
+          ? { top: `${viewport.top}px`, height: `${viewport.height}px`, bottom: 'auto' }
+          : undefined
+      }
+    >
       <header className="step-screen-header">
         {onBack ? (
           <button

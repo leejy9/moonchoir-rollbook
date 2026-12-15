@@ -24,10 +24,10 @@ const STEP_INDEX: Record<WizardStep, number> = {
 };
 
 const STEP_TITLE: Record<WizardStep, string> = {
-  1: '현재 PIN',
-  2: '새 PIN',
-  3: '새 PIN 확인',
-  DONE: 'PIN이 변경되었습니다.',
+  1: '현재 비밀번호',
+  2: '새 비밀번호',
+  3: '새 비밀번호 확인',
+  DONE: '비밀번호가 변경되었습니다.',
 };
 
 /**
@@ -78,7 +78,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
       });
 
       if (!res.success) {
-        const msg = res.message || 'PIN 변경에 실패했습니다.';
+        const msg = res.message || '비밀번호 변경에 실패했습니다.';
         if (res.code === 'MEMBER_AUTH_REQUIRED') {
           onSessionExpired(msg);
           return;
@@ -144,7 +144,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
       setNewPin('');
       setConfirmPin('');
       setStep(2);
-      setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다. 다시 확인해 주세요.');
+      setErrorMsg('두 번 입력한 비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
       return;
     }
     void submitChange(currentPin, confirmPin);
@@ -183,7 +183,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
           className="ma-btn ma-btn-primary"
           disabled={isSubmitting || confirmPin.length !== PIN_LENGTH}
         >
-          {isSubmitting ? '변경 중...' : 'PIN 변경'}
+          {isSubmitting ? '변경 중...' : '비밀번호 변경'}
         </button>
       );
     }
@@ -208,7 +208,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
         <form id="pin-change-step1-form" onSubmit={handleStep1Submit} className="ma-form">
           <PinField
             id="pin-change-current"
-            label="현재 6자리 PIN"
+            label="현재 비밀번호"
             value={currentPin}
             onChange={(v) => { setCurrentPin(v); setErrorMsg(''); }}
             autoComplete="current-password"
@@ -226,7 +226,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
         <form id="pin-change-step2-form" onSubmit={handleStep2Submit} className="ma-form">
           <PinField
             id="pin-change-new"
-            label="새 6자리 PIN"
+            label="새 비밀번호"
             value={newPin}
             onChange={(v) => { setNewPin(v); setErrorMsg(''); }}
             autoComplete="new-password"
@@ -244,7 +244,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
         <form id="pin-change-step3-form" onSubmit={handleStep3Submit} className="ma-form">
           <PinField
             id="pin-change-confirm"
-            label="새 6자리 PIN 확인"
+            label="새 비밀번호 확인"
             value={confirmPin}
             onChange={(v) => { setConfirmPin(v); setErrorMsg(''); }}
             autoComplete="new-password"
@@ -259,7 +259,7 @@ export const PinChangeWizard: React.FC<PinChangeWizardProps> = ({
       )}
 
       {step === 'DONE' && (
-        <p className="pin-flow-done-body">새 PIN으로 다음 로그인부터 사용할 수 있습니다.</p>
+        <p className="pin-flow-done-body">새 비밀번호로 다음 로그인부터 사용할 수 있습니다.</p>
       )}
     </StepScreen>
   );

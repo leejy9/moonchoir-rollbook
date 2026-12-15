@@ -34,7 +34,7 @@ describe('PinField', () => {
     const onChange = vi.fn();
     act(() => {
       mounted.root.render(
-        <PinField id="pf" label="PIN" value="" onChange={onChange} autoComplete="current-password" />
+        <PinField id="pf" label="비밀번호" value="" onChange={onChange} autoComplete="current-password" />
       );
     });
     const input = collectByTag(mounted.container, 'input')[0];
@@ -50,13 +50,13 @@ describe('PinField', () => {
   it('toggles visibility without changing the value', () => {
     act(() => {
       mounted.root.render(
-        <PinField id="pf" label="PIN" value="739518" onChange={() => {}} autoComplete="new-password" />
+        <PinField id="pf" label="비밀번호" value="739518" onChange={() => {}} autoComplete="new-password" />
       );
     });
     const toggle = () => collectByTag(mounted.container, 'button')[0];
-    expect(toggle().getAttribute('aria-label')).toBe('PIN 보기');
+    expect(toggle().getAttribute('aria-label')).toBe('비밀번호 보기');
     act(() => clickEl(toggle()));
     expect(getReactProps(collectByTag(mounted.container, 'input')[0])?.type).toBe('text');
-    expect(toggle().getAttribute('aria-label')).toBe('PIN 숨기기');
+    expect(toggle().getAttribute('aria-label')).toBe('비밀번호 숨기기');
   });
 });

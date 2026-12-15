@@ -35,12 +35,12 @@ const STEP_INDEX: Record<SetupStep, number> = {
 };
 
 const STEP_TITLE: Record<SetupStep, string> = {
-  INTRO: 'PIN 로그인으로 바뀝니다',
+  INTRO: '비밀번호 로그인으로 바뀝니다',
   1: '개인정보 수집·이용 동의',
   2: '본인 확인',
-  3: '새 PIN',
-  4: '새 PIN 확인',
-  DONE: 'PIN 설정이 완료되었습니다.',
+  3: '새 비밀번호',
+  4: '새 비밀번호 확인',
+  DONE: '비밀번호 설정이 완료되었습니다.',
 };
 
 function isNetworkOrServerError(code?: string): boolean {
@@ -109,7 +109,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
     e.preventDefault();
     clearFeedback();
     if (firstPin.length !== PIN_LENGTH) {
-      setErrorMsg('PIN은 6자리 숫자로 입력해 주세요.');
+      setErrorMsg('비밀번호는 6자리 숫자로 입력해 주세요.');
       return;
     }
     setConfirmPin('');
@@ -142,7 +142,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           setFirstPin('');
           setConfirmPin('');
           setStep(3);
-          setErrorMsg(res.message || 'PIN을 다시 입력해 주세요.');
+          setErrorMsg(res.message || '비밀번호를 다시 입력해 주세요.');
           return;
         }
         if (code === 'RATE_LIMITED') {
@@ -159,7 +159,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           setFirstPin('');
           setConfirmPin('');
           setStep(3);
-          setErrorMsg(res.message || 'PIN은 6자리 숫자로 입력해 주세요.');
+          setErrorMsg(res.message || '비밀번호는 6자리 숫자로 입력해 주세요.');
           return;
         }
         if (code === 'INVALID_INPUT') {
@@ -173,7 +173,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           return;
         }
         if (code === 'PIN_ALREADY_SET') {
-          setErrorMsg('이미 PIN이 설정되어 있습니다.');
+          setErrorMsg('이미 비밀번호가 설정되어 있습니다.');
           await sheetsService.refreshRemoteData({ force: true });
           onAlreadySet();
           return;
@@ -183,7 +183,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           setCanRetry(true);
           return;
         }
-        setErrorMsg(res.message || 'PIN 설정에 실패했습니다.');
+        setErrorMsg(res.message || '비밀번호 설정에 실패했습니다.');
         return;
       }
 
@@ -206,7 +206,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
     if (confirmPin.length !== PIN_LENGTH) return;
     if (confirmPin !== firstPin) {
       setConfirmPin('');
-      setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다. 다시 확인해 주세요.');
+      setErrorMsg('두 번 입력한 비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
       return;
     }
     void submitPinClaim(confirmPin);
@@ -232,7 +232,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
             className="ma-btn ma-btn-primary"
             onClick={() => { clearFeedback(); setStep(1); }}
           >
-            PIN 만들기
+            비밀번호 만들기
           </button>
           {!isAuthEnforced && (
             <button type="button" className="ma-btn ma-btn-secondary" onClick={onDismiss}>
@@ -281,7 +281,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
           className="ma-btn ma-btn-primary"
           disabled={isSubmitting || confirmPin.length !== PIN_LENGTH}
         >
-          {isSubmitting ? '설정 중...' : canRetry ? '다시 시도' : 'PIN 설정 완료'}
+          {isSubmitting ? '설정 중...' : canRetry ? '다시 시도' : '비밀번호 설정 완료'}
         </button>
       );
     }
@@ -340,7 +340,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
         <PinSetupPinStepContent
           formId="pin-setup-pin-form"
           inputId="pin-setup-first-pin"
-          label="새 PIN 6자리"
+          label="새 비밀번호"
           value={firstPin}
           errorMsg={errorMsg}
           onChange={(v) => { setFirstPin(v); clearFeedback(); }}
@@ -352,7 +352,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
         <PinSetupPinStepContent
           formId="pin-setup-confirm-form"
           inputId="pin-setup-confirm-pin"
-          label="새 PIN 한 번 더 입력"
+          label="새 비밀번호 한 번 더 입력"
           value={confirmPin}
           disabled={isSubmitting}
           errorMsg={errorMsg}
@@ -362,7 +362,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
       )}
 
       {step === 'DONE' && (
-        <p className="pin-flow-done-body">앞으로는 이름과 새 PIN으로 로그인할 수 있습니다.</p>
+        <p className="pin-flow-done-body">앞으로는 이름과 새 비밀번호로 로그인할 수 있습니다.</p>
       )}
     </StepScreen>
   );

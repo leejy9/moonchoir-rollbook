@@ -63,7 +63,7 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
     e.preventDefault();
     if (confirmPin !== pin) {
       setConfirmPin('');
-      setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다.');
+      setErrorMsg('두 번 입력한 비밀번호가 일치하지 않습니다.');
       return;
     }
     if (isSubmitting) return;
@@ -88,7 +88,7 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
       }
       if (code === 'PIN_TOO_WEAK' || code === 'INVALID_PIN') {
         setPin(''); setConfirmPin('');
-        goTo(5, res.message || 'PIN을 다시 입력해 주세요.'); return;
+        goTo(5, res.message || '비밀번호를 다시 입력해 주세요.'); return;
       }
       if (code === 'PRIVACY_REQUIRED') {
         goTo(1, res.message || '개인정보 수집·이용에 동의해 주세요.'); return;
@@ -99,7 +99,7 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
     } finally { setIsSubmitting(false); }
   };
 
-  const titles = ['개인정보 수집·이용 동의', '본인 확인', '요청이 전달되었습니다', '인증 코드', '새 PIN', '새 PIN 확인'];
+  const titles = ['개인정보 수집·이용 동의', '본인 확인', '요청이 전달되었습니다', '인증 코드', '새 비밀번호', '새 비밀번호 확인'];
 
   const backFn = step === 2 ? () => goTo(1)
     : step === 3 ? () => goTo(2)
@@ -132,7 +132,7 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
   ) : (
     <button type="submit" form="reset-step6-form" className="ma-btn ma-btn-primary"
       disabled={confirmPin.length !== PIN_LENGTH || isSubmitting}>
-      {isSubmitting ? '처리 중...' : 'PIN 설정 완료'}
+      {isSubmitting ? '처리 중...' : '비밀번호 설정 완료'}
     </button>
   );
 
@@ -185,7 +185,7 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
 
       {step === 5 && (
         <form id="reset-step5-form" onSubmit={(e) => { e.preventDefault(); if (pin.length === PIN_LENGTH) { setConfirmPin(''); goTo(6); } }} className="ma-form">
-          <PinField id="reset-new-pin" label="새 PIN" value={pin} autoComplete="new-password"
+          <PinField id="reset-new-pin" label="새 비밀번호" value={pin} autoComplete="new-password"
             onChange={(v) => { setPin(v); setErrorMsg(''); }} />
           {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
         </form>
@@ -193,7 +193,7 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
 
       {step === 6 && (
         <form id="reset-step6-form" onSubmit={handleStep6} className="ma-form">
-          <PinField id="reset-confirm-pin" label="새 PIN 확인" value={confirmPin}
+          <PinField id="reset-confirm-pin" label="새 비밀번호 확인" value={confirmPin}
             autoComplete="new-password" disabled={isSubmitting}
             onChange={(v) => { setConfirmPin(v); setErrorMsg(''); }} />
           {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
