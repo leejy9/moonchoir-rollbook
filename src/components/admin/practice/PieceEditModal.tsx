@@ -240,6 +240,8 @@ export const PieceEditModal: React.FC<PieceEditModalProps> = ({
 
           <PieceScoreSection
             piece={currentPiece}
+            pieceId={currentPiece.id}
+            activeJob={activeJob}
             stagedScore={stagedScore}
             failedJobs={failedJobs}
             onRetryJob={retryJob}
