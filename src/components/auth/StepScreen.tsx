@@ -95,7 +95,13 @@ export const StepScreen: React.FC<StepScreenProps> = ({
         </div>
       </div>
 
-      {footer && <footer className="step-screen-footer">{footer}</footer>}
+      {/* key={step}: 단계가 바뀔 때 푸터 버튼을 새로 만든다. 같은 버튼 요소가 type="button" →
+          type="submit"으로 바뀌면 방금 누른 클릭이 곧바로 다음 단계 폼을 제출해 버린다. */}
+      {footer && (
+        <footer key={step} className="step-screen-footer">
+          {footer}
+        </footer>
+      )}
     </div>
   );
 };
