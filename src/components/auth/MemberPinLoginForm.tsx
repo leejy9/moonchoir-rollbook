@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import type { BoundDeviceProfile } from '../../types/rollbook';
 import { sheetsService } from '../../services/sheets';
 import { completeMemberAuth } from '../../services/memberAuthSession';
-import { PinKeypad } from './PinKeypad';
+import { PinField, PIN_LENGTH } from './PinField';
 import '../../styles/v3/memberAuth.css';
 import '../../styles/v3/authScreens.css';
 
 export interface MemberPinLoginFormProps {
   onSuccess: (profile: BoundDeviceProfile) => void;
-  /** PIN_RESET_REQUIRED 시 PIN 재설정 2단계(코드 입력)로 이동 (BindingModal에서 전달) */
+  /** PIN_RESET_REQUIRED 시 PIN 재설정으로 이동 (BindingModal에서 전달) */
   onResetRequired?: (name: string) => void;
   initialName?: string;
   /** 개인정보 시트 내장 로그인: 이름을 고정하고 PIN만 입력 (R19-1) */
@@ -32,36 +32,22 @@ export const MemberPinLoginForm: React.FC<MemberPinLoginFormProps> = ({
     setErrorMsg('');
 
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      setErrorMsg('이름을 입력해 주세요.');
-      return;
-    }
-    if (!/^\d{6}$/.test(pin)) {
-      setErrorMsg('6자리 PIN을 입력해 주세요.');
-      return;
-    }
+    if (!trimmedName) { setErrorMsg('이름을 입력해 주세요.'); return; }
+    if (pin.length !== PIN_LENGTH) { setErrorMsg('6자리 PIN을 입력해 주세요.'); return; }
 
     setIsSubmitting(true);
     try {
-      const res = await sheetsService.memberLogin({
-        name: trimmedName,
-        pin,
-      });
-
+      const res = await sheetsService.memberLogin({ name: trimmedName, pin });
       if (!res.success || !res.token || !res.member) {
         setPin('');
         if (res.code === 'PIN_RESET_REQUIRED') {
-          if (onResetRequired) {
-            onResetRequired(trimmedName);
-            return;
-          }
+          if (onResetRequired) { onResetRequired(trimmedName); return; }
           setErrorMsg('운영진이 PIN을 초기화했습니다. 홈의 PIN 만들기 팝업에서 코드를 입력해 주세요.');
           return;
         }
         setErrorMsg(res.message || '이름 또는 PIN이 일치하지 않습니다.');
         return;
       }
-
       const bound = await completeMemberAuth(res);
       if (bound) onSuccess(bound);
     } catch {
@@ -75,46 +61,23 @@ export const MemberPinLoginForm: React.FC<MemberPinLoginFormProps> = ({
   return (
     <form onSubmit={handleLogin} className="ma-form">
       <div className="ma-field">
-        <label className="ma-label" htmlFor="pin-login-name">
-          이름
-        </label>
-        <input
-          id="pin-login-name"
-          type="text"
-          className="ma-input"
-          placeholder="예: 홍길동"
-          value={name}
-          readOnly={readOnlyIdentity}
-          disabled={readOnlyIdentity}
-          onChange={(e) => {
-            setName(e.target.value);
-            setErrorMsg('');
-          }}
-        />
+        <label className="ma-label" htmlFor="pin-login-name">이름</label>
+        <input id="pin-login-name" type="text" className="ma-input"
+          autoComplete="username" placeholder="예: 홍길동"
+          value={name} readOnly={readOnlyIdentity} disabled={readOnlyIdentity}
+          onChange={(e) => { setName(e.target.value); setErrorMsg(''); }} />
       </div>
 
-      <PinKeypad
-        value={pin}
-        onChange={(next) => {
-          setPin(next);
-          setErrorMsg('');
-        }}
-        label="PIN"
-        disabled={isSubmitting}
-        inputId="pin-login-keypad"
-      />
+      <PinField id="pin-login-pin" label="PIN" value={pin}
+        autoComplete="current-password" disabled={isSubmitting}
+        onChange={(v) => { setPin(v); setErrorMsg(''); }} />
 
       {errorMsg && (
-        <div className="ma-alert ma-alert-error" role="alert">
-          {errorMsg}
-        </div>
+        <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>
       )}
 
-      <button
-        type="submit"
-        className="ma-btn ma-btn-primary"
-        disabled={isSubmitting || pin.length !== 6}
-      >
+      <button type="submit" className="ma-btn ma-btn-primary"
+        disabled={isSubmitting || pin.length !== PIN_LENGTH}>
         {isSubmitting ? '로그인 중...' : '로그인'}
       </button>
     </form>
