@@ -88,6 +88,11 @@
   min-width: 0;
 }
 
+/* 신규 단원 추가 모드: 성별 칸이 없으므로 연락처가 한 줄 전체를 쓴다 */
+.admin-form-pair-row.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .admin-form-pair-row .modern-input,
 .admin-form-pair-row .modern-select {
   width: 100%;

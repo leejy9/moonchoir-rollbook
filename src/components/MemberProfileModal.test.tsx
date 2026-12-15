@@ -182,10 +182,10 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
   });
 
   describe('Plan 26c T6 (R17-1, R17-2, R17-3)', () => {
-    it('R17-1: renders 50:50 pair rows, full-width status, shortened role labels, and GenderToggle', () => {
-      const html = renderToString(
-        <MemberProfileModal {...defaultProps} member={{ ...mockMemberDefault, gender: '여성' }} />
-      );
+    it('R17-1: renders 50:50 pair rows, full-width status, shortened role labels, and GenderToggle', async () => {
+      const existing = { ...mockMemberDefault, id: 'mem_r171_existing', gender: '여성' };
+      await sheetsService.addMember(existing);
+      const html = renderToString(<MemberProfileModal {...defaultProps} member={existing} />);
       expect(html).toContain('admin-form-pair-row');
       expect(html).toContain('modern-field-group full-width');
       expect(html).toContain('>일반 단원</option>');
@@ -220,6 +220,25 @@ describe('MemberProfileModal Component & Status History Invariant', () => {
         />
       );
       expect(htmlUnset).toContain('PIN 미설정');
+    });
+
+    it('R17-1 보완: 기존 단원은 성별 토글이 보이고, 신규 단원 추가 모드에서는 성별이 없고 연락처가 한 줄 전체를 쓴다', async () => {
+      // 기존 단원: 서비스에 등록된 id
+      const existing = { ...mockMemberDefault, id: 'mem_r171_edit', gender: '남성' };
+      await sheetsService.addMember(existing);
+      const editHtml = renderToString(<MemberProfileModal {...defaultProps} member={existing} />);
+      expect(editHtml).toContain('성별');
+      expect(editHtml).toContain('남자');
+      expect(editHtml).toContain('여자');
+      expect(editHtml).not.toContain('is-single');
+
+      // 신규 단원 추가: 서비스에 없는 id(서버 신규 등록 함수는 성별을 저장하지 않는다)
+      const brandNew = { ...mockMemberDefault, id: 'mem_r171_brand_new', name: '', phone: '', phoneLast4: '' };
+      const newHtml = renderToString(<MemberProfileModal {...defaultProps} member={brandNew} />);
+      expect(newHtml).not.toContain('성별');
+      expect(newHtml).not.toContain('남자');
+      expect(newHtml).toContain('admin-form-pair-row is-single');
+      expect(newHtml).toContain('연락처');
     });
 
     it('R17-3: sheetsService.updateMember omits gender from UPDATE_MEMBER when updates lacks gender, and includes it when explicitly provided', async () => {

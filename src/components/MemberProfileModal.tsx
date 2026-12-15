@@ -68,6 +68,12 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
     };
   });
   const [genderDirty, setGenderDirty] = useState(false);
+  // 신규 단원 추가 모드: 서버 신규 등록 함수(fn_register_member__impl)가 성별을 저장하지 않으므로
+  // 이 모드에서는 성별 토글을 숨겨 "눌렀는데 저장 후 비는" 함정을 막는다(Plan 26c R17-1 보완).
+  const isNewMember = useMemo(
+    () => !sheetsService.getMembers(true, true).some((m) => m.id === member.id),
+    [member.id]
+  );
 
   const [initialData] = useState(() => ({
     name: String(member.name || ''),
@@ -500,7 +506,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
                       {!STANDARD_PARTS.includes(formData.part) && Boolean(formData.part) && (
                         <option value={formData.part}>{formData.part} (기존 지정)</option>
                       )}
-                      <option value="__CUSTOM__">✏️ 기타 (직접 입력)...</option>
+                      <option value="__CUSTOM__">✏️ 직접 입력</option>
                     </select>
                   </div>
                 </div>
@@ -524,7 +530,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
                 </div>
               )}
 
-              <div className="admin-form-pair-row">
+              <div className={`admin-form-pair-row${isNewMember ? ' is-single' : ''}`}>
                 <div className="modern-field-group">
                   <label className="modern-field-label">연락처 *</label>
                   <input
@@ -543,16 +549,18 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
                   )}
                 </div>
 
-                <div className="modern-field-group">
-                  <span className="modern-field-label">성별</span>
-                  <GenderToggle
-                    value={formData.gender || ''}
-                    onChange={(next) => {
-                      setFormData((prev) => ({ ...prev, gender: next }));
-                      setGenderDirty(true);
-                    }}
-                  />
-                </div>
+                {!isNewMember && (
+                  <div className="modern-field-group">
+                    <span className="modern-field-label">성별</span>
+                    <GenderToggle
+                      value={formData.gender || ''}
+                      onChange={(next) => {
+                        setFormData((prev) => ({ ...prev, gender: next }));
+                        setGenderDirty(true);
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="modern-field-group full-width">
