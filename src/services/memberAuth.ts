@@ -15,11 +15,14 @@ export interface MemberAuthProfile {
   privacyAgreedAt: string;
 }
 
+export type MemberSessionProfile = MemberAuthProfile & {
+  phone?: string;
+};
+
 export interface MemberAuthSessionResult {
   success: boolean;
   code?: string;
   message?: string;
-  existingMemberId?: string;
   token?: string;
   expiresAt?: string;
   member?: MemberAuthProfile;
@@ -30,7 +33,7 @@ export interface MemberSessionCheckResult {
   valid: boolean;
   code?: string;
   message?: string;
-  member?: MemberAuthProfile;
+  member?: MemberSessionProfile;
 }
 
 export interface MemberSimpleResult {
@@ -42,7 +45,6 @@ export interface MemberSimpleResult {
 
 export interface MemberLoginPayload {
   name: string;
-  phone: string;
   pin: string;
 }
 
@@ -214,7 +216,6 @@ export function memberLogin(
 ): Promise<MemberAuthSessionResult> {
   return callMemberAuthRpc<MemberAuthSessionResult>(config, 'fn_member_login', {
     name: payload.name,
-    phone: payload.phone,
     pin: payload.pin,
   });
 }

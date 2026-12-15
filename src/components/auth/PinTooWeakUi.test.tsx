@@ -95,7 +95,7 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
 
     act(() => {
       mounted.root.render(
-        <MemberInviteSignupForm onSuccess={vi.fn()} onSwitchToClaim={vi.fn()} />
+        <MemberInviteSignupForm onSuccess={vi.fn()} />
       );
     });
 

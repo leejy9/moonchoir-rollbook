@@ -41,6 +41,7 @@ export interface ProfileTabProps {
   openMemberProfileSignal?: number;
   onMemberProfileOpened?: () => void;
   onProfileUpdated?: (profile: BoundDeviceProfile) => void;
+  onOpenPinSetup?: () => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
@@ -58,6 +59,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   openMemberProfileSignal = 0,
   onMemberProfileOpened,
   onProfileUpdated,
+  onOpenPinSetup,
 }) => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSheet, setActiveSheet] = useState<
@@ -350,6 +352,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           onProfileUpdated={(updatedProfile) => {
             onProfileUpdated?.(updatedProfile);
           }}
+          onOpenPinSetup={onOpenPinSetup}
         />
       )}
     </div>

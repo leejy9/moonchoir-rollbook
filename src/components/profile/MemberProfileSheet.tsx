@@ -9,7 +9,6 @@ import {
 import { sheetsService } from '../../services/sheets';
 import type { BoundDeviceProfile, Member } from '../../types/rollbook';
 import { formatPhoneNumber } from '../../utils/memberPhone';
-import { MemberClaimPinForm } from '../auth/MemberClaimPinForm';
 import { MemberPinLoginForm } from '../auth/MemberPinLoginForm';
 import { PinKeypad } from '../auth/PinKeypad';
 import '../../styles/v3/memberAuth.css';
@@ -18,20 +17,20 @@ export interface MemberProfileSheetProps {
   member: Member;
   onClose: () => void;
   onProfileUpdated: (profile: BoundDeviceProfile) => void;
+  onOpenPinSetup?: () => void;
 }
 
 export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
   member,
   onClose,
   onProfileUpdated,
+  onOpenPinSetup,
 }) => {
   const [sessionToken, setSessionToken] = useState<string | null>(() => getMemberSessionToken());
   const [pinJustClaimed, setPinJustClaimed] = useState(false);
-  const [forceClaimReset, setForceClaimReset] = useState(false);
 
   const isPinUnset =
-    !pinJustClaimed &&
-    (forceClaimReset || member.hasPin === false || member.pinMustReset === true);
+    !pinJustClaimed && (member.hasPin === false || member.pinMustReset === true);
   const canEdit = !isPinUnset && Boolean(sessionToken);
 
   // Editable fields (locked when !canEdit)
@@ -330,13 +329,19 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
 
           {isPinUnset && (
             <div className="ma-list-card">
-              <MemberClaimPinForm
-                initialName={member.name}
-                initialPhone={member.phone || ''}
-                readOnlyName={true}
-                requireClaimCode={forceClaimReset || member.pinMustReset === true}
-                onSuccess={handleAuthCompleted}
-              />
+              <p className="ma-help">
+                PIN 설정을 완료하면 이름·연락처·성별·입단일자를 수정할 수 있습니다.
+              </p>
+              <button
+                type="button"
+                className="ma-btn ma-btn-primary"
+                onClick={() => {
+                  onClose();
+                  onOpenPinSetup?.();
+                }}
+              >
+                PIN 만들기
+              </button>
             </div>
           )}
 
@@ -344,10 +349,8 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
             <div className="ma-list-card">
               <MemberPinLoginForm
                 initialName={member.name}
-                initialPhone={member.phone || ''}
                 readOnlyIdentity={true}
                 onSuccess={handleAuthCompleted}
-                onSwitchToClaim={() => setForceClaimReset(true)}
               />
             </div>
           )}

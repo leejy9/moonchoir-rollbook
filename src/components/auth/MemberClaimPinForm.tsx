@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
-import {
-  bindDeviceProfile,
-  getBoundDeviceProfile,
-  getOrCreateDeviceId,
-  setMemberSessionToken,
-} from '../../services/auth';
 import { sheetsService } from '../../services/sheets';
+import { completeMemberAuth } from '../../services/memberAuthSession';
 import type { BoundDeviceProfile } from '../../types/rollbook';
 import { formatPhoneNumber } from '../../utils/memberPhone';
 import { PinKeypad } from './PinKeypad';
@@ -18,6 +13,7 @@ export interface MemberClaimPinFormProps {
   initialPhone?: string;
   readOnlyName?: boolean;
   requireClaimCode?: boolean;
+  submitLabel?: string;
   onCancel?: () => void;
 }
 
@@ -27,6 +23,7 @@ export const MemberClaimPinForm: React.FC<MemberClaimPinFormProps> = ({
   initialPhone = '',
   readOnlyName = false,
   requireClaimCode = false,
+  submitLabel = 'PIN 설정 완료',
   onCancel,
 }) => {
   const claimMode = sheetsService.getConfig().memberClaimMode;
@@ -108,19 +105,7 @@ export const MemberClaimPinForm: React.FC<MemberClaimPinFormProps> = ({
         return;
       }
 
-      const deviceId = getOrCreateDeviceId();
-      bindDeviceProfile(
-        res.member.id,
-        res.member.name,
-        res.member.part,
-        res.member.phoneLast4,
-        deviceId
-      );
-      setMemberSessionToken(res.token);
-      await sheetsService.refreshRemoteData({ force: true });
-      sheetsService.getMembers(true);
-
-      const updated = getBoundDeviceProfile();
+      const updated = await completeMemberAuth(res);
       if (updated) {
         onSuccess(updated);
       }
@@ -259,7 +244,7 @@ export const MemberClaimPinForm: React.FC<MemberClaimPinFormProps> = ({
             confirmPin.length < 6
           }
         >
-          {isSubmitting ? 'PIN 저장 중...' : 'PIN 설정 완료'}
+          {isSubmitting ? 'PIN 저장 중...' : submitLabel}
         </button>
       </div>
     </form>
