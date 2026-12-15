@@ -106,21 +106,7 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
     };
   }, [triggerMinimizeHint]);
 
-  // Swipe-to-dismiss gesture handling
-  const touchStartY = useRef<number | null>(null);
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    touchStartY.current = e.clientY;
-  };
-
   const handleClose = () => onClose();
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (touchStartY.current === null) return;
-    const deltaY = e.clientY - touchStartY.current;
-    touchStartY.current = null;
-    if (deltaY >= 80) handleClose();
-  };
 
   if (!currentTrack && !activeVideo) {
     return null;
@@ -230,16 +216,7 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
       aria-modal="true"
       aria-label="오디오 플레이어 전체 화면"
     >
-      <div
-        className="full-player-sheet"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-      >
-        {/* Pull Handle */}
-        <div className="full-player-pull-area" aria-hidden="true" onClick={handleClose}>
-          <div className="full-player-pull-handle" />
-        </div>
-
+      <div className="full-player-sheet">
         {/* Top Bar: Fold down, Source tag & title, Score button */}
         <div className="full-player-header">
           <button

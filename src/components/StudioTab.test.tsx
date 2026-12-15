@@ -145,6 +145,8 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
   });
 
   it('renders Studio screen with title "연습실", search bar, scope dropdown, and piece rows', () => {
+    // 전체 곡을 직접 고른 상태(기본값은 가까운 공연 — 아래 별도 테스트)
+    writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
     const html = renderToString(
       <AudioPlayerProvider>
         <StudioTab />
@@ -357,5 +359,42 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       expect(html).not.toContain('studio-score-suite-btn');
     });
   });
-});
 
+  describe('기본 범위 — 가까운 다가오는 공연, 없으면 전체 곡', () => {
+    const withDate = (date: string): PracticeCatalog => ({
+      ...mockCatalog,
+      performances: [{ ...mockCatalog.performances[0], performanceDate: date }],
+    });
+    const render = () =>
+      renderToString(
+        <AudioPlayerProvider>
+          <StudioTab onOpenScore={vi.fn()} />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+    it('고른 범위가 없으면 날짜가 지나지 않은 가장 가까운 공연으로 시작하고 전체 재생이 보인다', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(withDate('2099-01-01'));
+      const html = render();
+      expect(html).toContain('정기연주회 · 1월 1일');
+      expect(html).toContain('studio-play-all-btn');
+      expect(html).not.toContain('studio-scope-hint');
+    });
+
+    it('다가오는 공연이 없으면 전체 곡으로 시작하고 공연 선택 안내가 보인다', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(withDate('2000-01-01'));
+      const html = render();
+      expect(html).toContain('전체 곡');
+      expect(html).not.toContain('studio-play-all-btn');
+      expect(html).toContain('studio-scope-hint');
+      expect(html).toContain('공연을 고르면 악보 연속 보기와 전체 재생을 쓸 수 있어요');
+    });
+
+    it('직접 전체 곡을 고르면 가까운 공연이 있어도 전체 곡을 보여 준다', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(withDate('2099-01-01'));
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+      const html = render();
+      expect(html).toContain('전체 곡');
+      expect(html).toContain('studio-scope-hint');
+    });
+  });
+});

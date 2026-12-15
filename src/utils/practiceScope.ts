@@ -208,6 +208,32 @@ export function buildProgramScopes(
   return buildPerformanceScopes(catalog, todayStr);
 }
 
+function isPerformanceScopeItem(item: ProgramScopeItem): boolean {
+  return !item.isDivider && item.id !== 'ALL' && item.id !== 'UNASSIGNED';
+}
+
+/**
+ * 연습실을 열 때 기본으로 보여 줄 공연: 날짜가 있고 아직 지나지 않은 가장 가까운 공연.
+ * 없으면 null(호출부가 "전체 곡"으로 되돌린다). 날짜 미정 공연은 가까운 공연으로 치지 않는다.
+ */
+export function getNearestUpcomingScopeId(scopes: ProgramScopeItem[]): string | null {
+  const found = scopes.find((s) => isPerformanceScopeItem(s) && !s.isPast && Boolean(s.dateStr));
+  return found ? found.id : null;
+}
+
+/**
+ * "전체 곡" 안내의 [공연 보기] 버튼이 고를 공연: 가까운 다가오는 공연, 없으면 가장 최근 지난 공연.
+ * 고를 공연이 하나도 없으면 null.
+ */
+export function getGuideScopeId(scopes: ProgramScopeItem[]): string | null {
+  const nearest = getNearestUpcomingScopeId(scopes);
+  if (nearest) return nearest;
+  const recentPast = scopes.find((s) => isPerformanceScopeItem(s) && s.isPast);
+  if (recentPast) return recentPast.id;
+  const anyPerf = scopes.find((s) => isPerformanceScopeItem(s));
+  return anyPerf ? anyPerf.id : null;
+}
+
 /**
  * Filter and sort pieces according to selected scope (MEMBER_UX_V3_SPEC §3-1).
  */

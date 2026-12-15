@@ -6,13 +6,18 @@ import { getKSTDateString } from '../utils/date';
 import {
   buildPerformanceScopes,
   filterPiecesByScope,
+  getGuideScopeId,
+  getNearestUpcomingScopeId,
   searchPieces,
 } from '../utils/practiceScope';
 import { PieceDetail } from './studio/PieceDetail';
 import { PieceListItem } from './studio/PieceListItem';
 import { ProgramScopeMenu } from './studio/ProgramScopeMenu';
+import { PlayAllPickerSheet } from './studio/PlayAllPickerSheet';
 import { useAudioPlayer } from './audio/audioPlayerContext';
 import { buildPerformanceQueue } from '../utils/practiceQueue';
+import { buildPlayAllChoices } from '../utils/playAllChoices';
+import type { PlayableTrackItem } from '../utils/audioQueue';
 import { buildScoreSuite, getFirstScorablePiece } from '../utils/scoreSuite';
 import '../styles/v3/studio.css';
 
@@ -30,7 +35,7 @@ export interface StudioTabProps {
  * - 공연 선택 시 "전체 재생" 및 "악보 연속" 버튼 (V25, §3-1, Plan 24)
  * - 곡 이름, 작곡가, 편곡자, 공연명 실시간 검색 (searchPieces)
  * - 공연별 순서 선택 시 1부터 번호 (라벤더 색), 전체 곡/공연 미정은 created_at 내림차순
- * - 마지막 선택 범위 기기 기억 (PREFERENCE_KEYS.STUDIO_SCOPE)
+ * - 기본 범위: 가장 가까운 다가오는 공연(없으면 전체 곡). 직접 고른 범위는 앱을 켠 동안만 기억
  * - 단원 읽기 전용 곡 상세 (PieceDetail)
  */
 export const StudioTab: React.FC<StudioTabProps> = ({
@@ -58,12 +63,12 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     [onSelectPiece]
   );
 
-  // Preference for selected program scope
+  // 사용자가 직접 고른 범위(앱을 켠 동안만 기억, 켤 때마다 비워진다). 빈 값 = 아직 고르지 않음 → 기본값 사용.
   const [selectedScopeId, setSelectedScopeId] = useState<string>(() => {
     return readPreference<string>(
       PREFERENCE_KEYS.STUDIO_SCOPE,
       (v): v is string => typeof v === 'string',
-      'ALL'
+      ''
     );
   });
 
@@ -93,12 +98,16 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     return buildPerformanceScopes(catalog, todayStr);
   }, [catalog, todayStr]);
 
-  // Derived effective scope; if selected scope was removed, fall back to 'ALL'
+  // 기본 범위: 가장 가까운 다가오는 공연, 없으면 "전체 곡". 직접 고른 범위가 사라졌으면 기본값으로 되돌린다.
+  const defaultScopeId = useMemo(() => getNearestUpcomingScopeId(scopes) ?? 'ALL', [scopes]);
   const effectiveScopeId = useMemo(() => {
     if (selectedScopeId === 'ALL' || selectedScopeId === 'UNASSIGNED') return selectedScopeId;
-    const exists = scopes.some((s) => s.id === selectedScopeId);
-    return exists ? selectedScopeId : 'ALL';
-  }, [scopes, selectedScopeId]);
+    if (selectedScopeId && scopes.some((s) => s.id === selectedScopeId)) return selectedScopeId;
+    return defaultScopeId;
+  }, [scopes, selectedScopeId, defaultScopeId]);
+
+  // 전체 곡 상태에서 공연을 고르도록 안내할 때 이동할 공연
+  const guideScopeId = useMemo(() => getGuideScopeId(scopes), [scopes]);
 
   const handleSelectScope = useCallback((scopeId: string) => {
     setSelectedScopeId(scopeId);
@@ -132,20 +141,41 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     onOpenScore(firstSuiteScorePiece, effectiveScopeId);
   }, [isPerformanceScope, firstSuiteScorePiece, onOpenScore, effectiveScopeId]);
 
-  const handlePlayAll = useCallback(() => {
-    if (!isPerformanceScope || perfQueue.length === 0) return;
-    const perfTitle =
+  // "전체 재생"은 바로 재생하지 않고, 어떤 곡을 어떤 음원으로 재생할지 고르는 창을 먼저 연다.
+  const [showPlayAllPicker, setShowPlayAllPicker] = useState(false);
+
+  const playAllChoices = useMemo(() => {
+    if (!isPerformanceScope || !showPlayAllPicker) return [];
+    return buildPlayAllChoices(effectiveScopeId, catalog, config);
+  }, [isPerformanceScope, showPlayAllPicker, effectiveScopeId, catalog, config]);
+
+  const performanceTitle = useMemo(
+    () =>
       scopes.find((s) => s.id === effectiveScopeId)?.title ||
       catalog.performances.find((p) => p.id === effectiveScopeId)?.title ||
-      '공연';
-    audioPlayer.playQueue(
-      { kind: 'performance', id: effectiveScopeId, title: perfTitle },
-      perfQueue,
-      0,
-      'off'
-    );
-    onOpenFullPlayer?.();
-  }, [isPerformanceScope, perfQueue, audioPlayer, effectiveScopeId, scopes, catalog.performances, onOpenFullPlayer]);
+      '공연',
+    [scopes, effectiveScopeId, catalog.performances]
+  );
+
+  const handlePlayAll = useCallback(() => {
+    if (!isPerformanceScope || perfQueue.length === 0) return;
+    setShowPlayAllPicker(true);
+  }, [isPerformanceScope, perfQueue.length]);
+
+  const handleStartPlayAll = useCallback(
+    (queue: PlayableTrackItem[]) => {
+      if (queue.length === 0) return;
+      audioPlayer.playQueue(
+        { kind: 'performance', id: effectiveScopeId, title: performanceTitle },
+        queue,
+        0,
+        'off'
+      );
+      setShowPlayAllPicker(false);
+      onOpenFullPlayer?.();
+    },
+    [audioPlayer, effectiveScopeId, performanceTitle, onOpenFullPlayer]
+  );
 
   // Filter and sort pieces by scope
   const scopedPieces = useMemo(() => {
@@ -343,6 +373,19 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         )}
       </div>
 
+      {effectiveScopeId === 'ALL' && guideScopeId && !searchQuery && (
+        <div className="studio-scope-hint" role="note">
+          <span>공연을 고르면 악보 연속 보기와 전체 재생을 쓸 수 있어요.</span>
+          <button
+            type="button"
+            className="studio-scope-hint-btn"
+            onClick={() => handleSelectScope(guideScopeId)}
+          >
+            공연 보기
+          </button>
+        </div>
+      )}
+
       {/* 4. Empty State */}
       {displayedPieces.length === 0 && (
         <div
@@ -373,6 +416,15 @@ export const StudioTab: React.FC<StudioTabProps> = ({
           />
         ))}
       </div>
+
+      {showPlayAllPicker && isPerformanceScope && (
+        <PlayAllPickerSheet
+          performanceTitle={performanceTitle}
+          choices={playAllChoices}
+          onClose={() => setShowPlayAllPicker(false)}
+          onStart={handleStartPlayAll}
+        />
+      )}
     </div>
   );
 };
