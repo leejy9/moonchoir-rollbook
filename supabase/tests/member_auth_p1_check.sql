@@ -148,7 +148,7 @@ begin
     raise exception 'T1-INV FAIL: invalid generated invite code format: %', v_invite_code;
   end if;
 
-  -- Existing member tries signup with invite -> ALREADY_MEMBER and used_count stays 0
+  -- Existing member tries signup with invite -> NAME_TAKEN (Plan 26c R6-1) and used_count stays 0
   v_res := fn_member_signup_with_invite(jsonb_build_object(
     'inviteCode', v_invite_code,
     'name', '홍길동',
@@ -157,12 +157,12 @@ begin
     'pin', '123456',
     'privacyAgreed', true
   ));
-  if coalesce((v_res->>'success')::boolean, true) is not false or v_res->>'code' <> 'ALREADY_MEMBER' then
-    raise exception 'T1-INV FAIL: existing member should get ALREADY_MEMBER, got %', v_res;
+  if coalesce((v_res->>'success')::boolean, true) is not false or v_res->>'code' <> 'NAME_TAKEN' then
+    raise exception 'T1-INV FAIL: existing member should get NAME_TAKEN, got %', v_res;
   end if;
   select used_count into v_used_count from member_invite_codes where id = v_invite_id;
   if v_used_count <> 0 then
-    raise exception 'T1-INV FAIL: invite code must not be consumed on ALREADY_MEMBER (used_count=%)', v_used_count;
+    raise exception 'T1-INV FAIL: invite code must not be consumed on NAME_TAKEN (used_count=%)', v_used_count;
   end if;
 
   -- New member signs up with invite -> succeeds and consumes 1-time code
