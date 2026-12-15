@@ -21,13 +21,23 @@ export function mergeAdminPrivateFields(members: Member[], privateMembers: Membe
 }
 
 /**
+ * 브라우저 저장소(localStorage) 또는 운영진 로그아웃 시 전화번호만 지운다(R1-5).
+ * boundDeviceId/boundDeviceAt은 스위치(memberAuthEnforced)가 켜지기 전까지 유지한다.
+ */
+export function stripMemberPhones(members: Member[]): Member[] {
+  return members.map((member) => ({
+    ...member,
+    phone: '',
+  }));
+}
+
+/**
  * 스위치 on 상태에서 localStorage 캐시 저장 또는 운영진 로그아웃 시
  * 비공개 전화번호·기기ID가 브라우저 저장소나 메모리에 남지 않도록 지운다.
  */
 export function stripAdminPrivateFields(members: Member[]): Member[] {
-  return members.map((member) => ({
+  return stripMemberPhones(members).map((member) => ({
     ...member,
-    phone: '',
     boundDeviceId: undefined,
     boundDeviceAt: undefined,
   }));
