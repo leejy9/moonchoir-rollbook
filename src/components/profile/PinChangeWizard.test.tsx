@@ -6,13 +6,14 @@ import {
   collectByTag,
   getTextContent,
   mountMockDom,
+  submitForm,
   type MountedTestRoot,
 } from '../../__tests__/mockDom';
 import { bindDeviceProfile, clearDeviceProfile, getMemberSessionToken } from '../../services/auth';
 import { sheetsService } from '../../services/sheets';
 import { PinChangeWizard } from './PinChangeWizard';
 
-describe('PinChangeWizard (Plan 26c T5 / R15-1)', () => {
+describe('PinChangeWizard (Plan 26d R7)', () => {
   let mounted: MountedTestRoot;
 
   beforeEach(() => {
@@ -30,7 +31,7 @@ describe('PinChangeWizard (Plan 26c T5 / R15-1)', () => {
   const findInput = (id: string) =>
     collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === id)!;
 
-  it('auto-advances 1/3 -> 2/3 -> 3/3, supports back, sends only {memberToken,currentPin,newPin}, and shows done', async () => {
+  it('requires 다음/PIN 변경 buttons (no auto-advance), supports back, sends only {memberToken,currentPin,newPin}, and shows done', async () => {
     const updateSpy = vi.spyOn(sheetsService, 'memberUpdateProfile').mockResolvedValue({
       success: true,
       token: 'tok_rotated_pin_change',
@@ -50,29 +51,36 @@ describe('PinChangeWizard (Plan 26c T5 / R15-1)', () => {
       );
     });
 
-    expect(getTextContent(mounted.container)).toContain('1/3');
+    expect(getTextContent(mounted.container)).toContain('1 / 3');
     expect(getTextContent(mounted.container)).toContain('현재 PIN');
 
-    // Step 1 -> Step 2
+    // 6자리 입력만으로는 넘어가지 않음
     act(() => changeInput(findInput('pin-change-current'), '135790'));
-    expect(getTextContent(mounted.container)).toContain('2/3');
+    expect(getTextContent(mounted.container)).toContain('1 / 3');
+
+    // Step 1 -> Step 2
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    expect(getTextContent(mounted.container)).toContain('2 / 3');
     expect(getTextContent(mounted.container)).toContain('새 PIN');
 
     // Back from step 2 -> step 1
     const backBtn = collectByTag(mounted.container, 'button').find(
-      (b) => getTextContent(b).trim() === '뒤로'
+      (b) => b.getAttribute('aria-label') === '뒤로'
     )!;
     act(() => clickEl(backBtn));
-    expect(getTextContent(mounted.container)).toContain('1/3');
+    expect(getTextContent(mounted.container)).toContain('1 / 3');
 
     // Step 1 -> Step 2 -> Step 3 -> submit
     act(() => changeInput(findInput('pin-change-current'), '135790'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
     act(() => changeInput(findInput('pin-change-new'), '258369'));
-    expect(getTextContent(mounted.container)).toContain('3/3');
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    expect(getTextContent(mounted.container)).toContain('3 / 3');
     expect(getTextContent(mounted.container)).toContain('새 PIN 확인');
 
+    act(() => changeInput(findInput('pin-change-confirm'), '258369'));
     await act(async () => {
-      changeInput(findInput('pin-change-confirm'), '258369');
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
 
@@ -92,7 +100,7 @@ describe('PinChangeWizard (Plan 26c T5 / R15-1)', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('handles mismatch, CURRENT_PIN_MISMATCH, PIN_TOO_WEAK, and PIN_LOCKED per R15-1', async () => {
+  it('handles mismatch, CURRENT_PIN_MISMATCH, PIN_TOO_WEAK, and PIN_LOCKED per R7', async () => {
     const updateSpy = vi
       .spyOn(sheetsService, 'memberUpdateProfile')
       .mockResolvedValueOnce({
@@ -126,9 +134,12 @@ describe('PinChangeWizard (Plan 26c T5 / R15-1)', () => {
 
     // Mismatch on step 3 -> back to step 2 with exact message
     act(() => changeInput(findInput('pin-change-current'), '135790'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
     act(() => changeInput(findInput('pin-change-new'), '258369'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
     act(() => changeInput(findInput('pin-change-confirm'), '999888'));
-    expect(getTextContent(mounted.container)).toContain('2/3');
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    expect(getTextContent(mounted.container)).toContain('2 / 3');
     expect(getTextContent(mounted.container)).toContain(
       '두 번 입력한 PIN이 일치하지 않습니다. 다시 확인해 주세요.'
     );
@@ -136,27 +147,34 @@ describe('PinChangeWizard (Plan 26c T5 / R15-1)', () => {
 
     // CURRENT_PIN_MISMATCH -> back to step 1
     act(() => changeInput(findInput('pin-change-new'), '258369'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    act(() => changeInput(findInput('pin-change-confirm'), '258369'));
     await act(async () => {
-      changeInput(findInput('pin-change-confirm'), '258369');
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
-    expect(getTextContent(mounted.container)).toContain('1/3');
+    expect(getTextContent(mounted.container)).toContain('1 / 3');
     expect(getTextContent(mounted.container)).toContain('현재 PIN이 일치하지 않습니다.');
 
     // PIN_TOO_WEAK -> back to step 2
     act(() => changeInput(findInput('pin-change-current'), '135790'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
     act(() => changeInput(findInput('pin-change-new'), '123456'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    act(() => changeInput(findInput('pin-change-confirm'), '123456'));
     await act(async () => {
-      changeInput(findInput('pin-change-confirm'), '123456');
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
-    expect(getTextContent(mounted.container)).toContain('2/3');
+    expect(getTextContent(mounted.container)).toContain('2 / 3');
     expect(getTextContent(mounted.container)).toContain('쉬운 PIN은 사용할 수 없습니다.');
 
     // PIN_LOCKED -> calls onPinLocked with server message
     act(() => changeInput(findInput('pin-change-new'), '258369'));
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+    act(() => changeInput(findInput('pin-change-confirm'), '258369'));
     await act(async () => {
-      changeInput(findInput('pin-change-confirm'), '258369');
+      submitForm(collectByTag(mounted.container, 'form')[0]);
       await Promise.resolve();
     });
     expect(onPinLocked).toHaveBeenCalledWith('PIN이 잠겼습니다.');

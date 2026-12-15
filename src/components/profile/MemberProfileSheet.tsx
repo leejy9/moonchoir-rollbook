@@ -217,47 +217,31 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
         : '010-0000-0000';
 
   return (
-    <div
-      className={`mc-sheet-backdrop ${phaseClass}`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="member-profile-sheet-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) requestClose();
-      }}
-    >
-      <div className="mc-sheet-panel">
-        <div className="profile-sheet-header">
-          <h2 id="member-profile-sheet-title" className="profile-sheet-title">
-            개인정보 관리하기
-          </h2>
-          <button
-            type="button"
-            className="profile-sheet-close-btn"
-            onClick={requestClose}
-            aria-label="닫기"
-          >
-            ×
-          </button>
-        </div>
+    <>
+      <div
+        className={`mc-sheet-backdrop ${phaseClass}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="member-profile-sheet-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) requestClose();
+        }}
+      >
+        <div className="mc-sheet-panel">
+          <div className="profile-sheet-header">
+            <h2 id="member-profile-sheet-title" className="profile-sheet-title">
+              개인정보 관리하기
+            </h2>
+            <button
+              type="button"
+              className="profile-sheet-close-btn"
+              onClick={requestClose}
+              aria-label="닫기"
+            >
+              ×
+            </button>
+          </div>
 
-        {showPinChange && sessionToken ? (
-          <PinChangeWizard
-            memberToken={sessionToken}
-            onBack={() => setShowPinChange(false)}
-            onTokenUpdated={(nextToken) => setSessionToken(nextToken)}
-            onPinLocked={(msg) => {
-              setShowPinChange(false);
-              setErrorMsg(msg);
-            }}
-            onSessionExpired={(msg) => {
-              clearMemberSessionToken();
-              setSessionToken(null);
-              setShowPinChange(false);
-              setErrorMsg(msg);
-            }}
-          />
-        ) : (
           <div className="ma-stack">
             {isPinUnset && (
               <div className="ma-alert ma-alert-warning" role="status">
@@ -411,8 +395,26 @@ export const MemberProfileSheet: React.FC<MemberProfileSheetProps> = ({
               </div>
             )}
           </div>
-        )}
+        </div>
       </div>
-    </div>
+
+      {showPinChange && sessionToken && (
+        <PinChangeWizard
+          memberToken={sessionToken}
+          onBack={() => setShowPinChange(false)}
+          onTokenUpdated={(nextToken) => setSessionToken(nextToken)}
+          onPinLocked={(msg) => {
+            setShowPinChange(false);
+            setErrorMsg(msg);
+          }}
+          onSessionExpired={(msg) => {
+            clearMemberSessionToken();
+            setSessionToken(null);
+            setShowPinChange(false);
+            setErrorMsg(msg);
+          }}
+        />
+      )}
+    </>
   );
 };

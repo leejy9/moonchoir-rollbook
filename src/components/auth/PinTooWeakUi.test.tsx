@@ -178,17 +178,26 @@ describe('Plan 26b T4 (R3-5) — PIN_TOO_WEAK UI handling', () => {
       changeInput(findInput('pin-change-current'), '135790');
     });
     act(() => {
+      submitForm(collectByTag(mounted.container, 'form').find((f) => f.getAttribute('id') === 'pin-change-step1-form')!);
+    });
+    act(() => {
       changeInput(findInput('pin-change-new'), '123456');
     });
-    await act(async () => {
+    act(() => {
+      submitForm(collectByTag(mounted.container, 'form').find((f) => f.getAttribute('id') === 'pin-change-step2-form')!);
+    });
+    act(() => {
       changeInput(findInput('pin-change-confirm'), '123456');
+    });
+    await act(async () => {
+      submitForm(collectByTag(mounted.container, 'form').find((f) => f.getAttribute('id') === 'pin-change-step3-form')!);
       await Promise.resolve();
     });
 
     expect(getTextContent(mounted.container)).toContain(
       '너무 쉬운 PIN은 사용할 수 없습니다. 다른 번호를 입력해 주세요.'
     );
-    expect(getTextContent(mounted.container)).toContain('2/3');
+    expect(getTextContent(mounted.container)).toContain('2 / 3');
     expect(findInput('pin-change-new').value).toBe('');
   });
 });
