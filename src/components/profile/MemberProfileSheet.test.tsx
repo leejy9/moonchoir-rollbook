@@ -273,4 +273,51 @@ describe('MemberProfileSheet (Plan 26c T4 / R14, R16, R19)', () => {
       collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === 'pin-login-phone')
     ).toBeUndefined();
   });
+
+  it('R7: overlays PinChangeWizard above MemberProfileSheet and preserves sheet state when closed', async () => {
+    bindDeviceProfile('mem_1', '김단원', '소프라노', '5678');
+    setMemberSessionToken('tok_valid_session_abc');
+    vi.spyOn(sheetsService, 'memberSessionCheck').mockResolvedValue({
+      success: true,
+      valid: true,
+    });
+
+    await act(async () => {
+      mounted.root.render(
+        <MemberProfileSheet
+          member={{ ...baseMember, hasPin: true }}
+          onClose={vi.fn()}
+          onProfileUpdated={vi.fn()}
+        />
+      );
+      await Promise.resolve();
+    });
+
+    const nameInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'profile-edit-name'
+    )!;
+    act(() => changeInput(nameInput, '김편집중'));
+
+    const openWizardBtn = collectByTag(mounted.container, 'button').find(
+      (b) => getTextContent(b).trim() === 'PIN 변경'
+    )!;
+    act(() => clickEl(openWizardBtn));
+
+    // PinChangeWizard overlays while sheet input remains mounted underneath
+    expect(getTextContent(mounted.container)).toContain('현재 PIN');
+    expect(getTextContent(mounted.container)).toContain('1 / 3');
+    expect(
+      collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === 'profile-edit-name')?.value
+    ).toBe('김편집중');
+
+    // Back closes PinChangeWizard and preserves sheet edits
+    const backBtn = collectByTag(mounted.container, 'button').find(
+      (b) => b.getAttribute('aria-label') === '뒤로'
+    )!;
+    act(() => clickEl(backBtn));
+    expect(getTextContent(mounted.container)).not.toContain('현재 PIN');
+    expect(
+      collectByTag(mounted.container, 'input').find((el) => el.getAttribute('id') === 'profile-edit-name')?.value
+    ).toBe('김편집중');
+  });
 });
