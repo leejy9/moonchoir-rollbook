@@ -82,11 +82,17 @@ export const PinResetForm: React.FC<PinResetFormProps> = ({
       if (code === 'IDENTITY_MISMATCH') {
         goTo(2, '이름 또는 전화번호가 맞지 않습니다. 계속 안 되면 운영진에게 문의해 주세요.'); return;
       }
-      if (code === 'CLAIM_CODE_REQUIRED' || code === 'CLAIM_CODE_INVALID') { goTo(4); return; }
-      if (code === 'PIN_TOO_WEAK' || code === 'INVALID_PIN') {
-        setPin(''); setConfirmPin(''); goTo(5); return;
+      if (code === 'CLAIM_CODE_REQUIRED' || code === 'CLAIM_CODE_INVALID') {
+        setClaimCode('');
+        goTo(4, res.message || '인증 코드를 확인해 주세요.'); return;
       }
-      if (code === 'PRIVACY_REQUIRED') { goTo(1); return; }
+      if (code === 'PIN_TOO_WEAK' || code === 'INVALID_PIN') {
+        setPin(''); setConfirmPin('');
+        goTo(5, res.message || 'PIN을 다시 입력해 주세요.'); return;
+      }
+      if (code === 'PRIVACY_REQUIRED') {
+        goTo(1, res.message || '개인정보 수집·이용에 동의해 주세요.'); return;
+      }
       setErrorMsg(res.message || '오류가 발생했습니다.');
     } catch {
       setErrorMsg('서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.');

@@ -145,5 +145,31 @@ describe('PinResetForm (Plan 26d R5)', () => {
 
     // Back at step 4
     expect(collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'reset-claim-code')).toBeDefined();
+    // 서버 메시지가 보여야 하고(조용히 돌아가면 사용자가 이유를 모른다), 틀린 코드는 비워진다
+    expect(getTextContent(mounted.container)).toContain('코드가 올바르지 않습니다.');
+    expect(collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'reset-claim-code')!.value).toBe('');
+  });
+
+  it('PIN_TOO_WEAK routes back to step 5 and shows the server message', async () => {
+    vi.spyOn(sheetsService, 'memberClaimPin').mockResolvedValueOnce({
+      success: false, code: 'PIN_TOO_WEAK', message: '너무 쉬운 PIN은 사용할 수 없습니다.',
+    });
+    render();
+    await advanceToStep2();
+    const nameInput = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'pin-reset-name')!;
+    const phoneInput = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'pin-reset-phone')!;
+    act(() => { changeInput(nameInput, '박소프'); changeInput(phoneInput, '01012345678'); });
+    act(() => clickEl(collectByTag(mounted.container, 'button').find((b) => getTextContent(b).includes('이미 코드를 받았어요'))!));
+    act(() => changeInput(collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'reset-claim-code')!, '123456'));
+    await act(async () => { submitForm(collectByTag(mounted.container, 'form')[0]); await Promise.resolve(); });
+    act(() => changeInput(collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'reset-new-pin')!, '123456'));
+    await act(async () => { submitForm(collectByTag(mounted.container, 'form')[0]); await Promise.resolve(); });
+    act(() => changeInput(collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'reset-confirm-pin')!, '123456'));
+    await act(async () => { submitForm(collectByTag(mounted.container, 'form')[0]); await Promise.resolve(); });
+
+    expect(getTextContent(mounted.container)).toContain('너무 쉬운 PIN은 사용할 수 없습니다.');
+    const newPin = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'reset-new-pin');
+    expect(newPin).toBeDefined();
+    expect(newPin!.value).toBe('');
   });
 });
