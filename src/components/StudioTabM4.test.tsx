@@ -103,7 +103,7 @@ function findElementByAriaLabel(root: MockElement, label: string): MockElement |
 function findButtonByText(root: MockElement, text: string): MockElement | null {
   if (root.tagName === 'BUTTON' && (root.textContent || '').includes(text)) return root;
   if (root.tagName === 'BUTTON') {
-    const own = root.childNodes.map((c) => c.textContent || c.nodeValue || '').join('');
+    const own = root.childNodes.map((c) => c.textContent || '').join('');
     if (own.includes(text)) return root;
   }
   for (const child of root.childNodes) {
