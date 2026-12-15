@@ -1,27 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import {
-  bindDeviceProfile,
-  getBoundDeviceProfile,
-  getOrCreateDeviceId,
-  setMemberSessionToken,
-} from '../../services/auth';
-import { sheetsService } from '../../services/sheets';
 import type { BoundDeviceProfile, PartType } from '../../types/rollbook';
+import { sheetsService } from '../../services/sheets';
+import { completeMemberAuth } from '../../services/memberAuthSession';
 import { formatPhoneNumber } from '../../utils/memberPhone';
+import { GenderToggle } from '../common/GenderToggle';
 import { PinKeypad } from './PinKeypad';
 import { PrivacyConsentBox } from './PrivacyConsentBox';
 import '../../styles/v3/memberAuth.css';
 
 export interface MemberInviteSignupFormProps {
   onSuccess: (profile: BoundDeviceProfile) => void;
-  onSwitchToClaim?: (prefill?: { name?: string; phone?: string }) => void;
+  onBackToLogin?: () => void;
 }
-
-const GENDER_PRESETS = ['선택 안 함', '여성', '남성', '직접입력'] as const;
 
 export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
   onSuccess,
-  onSwitchToClaim,
+  onBackToLogin,
 }) => {
   const availableParts = useMemo(() => sheetsService.getParts(), []);
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -30,51 +24,46 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
   const [phone, setPhone] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>(availableParts[0] || '소프라노');
   const [customPart, setCustomPart] = useState('');
-  const [genderChoice, setGenderChoice] = useState<string>('선택 안 함');
-  const [customGender, setCustomGender] = useState('');
+  const [gender, setGender] = useState<string>('');
   const [pinPhase, setPinPhase] = useState<'FIRST' | 'CONFIRM'>('FIRST');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [alreadyMember, setAlreadyMember] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const resolvedPart: PartType =
     selectedPart === '기타' ? (customPart.trim() || '기타') : (selectedPart as PartType);
-  const resolvedGender =
-    genderChoice === '선택 안 함'
-      ? ''
-      : genderChoice === '직접입력'
-        ? customGender.trim()
-        : genderChoice;
 
-  const handleNextFromStep1 = (e: React.FormEvent) => {
+  const handleStep1Next = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    const cleaned = inviteCode.trim().toUpperCase();
-    if (cleaned.length < 4) {
+    const clean = inviteCode.trim().toUpperCase().replace(/\s+/g, '');
+    if (clean.length < 4) {
       setErrorMsg('운영진에게 받은 초대 코드를 입력해 주세요.');
       return;
     }
-    setInviteCode(cleaned);
+    setInviteCode(clean);
     setStep(2);
   };
 
-  const handleNextFromStep2 = (e: React.FormEvent) => {
+  const handleStep2Next = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!name.trim()) return setErrorMsg('이름(실명)을 입력해 주세요.');
-    if (phone.replace(/\D/g, '').length < 10) {
-      return setErrorMsg('휴대폰 전체 번호(10~11자리)를 입력해 주세요.');
+    if (!name.trim()) return setErrorMsg('이름을 입력해 주세요.');
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 11) {
+      return setErrorMsg('전화번호 10~11자리를 정확히 입력해 주세요.');
     }
     if (selectedPart === '기타' && !customPart.trim()) {
-      return setErrorMsg('기타 파트명을 입력해 주세요.');
+      return setErrorMsg('파트를 직접 입력해 주세요.');
     }
-    if (!/^\d{6}$/.test(pin)) return setErrorMsg('사용할 6자리 숫자 PIN을 입력해 주세요.');
+    if (!/^\d{6}$/.test(pin) || !/^\d{6}$/.test(confirmPin)) {
+      return setErrorMsg('6자리 PIN을 두 번 입력해 주세요.');
+    }
     if (pin !== confirmPin) {
       setConfirmPin('');
-      return setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다.');
+      return setErrorMsg('두 번 입력한 PIN이 일치하지 않습니다. 다시 확인해 주세요.');
     }
     setStep(3);
   };
@@ -83,7 +72,6 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
     e.preventDefault();
     if (isSubmitting) return;
     setErrorMsg('');
-    setAlreadyMember(false);
     if (!privacyAgreed) return setErrorMsg('개인정보 수집 및 이용에 동의해 주세요.');
 
     const digits = phone.replace(/\D/g, '');
@@ -94,17 +82,12 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
         name: name.trim(),
         phone: formatPhoneNumber(digits),
         part: resolvedPart,
-        ...(resolvedGender ? { gender: resolvedGender } : {}),
+        ...(gender ? { gender } : {}),
         pin,
         privacyAgreed: true,
       });
 
       if (!res.success || !res.token || !res.member) {
-        if (res.code === 'ALREADY_MEMBER') {
-          setAlreadyMember(true);
-          setErrorMsg(res.message || '이미 등록된 단원입니다. 기존 단원 PIN 만들기로 이동해 주세요.');
-          return;
-        }
         if (res.code === 'PIN_TOO_WEAK') {
           setPin('');
           setConfirmPin('');
@@ -117,78 +100,69 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
         return;
       }
 
-      const deviceId = getOrCreateDeviceId();
-      bindDeviceProfile(res.member.id, res.member.name, res.member.part, res.member.phoneLast4, deviceId);
-      setMemberSessionToken(res.token);
-      await sheetsService.refreshRemoteData({ force: true });
-      sheetsService.getMembers(true);
-
-      const updated = getBoundDeviceProfile();
-      if (updated) onSuccess(updated);
+      const bound = await completeMemberAuth(res);
+      if (bound) onSuccess(bound);
+    } catch {
+      setErrorMsg('서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="ma-stack">
-      <div className="ma-stepper" aria-label="신규 가입 진행 단계">
-        <span className={`ma-step-pill${step === 1 ? ' is-active' : ' is-done'}`}>1. 초대 코드</span>
-        <span className={`ma-step-pill${step === 2 ? ' is-active' : step > 2 ? ' is-done' : ''}`}>2. 기본 정보·PIN</span>
-        <span className={`ma-step-pill${step === 3 ? ' is-active' : ''}`}>3. 동의·완료</span>
+    <div className="ma-form">
+      <div className="ma-stepper" aria-label="신규 가입 단계">
+        {[1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className={`ma-step-pill${step === idx ? ' is-current' : step > idx ? ' is-done' : ''}`}
+          >
+            {idx === 1 ? '1. 초대 코드' : idx === 2 ? '2. 정보 · PIN' : '3. 동의'}
+          </div>
+        ))}
       </div>
 
-      {errorMsg && (
-        <div className="ma-alert ma-alert-error" role="alert">
-          <div className="ma-stack-sm" style={{ width: '100%' }}>
-            <span>{errorMsg}</span>
-            {alreadyMember && onSwitchToClaim && (
-              <button
-                type="button"
-                className="ma-btn ma-btn-secondary"
-                onClick={() => onSwitchToClaim({ name: name.trim(), phone })}
-              >
-                기존 단원 PIN 만들기로 이동
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
       {step === 1 && (
-        <form className="ma-stack" onSubmit={handleNextFromStep1}>
+        <form onSubmit={handleStep1Next} className="ma-form">
           <div className="ma-field">
-            <label className="ma-label" htmlFor="invite-code-input">초대 코드</label>
+            <label className="ma-label" htmlFor="invite-code-input">
+              초대 코드
+            </label>
             <input
               id="invite-code-input"
               type="text"
-              className="ma-input ma-input-code"
+              className="ma-input"
               placeholder="예: K7M3P9Q2"
               value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 16))}
-              autoComplete="off"
-              required
+              autoCapitalize="characters"
+              onChange={(e) => {
+                setInviteCode(e.target.value.toUpperCase());
+                setErrorMsg('');
+              }}
             />
-            <span className="ma-hint">운영진에게 전달받은 초대 코드를 입력해 주세요. 대소문자는 자동으로 정리됩니다.</span>
+            <span className="ma-hint">운영진에게 받은 초대 코드를 입력해 주세요.</span>
           </div>
-          <button type="submit" className="ma-btn ma-btn-primary" disabled={inviteCode.trim().length < 4}>
-            다음 단계로
-          </button>
+          {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
+          <button type="submit" className="ma-btn ma-btn-primary">다음</button>
+          {onBackToLogin && (
+            <button type="button" className="ma-btn ma-btn-secondary" onClick={onBackToLogin}>
+              로그인으로 돌아가기
+            </button>
+          )}
         </form>
       )}
 
       {step === 2 && (
-        <form className="ma-stack" onSubmit={handleNextFromStep2}>
+        <form onSubmit={handleStep2Next} className="ma-form">
           <div className="ma-field">
-            <label className="ma-label" htmlFor="invite-name">이름 (실명)</label>
+            <label className="ma-label" htmlFor="invite-name">이름</label>
             <input
               id="invite-name"
               type="text"
               className="ma-input"
               placeholder="예: 박새봄"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
+              onChange={(e) => { setName(e.target.value); setErrorMsg(''); }}
             />
           </div>
 
@@ -197,146 +171,105 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
             <input
               id="invite-phone"
               type="tel"
-              inputMode="tel"
+              inputMode="numeric"
               className="ma-input"
-              placeholder="010-0000-0000"
+              placeholder="010-1234-5678"
               value={phone}
-              maxLength={13}
-              onChange={(e) => setPhone(formatPhoneNumber(e.target.value))}
-              required
+              onChange={(e) => { setPhone(formatPhoneNumber(e.target.value)); setErrorMsg(''); }}
             />
           </div>
 
           <div className="ma-field">
             <span className="ma-label">파트</span>
-            <div className="ma-chip-group" role="group" aria-label="파트 선택">
-              {availableParts.map((part) => (
+            <div className="ma-chip-row">
+              {[...availableParts, '기타'].map((p) => (
                 <button
-                  key={part}
+                  key={p}
                   type="button"
-                  className={`ma-chip${selectedPart === part ? ' is-selected' : ''}`}
-                  onClick={() => setSelectedPart(part)}
+                  className={`ma-chip${selectedPart === p ? ' is-selected' : ''}`}
+                  onClick={() => { setSelectedPart(p); setErrorMsg(''); }}
                 >
-                  {part}
+                  {p}
                 </button>
               ))}
-              <button
-                type="button"
-                className={`ma-chip${selectedPart === '기타' ? ' is-selected' : ''}`}
-                onClick={() => setSelectedPart('기타')}
-              >
-                기타 (직접입력)
-              </button>
             </div>
             {selectedPart === '기타' && (
               <input
                 type="text"
                 className="ma-input"
-                placeholder="파트명 직접 입력 (예: 피아노, 카운터테너)"
+                placeholder="파트 이름을 직접 입력"
                 value={customPart}
                 onChange={(e) => setCustomPart(e.target.value)}
-                required
               />
             )}
           </div>
 
           <div className="ma-field">
             <span className="ma-label">성별 (선택)</span>
-            <div className="ma-chip-group" role="group" aria-label="성별 선택">
-              {GENDER_PRESETS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`ma-chip${genderChoice === option ? ' is-selected' : ''}`}
-                  onClick={() => setGenderChoice(option)}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-            {genderChoice === '직접입력' && (
-              <input
-                type="text"
-                className="ma-input"
-                placeholder="성별 직접 입력"
-                value={customGender}
-                onChange={(e) => setCustomGender(e.target.value)}
-              />
-            )}
+            <GenderToggle value={gender} onChange={(next) => setGender(next)} />
           </div>
 
           {pinPhase === 'FIRST' ? (
             <PinKeypad
               value={pin}
-              onChange={setPin}
-              onComplete={(completed) => {
-                setPin(completed);
-                setConfirmPin('');
-                setPinPhase('CONFIRM');
+              onChange={(next) => {
+                setPin(next);
+                setErrorMsg('');
+                if (next.length === 6) setPinPhase('CONFIRM');
               }}
-              label="로그인용 6자리 PIN 입력"
+              label="새 PIN 6자리"
               inputId="invite-pin-first"
             />
           ) : (
-            <div className="ma-stack-sm">
-              <PinKeypad
-                value={confirmPin}
-                onChange={setConfirmPin}
-                label="6자리 PIN 다시 입력 (확인)"
-                inputId="invite-pin-confirm"
-              />
-              <button
-                type="button"
-                className="ma-btn ma-btn-link"
-                onClick={() => { setPinPhase('FIRST'); setPin(''); setConfirmPin(''); }}
-              >
-                PIN 처음부터 다시 입력
-              </button>
-            </div>
+            <PinKeypad
+              value={confirmPin}
+              onChange={(next) => { setConfirmPin(next); setErrorMsg(''); }}
+              label="새 PIN 한 번 더 입력"
+              inputId="invite-pin-confirm"
+            />
           )}
 
-          <div className="ma-btn-row">
+          {pinPhase === 'CONFIRM' && (
             <button
               type="button"
-              className="ma-btn ma-btn-secondary"
-              onClick={() => { setErrorMsg(''); setStep(1); }}
+              className="ma-btn ma-btn-link"
+              onClick={() => { setPinPhase('FIRST'); setPin(''); setConfirmPin(''); }}
             >
-              이전
+              PIN 처음부터 다시 입력
             </button>
-            <button
-              type="submit"
-              className="ma-btn ma-btn-primary"
-              disabled={pinPhase !== 'CONFIRM' || confirmPin.length < 6}
-            >
-              다음 단계로
-            </button>
+          )}
+
+          {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
+          <div className="ma-btn-row">
+            <button type="button" className="ma-btn ma-btn-secondary" onClick={() => setStep(1)}>이전</button>
+            <button type="submit" className="ma-btn ma-btn-primary">다음</button>
           </div>
         </form>
       )}
 
       {step === 3 && (
-        <form className="ma-stack" onSubmit={handleFinalSubmit}>
-          <div className="ma-list-card">
-            <div className="ma-hint"><strong>초대 코드:</strong> {inviteCode}</div>
-            <div className="ma-hint"><strong>이름 / 파트:</strong> {name.trim()} ({resolvedPart})</div>
-            <div className="ma-hint">
-              <strong>전화번호:</strong> {phone}{resolvedGender ? ` · 성별: ${resolvedGender}` : ''}
-            </div>
+        <form onSubmit={handleFinalSubmit} className="ma-form">
+          <div className="ma-summary-card">
+            <div><strong>이름:</strong> {name.trim()} ({resolvedPart})</div>
+            <div><strong>전화번호:</strong> {formatPhoneNumber(phone)}</div>
+            {gender && <div><strong>성별:</strong> {gender}</div>}
           </div>
 
           <PrivacyConsentBox
             checked={privacyAgreed}
-            onChange={setPrivacyAgreed}
+            onChange={(checked) => { setPrivacyAgreed(checked); setErrorMsg(''); }}
             disabled={isSubmitting}
             id="invite-privacy-consent"
           />
+
+          {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
 
           <div className="ma-btn-row">
             <button
               type="button"
               className="ma-btn ma-btn-secondary"
               disabled={isSubmitting}
-              onClick={() => { setErrorMsg(''); setAlreadyMember(false); setStep(2); }}
+              onClick={() => setStep(2)}
             >
               이전
             </button>
@@ -345,7 +278,7 @@ export const MemberInviteSignupForm: React.FC<MemberInviteSignupFormProps> = ({
               className="ma-btn ma-btn-primary"
               disabled={isSubmitting || !privacyAgreed}
             >
-              {isSubmitting ? '가입 처리 중...' : '가입 완료'}
+              {isSubmitting ? '가입 중...' : '회원가입'}
             </button>
           </div>
         </form>

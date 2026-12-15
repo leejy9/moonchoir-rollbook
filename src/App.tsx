@@ -66,7 +66,7 @@ import {
   nextCelebration,
   type CelebrationAction,
 } from './components/celebration/StickerCelebration';
-import { PinSetupBanner } from './components/auth/PinSetupBanner';
+import { PinSetupSheet } from './components/auth/PinSetupSheet';
 
 function MainApp() {
   const { closePlayer, currentTrack, activeVideo } = useAudioPlayer();
@@ -114,6 +114,7 @@ function MainApp() {
   const [openStickerBoardSignal, setOpenStickerBoardSignal] = useState(0);
   const [openMemberProfileSignal, setOpenMemberProfileSignal] = useState(0);
   const [pinBannerDismissed, setPinBannerDismissed] = useState(false);
+  const [manualPinSetupOpen, setManualPinSetupOpen] = useState(false);
   const [summaryStickers, setSummaryStickers] = useState<EvaluatedSticker[] | null>(null);
   const triggerRefresh = () => setRefreshKey((k) => k + 1);
 
@@ -298,6 +299,7 @@ function MainApp() {
     seenStateStore.reset();
     setSummaryStickers(null);
     setPinBannerDismissed(false);
+    setManualPinSetupOpen(false);
     clearDeviceProfile();
     setProfile(null);
     navigate({ type: 'RESET' });
@@ -392,12 +394,30 @@ function MainApp() {
     (s) => s.earned && seenState.seen?.stickers.has(s.id)
   ).length;
 
+  // Phase 1 DB 미적용 환경(hasPin === undefined)에서는 알림을 띄우지 않는다.
+  const needsPinSetup = Boolean(
+    isBound &&
+      hasConfirmedRosterSync &&
+      (activityModel.currentMember.hasPin === false ||
+        activityModel.currentMember.pinMustReset === true)
+  );
+  const showPinSetupBanner =
+    needsPinSetup &&
+    !pinBannerDismissed &&
+    route.area === 'member' &&
+    !route.overlay &&
+    !isAnyOverlayOpen &&
+    !newsOpen;
+  const showPinSetupSheet =
+    Boolean(isBound && route.area === 'member') && (showPinSetupBanner || manualPinSetupOpen);
+
   const canShowCelebration =
     isBound &&
     route.area === 'member' &&
     !route.overlay &&
     !isAnyOverlayOpen &&
-    !newsOpen;
+    !newsOpen &&
+    !showPinSetupSheet;
 
   const handleCelebrationAction = (action: CelebrationAction) => {
     if (summaryStickers) {
@@ -426,21 +446,6 @@ function MainApp() {
     ? canShowAdminEntry(profile.memberId, sheetsService.getMembers(true), isAdminLoggedIn())
     : false;
 
-  // Phase 1 DB 미적용 환경(hasPin === undefined)에서는 알림을 띄우지 않는다.
-  const needsPinSetup = Boolean(
-    isBound &&
-      hasConfirmedRosterSync &&
-      (activityModel.currentMember.hasPin === false ||
-        activityModel.currentMember.pinMustReset === true)
-  );
-  const showPinSetupBanner =
-    needsPinSetup &&
-    !pinBannerDismissed &&
-    route.area === 'member' &&
-    !route.overlay &&
-    !isAnyOverlayOpen &&
-    !newsOpen;
-
   return (
     <div
       className={`app-shell ${route.area === 'admin' ? 'admin-mode' : ''}`}
@@ -467,14 +472,26 @@ function MainApp() {
       {/* Member Content wrapped in main */}
       {isBound && route.area === 'member' && (
         <main className="app-member-main">
-          {showPinSetupBanner && (
-            <PinSetupBanner
-              onSetupNow={() => {
+          {showPinSetupSheet && (
+            <PinSetupSheet
+              memberName={activityModel.currentMember.name || profile?.name || ''}
+              pinMustReset={activityModel.currentMember.pinMustReset === true}
+              isAuthEnforced={sheetsService.getConfig().memberAuthEnforced === 'true'}
+              onComplete={(updated) => {
+                setProfile(updated);
                 setPinBannerDismissed(true);
-                navigate({ type: 'TAB', tab: 'profile' });
-                setOpenMemberProfileSignal((s) => s + 1);
+                setManualPinSetupOpen(false);
+                triggerRefresh();
               }}
-              onDismiss={() => setPinBannerDismissed(true)}
+              onDismiss={() => {
+                setPinBannerDismissed(true);
+                setManualPinSetupOpen(false);
+              }}
+              onAlreadySet={() => {
+                setPinBannerDismissed(true);
+                setManualPinSetupOpen(false);
+                triggerRefresh();
+              }}
             />
           )}
           {route.tab === 'home' && profile && (
@@ -561,6 +578,7 @@ function MainApp() {
                 setProfile(updated);
                 triggerRefresh();
               }}
+              onOpenPinSetup={() => setManualPinSetupOpen(true)}
             />
           )}
         </main>

@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   changeInput,
+  clickEl,
   collectByTag,
   getTextContent,
   mountMockDom,
@@ -198,25 +199,35 @@ describe('MemberProfileSheet', () => {
     expect('phone' in sentPayload).toBe(false);
   });
 
-  it('R1-6(claim & login): passes blank initialPhone to embedded claim and login forms when snapshot masks phone', () => {
+  it('R19-1: opens PinSetupSheet when PIN unset, and shows name+PIN login without phone when PIN set without token', () => {
+    const onClose = vi.fn();
+    const onOpenPinSetup = vi.fn();
+
     act(() => {
       mounted.root.render(
         <MemberProfileSheet
           member={{ ...baseMember, phone: '', hasPin: false }}
-          onClose={vi.fn()}
+          onClose={onClose}
           onProfileUpdated={vi.fn()}
+          onOpenPinSetup={onOpenPinSetup}
         />
       );
     });
 
     const claimPhoneInput = collectByTag(mounted.container, 'input').find(
       (el) => el.getAttribute('id') === 'claim-pin-phone'
-    )!;
-    expect(claimPhoneInput).toBeDefined();
-    expect(claimPhoneInput.value).toBe('');
-    expect(claimPhoneInput.readOnly).toBe(false);
+    );
+    expect(claimPhoneInput).toBeUndefined();
 
-    // PIN은 설정돼 있지만 세션 토큰이 없을 때 embedded MemberPinLoginForm도 빈칸·입력 가능
+    const makePinBtn = collectByTag(mounted.container, 'button').find((b) =>
+      getTextContent(b).includes('PIN 만들기')
+    );
+    expect(makePinBtn).toBeDefined();
+    act(() => clickEl(makePinBtn!));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenPinSetup).toHaveBeenCalledTimes(1);
+
+    // PIN은 설정돼 있지만 세션 토큰이 없을 때 embedded MemberPinLoginForm은 이름 고정·전화번호 칸 없음
     act(() => {
       mounted.root.render(
         <MemberProfileSheet
@@ -227,11 +238,16 @@ describe('MemberProfileSheet', () => {
       );
     });
 
+    const loginNameInput = collectByTag(mounted.container, 'input').find(
+      (el) => el.getAttribute('id') === 'pin-login-name'
+    )!;
+    expect(loginNameInput).toBeDefined();
+    expect(loginNameInput.value).toBe('김단원');
+    expect(loginNameInput.readOnly).toBe(true);
+
     const loginPhoneInput = collectByTag(mounted.container, 'input').find(
       (el) => el.getAttribute('id') === 'pin-login-phone'
-    )!;
-    expect(loginPhoneInput).toBeDefined();
-    expect(loginPhoneInput.value).toBe('');
-    expect(loginPhoneInput.readOnly).toBe(false);
+    );
+    expect(loginPhoneInput).toBeUndefined();
   });
 });

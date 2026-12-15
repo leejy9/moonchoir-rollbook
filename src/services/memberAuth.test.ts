@@ -80,7 +80,6 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
 
     const res = await memberLogin(TEST_CONFIG, {
       name: '홍길동',
-      phone: '010-1111-1111',
       pin: '246810',
     });
 
@@ -94,7 +93,7 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          p_payload: { name: '홍길동', phone: '010-1111-1111', pin: '246810' },
+          p_payload: { name: '홍길동', pin: '246810' },
         }),
       })
     );
@@ -104,13 +103,12 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
     expect(res.member?.gender).toBe('남성');
   });
 
-  it('returns ALREADY_MEMBER code and existingMemberId from fn_member_signup_with_invite', async () => {
+  it('returns NAME_TAKEN code from fn_member_signup_with_invite', async () => {
     fetchMock.mockResolvedValueOnce(
       mockJsonResponse({
         success: false,
-        code: 'ALREADY_MEMBER',
-        existingMemberId: 'mem_existing',
-        message: '이미 등록된 단원입니다. PIN 설정으로 이동해 주세요.',
+        code: 'NAME_TAKEN',
+        message: '이미 등록된 이름입니다. 기존 단원이면 PIN 만들기를 이용해 주세요.',
       })
     );
 
@@ -141,8 +139,7 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
       })
     );
     expect(res.success).toBe(false);
-    expect(res.code).toBe('ALREADY_MEMBER');
-    expect(res.existingMemberId).toBe('mem_existing');
+    expect(res.code).toBe('NAME_TAKEN');
   });
 
   it('calls fn_member_claim_pin, fn_member_update_profile, fn_member_request_pin_reset, logout, and session check', async () => {
@@ -258,14 +255,13 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
   });
 
   it('handles null config and HTTP error cleanly without throwing', async () => {
-    const noConfig = await memberLogin(null, { name: '홍길동', phone: '01011111111', pin: '123456' });
+    const noConfig = await memberLogin(null, { name: '홍길동', pin: '123456' });
     expect(noConfig.success).toBe(false);
     expect(noConfig.code).toBe('BACKEND_UNAVAILABLE');
 
     fetchMock.mockResolvedValueOnce(mockJsonResponse({}, 500));
     const httpErr = await memberLogin(TEST_CONFIG, {
       name: '홍길동',
-      phone: '01011111111',
       pin: '123456',
     });
     expect(httpErr.success).toBe(false);
@@ -278,7 +274,6 @@ describe('memberAuth service (Plan 26 Phase 1)', () => {
     );
     const res = await sheetsService.memberLogin({
       name: '홍길동',
-      phone: '010-1111-1111',
       pin: '000000',
     });
     expect(res.success).toBe(false);
