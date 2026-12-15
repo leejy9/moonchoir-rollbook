@@ -8,6 +8,7 @@ import {
   mountMockDom,
   type MountedTestRoot,
 } from '../../__tests__/mockDom';
+import { useIsAnyOverlayOpen } from '../../hooks/useBlockingOverlay';
 import { StepScreen } from './StepScreen';
 
 describe('StepScreen', () => {
@@ -96,5 +97,35 @@ describe('StepScreen', () => {
     expect(pageClass()).toContain('is-forward');
     render('c');
     expect(pageClass()).toContain('is-forward');
+  });
+
+  it('raises the overlay counter by default and not when blockOverlay is false', () => {
+    const seen: boolean[] = [];
+    const Probe = () => {
+      seen.push(useIsAnyOverlayOpen());
+      return null;
+    };
+    act(() => {
+      mounted.root.render(
+        <>
+          <Probe />
+          <StepScreen step={1} total={1} title="a" blockOverlay={false}>
+            <p>x</p>
+          </StepScreen>
+        </>
+      );
+    });
+    expect(seen[seen.length - 1]).toBe(false);
+    act(() => {
+      mounted.root.render(
+        <>
+          <Probe />
+          <StepScreen step={1} total={1} title="a">
+            <p>x</p>
+          </StepScreen>
+        </>
+      );
+    });
+    expect(seen[seen.length - 1]).toBe(true);
   });
 });

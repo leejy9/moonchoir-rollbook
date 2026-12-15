@@ -17,6 +17,12 @@ export interface StepScreenProps {
   showProgress?: boolean;
   /** 화면 아래에 붙는 주 버튼 영역. */
   footer?: React.ReactNode;
+  /**
+   * 열려 있는 동안 "오버레이 열림" 카운터를 올릴지(기본 true: 스티커 축하 화면 등을 막음).
+   * App이 `!isAnyOverlayOpen` 조건으로 이 화면을 스스로 띄우는 경우(처음 PIN 설정)는
+   * false로 둔다. 안 그러면 마운트 → 카운터 증가 → 조건 불성립 → 언마운트가 무한히 반복된다.
+   */
+  blockOverlay?: boolean;
   children: React.ReactNode;
 }
 
@@ -37,9 +43,10 @@ export const StepScreen: React.FC<StepScreenProps> = ({
   backDisabled = false,
   showProgress = true,
   footer,
+  blockOverlay = true,
   children,
 }) => {
-  useBlockingOverlay(true);
+  useBlockingOverlay(blockOverlay);
   const titleId = useId();
   const pageRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<{ step: number; dir: Direction }>({ step, dir: '' });
