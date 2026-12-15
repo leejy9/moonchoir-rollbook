@@ -95,6 +95,15 @@ import {
   type SuperListPinStatusResult,
   type SuperClaimCodeResult,
 } from './memberAuth';
+import {
+  memberRequestSignup as callMemberRequestSignup,
+  superListSignupRequests as callSuperListSignupRequests,
+  superApproveSignupRequest as callSuperApproveSignupRequest,
+  superRejectSignupRequest as callSuperRejectSignupRequest,
+  type MemberSignupRequestPayload,
+  type SuperListSignupRequestsResult,
+  type SuperSignupDecisionResult,
+} from './memberSignupRequests';
 
 export { resetStorage, clearDataCache };
 export type { RemoteBackend, RemoteSnapshot, SupabaseConfig };
@@ -2735,6 +2744,24 @@ export class SheetsService {
 
   public superIssueClaimCode(memberId: string): Promise<SuperClaimCodeResult> {
     return callSuperIssueClaimCode(this.getSupabaseConfig(), memberId);
+  }
+
+  // --- Plan 26d: 가입 신청·승인 (thin wrapper) ---
+
+  public memberRequestSignup(payload: MemberSignupRequestPayload): Promise<MemberSimpleResult> {
+    return callMemberRequestSignup(this.getSupabaseConfig(), payload);
+  }
+
+  public superListSignupRequests(): Promise<SuperListSignupRequestsResult> {
+    return callSuperListSignupRequests(this.getSupabaseConfig());
+  }
+
+  public superApproveSignupRequest(id: number, memberStatus?: string): Promise<SuperSignupDecisionResult> {
+    return callSuperApproveSignupRequest(this.getSupabaseConfig(), id, memberStatus);
+  }
+
+  public superRejectSignupRequest(id: number, note?: string): Promise<SuperSignupDecisionResult> {
+    return callSuperRejectSignupRequest(this.getSupabaseConfig(), id, note);
   }
 }
 

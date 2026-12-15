@@ -156,7 +156,7 @@ export interface SuperClaimCodeResult {
   expiresAt?: string;
 }
 
-async function callMemberAuthRpc<T extends { success: boolean; code?: string; message?: string }>(
+export async function callMemberAuthRpc<T extends { success: boolean; code?: string; message?: string }>(
   config: SupabaseConfig | null,
   rpcName: string,
   payload: Record<string, unknown>,

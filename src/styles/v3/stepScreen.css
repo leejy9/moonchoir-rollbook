@@ -1,0 +1,177 @@
+/* Plan 26d — 전체 화면 단계 이동(StepScreen)·PIN 입력칸(PinField)
+   색상은 src/index.css 토큰만 사용 (raw hex 금지). */
+
+.step-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+  color: var(--text-main);
+  padding-top: env(safe-area-inset-top, 0px);
+  overflow: hidden;
+}
+
+.step-screen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
+
+.step-screen-back,
+.step-screen-back-spacer {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.step-screen-back {
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.step-screen-back:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.step-screen-back:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.step-screen-progress {
+  min-width: 44px;
+  padding-right: 8px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.step-screen-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.step-screen-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 20px 24px;
+}
+
+.step-screen-page.is-forward {
+  animation: step-screen-in-forward 220ms ease-out both;
+}
+
+.step-screen-page.is-backward {
+  animation: step-screen-in-backward 220ms ease-out both;
+}
+
+@keyframes step-screen-in-forward {
+  from {
+    transform: translateX(32%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes step-screen-in-backward {
+  from {
+    transform: translateX(-32%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-screen-page.is-forward,
+  .step-screen-page.is-backward {
+    animation: none;
+  }
+}
+
+.step-screen-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text-main);
+}
+
+.step-screen-subtitle {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-sub);
+}
+
+.step-screen-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.step-screen-footer {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-app);
+}
+
+/* PIN 입력칸 (R2) */
+.pin-field-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.pin-field-input {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 0.2em;
+}
+
+.pin-field-toggle {
+  flex-shrink: 0;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-sub);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pin-field-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
