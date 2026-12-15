@@ -100,6 +100,19 @@ function findElementByAriaLabel(root: MockElement, label: string): MockElement |
   return null;
 }
 
+function findButtonByText(root: MockElement, text: string): MockElement | null {
+  if (root.tagName === 'BUTTON' && (root.textContent || '').includes(text)) return root;
+  if (root.tagName === 'BUTTON') {
+    const own = root.childNodes.map((c) => c.textContent || '').join('');
+    if (own.includes(text)) return root;
+  }
+  for (const child of root.childNodes) {
+    const found = findButtonByText(child, text);
+    if (found) return found;
+  }
+  return null;
+}
+
 describe('StudioTab M4 - Play All Click Integration', () => {
   const mockConfig: AppConfig = {
     choirName: '문콰이어',
@@ -292,6 +305,15 @@ describe('StudioTab M4 - Play All Click Integration', () => {
 
     await act(async () => {
       playAllBtn?.dispatchEvent({ type: 'click' });
+    });
+
+    // "전체 재생"은 바로 재생하지 않고 곡·음원 선택 창을 먼저 연다
+    expect(onOpenFullPlayerSpy).not.toHaveBeenCalled();
+    const startBtn = findButtonByText(rootContainer, '곡 재생');
+    expect(startBtn).not.toBeNull();
+
+    await act(async () => {
+      startBtn?.dispatchEvent({ type: 'click' });
     });
 
     expect(onOpenFullPlayerSpy).toHaveBeenCalledTimes(1);

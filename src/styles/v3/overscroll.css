@@ -1,0 +1,6 @@
+/* 음악 재생 중·풀스크린 플레이어가 열려 있을 때만 위로 당겨 새로고침(pull-to-refresh)을 막는다.
+   (usePullRefreshGuard가 html에 data-no-pull-refresh를 붙인다) */
+html[data-no-pull-refresh],
+html[data-no-pull-refresh] body {
+  overscroll-behavior-y: none;
+}

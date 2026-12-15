@@ -1,3 +1,4 @@
+import { usePullRefreshGuard } from '../../hooks/usePullRefreshGuard';
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import type { PlayableTrackItem } from '../../utils/audioQueue';
 import { clampSeekTime, snapPlaybackSpeed } from '../../utils/audioQueue';
@@ -43,6 +44,7 @@ export const AudioPlayerProvider: React.FC<AudioPlayerProviderProps> = ({
   const [currentIndex, setCurrentIndex] = useState<number>(() => (initialTrack ? 0 : -1));
   const [queueSource, setQueueSource] = useState<QueueSource>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  usePullRefreshGuard(isPlaying);
   const [isBlocked, setIsBlocked] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);

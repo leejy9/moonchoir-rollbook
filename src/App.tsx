@@ -49,6 +49,7 @@ import { parseRoute, type MemberTab } from './utils/route';
 import { AudioPlayerProvider } from './components/audio/AudioPlayerProvider';
 import { useAudioPlayer } from './components/audio/audioPlayerContext';
 import { MiniPlayer } from './components/audio/MiniPlayer';
+import { usePullRefreshGuard } from './hooks/usePullRefreshGuard';
 import { FullPlayer } from './components/audio/FullPlayer';
 import { useBlockingOverlay, useIsAnyOverlayOpen } from './hooks/useBlockingOverlay';
 import { seenStateStore, useSeenState } from './services/seenStateStore';
@@ -182,6 +183,8 @@ function MainApp() {
 
   // 관리자 진입 또는 모달/오버레이 오픈 시에만 최신 데이터를 동기화합니다 (단순 탭 전환은 로컬 캐시 사용).
   const overlayKind = route.area === 'member' ? route.overlay?.kind : undefined;
+  // 풀스크린 플레이어가 열려 있는 동안은 당겨서 새로고침(음악이 끊김)을 막는다. 재생 중일 때는 플레이어 쪽에서 막는다.
+  usePullRefreshGuard(overlayKind === 'player');
   const isManagementArea = route.area === 'admin' || route.area === 'superAdmin';
 
   useEffect(() => {
