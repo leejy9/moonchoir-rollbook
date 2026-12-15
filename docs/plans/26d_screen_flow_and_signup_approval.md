@@ -208,12 +208,16 @@
 | `src/styles/v3/` 새 CSS | `authFlows.css` (새 파일) | `profileFlows.css`, `superSignupRequests.css` (새 파일) |
 | `StepScreen`, `PinField`, `stepScreen.css`, `memberSignupRequests.ts`, `sheets.ts`, `memberAuth.ts`, `useSheetTransition.ts` | **수정 금지**(PR-F 소유). 부족하면 멈추고 보고 | 같음 |
 | `src/index.css` | 금지 | 금지 |
-| `PinKeypad*`, `MemberClaimPinForm*`, `MemberInviteSignupForm*`, `PinTooWeakUi.test.tsx` | 금지(그대로 유지) | 금지 |
+| `PinKeypad*`, `MemberClaimPinForm*`, `MemberInviteSignupForm*` | 금지(그대로 유지) | 금지 |
+| `PinTooWeakUi.test.tsx` | 금지 | **세 번째 테스트 1개만** 수정 허용(아래 예외) |
+| `src/App.tsx` | 금지 | 금지(수정이 필요해 보이면 멈추고 보고) |
 
 **공용 부품 계약(고정, PR-F에서 이미 구현됨).**
-- `StepScreen` props: `step`(1부터) · `total` · `title` · `subtitle?` · `onBack?`(없으면 뒤로 버튼 없음) · `backDisabled?` · `showProgress?`(기본 true, 완료·안내 화면은 false) · `footer?`(하단 주 버튼 영역) · `children`. 방향(앞/뒤)은 `step` 증감으로 컴포넌트가 계산한다. 단계가 바뀌면 첫 입력칸에 포커스가 간다. `z-index 1300`으로 `BindingModal`·시트 위를 덮는다.
+- `StepScreen` props: `step`(1부터) · `total` · `title` · `subtitle?` · `onBack?`(없으면 뒤로 버튼 없음) · `backDisabled?` · `showProgress?`(기본 true, 완료·안내 화면은 false) · `footer?`(하단 주 버튼 영역) · `blockOverlay?`(기본 true) · `children`. 방향(앞/뒤)은 `step` 증감으로 컴포넌트가 계산한다. 단계가 바뀌면 첫 입력칸에 포커스가 간다. `z-index 1300`으로 `BindingModal`·시트 위를 덮는다.
 - `PinField` props: `id` · `label` · `value` · `onChange(next)`(이미 숫자만·6자리로 정리된 값) · `autoComplete`(`'current-password'` 로그인 / `'new-password'` 만들기·확인) · `disabled?` · `placeholder?`. `sanitizePin`, `PIN_LENGTH`도 export.
 - 서비스: `sheetsService.memberRequestSignup({name,phone,part,gender?,pin,privacyAgreed})`, `superListSignupRequests()`, `superApproveSignupRequest(id, memberStatus?)`, `superRejectSignupRequest(id, note?)`. 타입은 `src/services/memberSignupRequests.ts`.
+- **`blockOverlay`(PR #86에서 추가)**: `PinSetupSheet`는 App이 `!isAnyOverlayOpen` 조건으로 스스로 띄우므로 **반드시 `blockOverlay={false}`** 로 쓴다(기본값 true를 쓰면 마운트→카운터 증가→언마운트가 무한 반복). 그 밖의 화면(로그인 후 PIN 변경, 가입·재설정 등)은 기본값을 쓴다.
+- **`PinTooWeakUi.test.tsx` 예외(PR-D3만)**: 세 번째 테스트(`MemberProfileSheet shows server message and clears newPin on PIN_TOO_WEAK via PinChangeWizard`, 약 `:143-190`)만 "다음"/"PIN 변경" 버튼 방식과 진행 표시 `2 / 3`에 맞게 고친다. 앞의 두 테스트(`MemberClaimPinForm`·`MemberInviteSignupForm`)는 변경 금지.
 - **푸터 버튼 규칙**: 단계 화면의 주 버튼은 `StepScreen`의 `footer`에 `ma-btn ma-btn-primary`로 둔다(전체 폭, 높이 46px 이상). 보조 버튼(예: "이미 코드를 받았어요")은 같은 `footer`에 `ma-btn ma-btn-secondary`로 그 아래에.
 - 입력 화면은 `<form onSubmit>` 안에 입력칸을 두고, `footer`의 주 버튼이 그 폼을 제출하도록 한다(`<button type="submit" form="폼id">`). 그래야 키보드 "이동/완료"로도 넘어간다.
 
