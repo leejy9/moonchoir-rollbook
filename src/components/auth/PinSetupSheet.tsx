@@ -85,6 +85,8 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
       setErrorMsg('운영진에게 받은 6자리 인증 코드를 입력해 주세요.');
       return;
     }
+    setFirstPin('');
+    setConfirmPin('');
     setStep(3);
   };
 
@@ -282,7 +284,7 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
               </div>
             )}
             {errorMsg && (
-              <div className="ma-alert ma-alert-error" role="alert">
+              <div className="ma-alert ma-alert-error pin-setup-alert-stack" role="alert">
                 <div>{errorMsg}</div>
                 {subHint && <p className="pin-setup-sub-hint">{subHint}</p>}
               </div>
@@ -309,7 +311,9 @@ export const PinSetupSheet: React.FC<PinSetupSheetProps> = ({
               inputId="pin-setup-first-pin"
             />
             {errorMsg && <div className="ma-alert ma-alert-error" role="alert">{errorMsg}</div>}
-            <button type="button" className="ma-btn ma-btn-secondary" onClick={() => setStep(2)}>이전</button>
+            <div className="ma-btn-row">
+              <button type="button" className="ma-btn ma-btn-secondary" onClick={() => setStep(2)}>이전</button>
+            </div>
           </div>
         )}
 

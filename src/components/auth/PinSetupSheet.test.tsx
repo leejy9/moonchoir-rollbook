@@ -273,6 +273,41 @@ describe('PinSetupSheet & useSheetTransition (Plan 26c T3)', () => {
     expect(onAlreadySet).toHaveBeenCalledTimes(1);
   });
 
+  it('clears firstPin when returning to step 3 after IDENTITY_MISMATCH so user can re-enter PIN', async () => {
+    vi.spyOn(sheetsService, 'memberClaimPin').mockResolvedValueOnce({
+      success: false,
+      code: 'IDENTITY_MISMATCH',
+      message: '이름 또는 전화번호가 일치하지 않습니다.',
+    });
+
+    act(() => {
+      mounted.root.render(
+        <PinSetupSheet
+          memberName="김단원"
+          onComplete={vi.fn()}
+          onDismiss={vi.fn()}
+          onAlreadySet={vi.fn()}
+        />
+      );
+    });
+
+    const { confirmPinInput, confirmValue } = advanceToStep4(mounted.container);
+    await act(async () => {
+      changeInput(confirmPinInput, confirmValue);
+      await Promise.resolve();
+    });
+
+    // Now on step 2 with IDENTITY_MISMATCH error; re-submit to return to step 3
+    expect(getTextContent(mounted.container)).toContain('2 / 4');
+    act(() => submitForm(collectByTag(mounted.container, 'form')[0]));
+
+    const firstPinAfterRetry = collectByTag(mounted.container, 'input').find(
+      (i) => i.getAttribute('id') === 'pin-setup-first-pin'
+    )!;
+    expect(firstPinAfterRetry).toBeDefined();
+    expect(firstPinAfterRetry.value).toBe('');
+  });
+
   it('R16-1: useSheetTransition guards double close and closes immediately under prefers-reduced-motion', () => {
     const onClose = vi.fn();
     const origMatchMedia = window.matchMedia;
