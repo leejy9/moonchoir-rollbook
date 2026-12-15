@@ -87,6 +87,9 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
       .mockResolvedValueOnce({ success: false, code: 'INVALID_CREDENTIALS', message: '이름 또는 비밀번호가 맞지 않습니다.' })
       .mockResolvedValueOnce({ success: false, code: 'PIN_RESET_REQUIRED', message: '운영진이 비밀번호를 초기화했습니다.' });
 
+    // 가입 신청 상태 조회는 이 테스트의 관심사가 아니다(신청 내역 없음으로 응답)
+    vi.spyOn(sheetsService, 'memberSignupStatus').mockResolvedValue({ success: false, code: 'NOT_FOUND' });
+
     act(() => {
       mounted.root.render(<BindingModal onSuccess={vi.fn()} />);
     });
@@ -105,7 +108,7 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
 
     await act(async () => {
       submitForm(collectByTag(mounted.container, 'form')[0]);
-      await Promise.resolve();
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
     });
 
     expect(loginSpy).toHaveBeenNthCalledWith(1, { name: '홍길동', pin: '135790' });
@@ -307,5 +310,61 @@ describe('BindingModal, MemberPinLoginForm, PinResetForm, completeMemberAuth (Pl
     expect(getMemberSessionToken()).toBe('tok_member_single_source_1234');
     expect(refreshSpy).toHaveBeenCalledWith({ force: true });
     expect(getMembersSpy).toHaveBeenCalledWith(true);
+  });
+
+  const submitLogin = async (name: string, pin: string) => {
+    const nameInput = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'pin-login-name')!;
+    const pinInput = collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'pin-login-pin')!;
+    act(() => {
+      changeInput(nameInput, name);
+      changeInput(pinInput, pin);
+    });
+    await act(async () => {
+      submitForm(collectByTag(mounted.container, 'form')[0]);
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+  };
+
+  it('가입 신청자가 로그인하면 대기 중·거절 상태를 알려 준다 (이름+가입 때 비밀번호가 맞을 때만 서버가 응답)', async () => {
+    vi.spyOn(sheetsService, 'getMembers').mockReturnValue([]);
+    vi.spyOn(sheetsService, 'memberLogin').mockResolvedValue({
+      success: false,
+      code: 'INVALID_CREDENTIALS',
+      message: '이름 또는 비밀번호가 일치하지 않습니다.',
+    });
+    const statusSpy = vi
+      .spyOn(sheetsService, 'memberSignupStatus')
+      .mockResolvedValueOnce({ success: true, status: 'PENDING', note: '' })
+      .mockResolvedValueOnce({ success: true, status: 'REJECTED', note: '중복 신청' });
+
+    act(() => {
+      mounted.root.render(<BindingModal onSuccess={vi.fn()} />);
+    });
+    await submitLogin('신청자', '847291');
+    expect(statusSpy).toHaveBeenCalledWith({ name: '신청자', pin: '847291' });
+    expect(getTextContent(mounted.container)).toContain('승인을 기다리고 있습니다');
+    expect(getTextContent(mounted.container)).not.toContain('일치하지 않습니다');
+
+    await submitLogin('신청자', '847291');
+    expect(getTextContent(mounted.container)).toContain('가입 신청이 거절되었습니다. 사유: 중복 신청');
+  });
+
+  it('명부에 이미 있는 이름이면 가입 신청 상태를 조회하지 않고 일반 로그인 오류를 보여 준다', async () => {
+    vi.spyOn(sheetsService, 'getMembers').mockReturnValue([
+      { id: 'm1', name: '기존단원', part: '알토', status: 'ACTIVE' } as never,
+    ]);
+    vi.spyOn(sheetsService, 'memberLogin').mockResolvedValue({
+      success: false,
+      code: 'INVALID_CREDENTIALS',
+      message: '이름 또는 비밀번호가 일치하지 않습니다.',
+    });
+    const statusSpy = vi.spyOn(sheetsService, 'memberSignupStatus');
+
+    act(() => {
+      mounted.root.render(<BindingModal onSuccess={vi.fn()} />);
+    });
+    await submitLogin('기존단원', '847291');
+    expect(statusSpy).not.toHaveBeenCalled();
+    expect(getTextContent(mounted.container)).toContain('이름 또는 비밀번호가 일치하지 않습니다.');
   });
 });
