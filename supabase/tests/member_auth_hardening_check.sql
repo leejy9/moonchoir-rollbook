@@ -5,7 +5,7 @@
 -- 롤백 트랜잭션으로 실행.
 -- - T3: R2-1 ~ R2-6, 코드 5회 폐기 기존 동작
 -- - T4: §4-C 예시표 13행 전부, R3-1 ~ R3-4, 순서 3종(claim/signup/update_profile)
--- - T5: \ir ../migrations/20261215020000_member_claim_code_only.sql 실행 후 코드 전용 동작 확인
+-- - T5(26c T1): 20261215020000_member_claim_code_only.sql 삭제로 롤백 트랜잭션에서 code_only 직접 설정
 -- ==============================================================================
 begin;
 
@@ -98,8 +98,8 @@ end $$;
 -- ------------------------------------------------------------------------------
 -- 3. T5 파일 \ir 적용 → 코드 전용 모드 동작 검증 + T3/T4 시나리오
 -- ------------------------------------------------------------------------------
-delete from app_config where key = 'memberClaimMode';
-\ir ../migrations/20261215020000_member_claim_code_only.sql
+insert into app_config (key, value) values ('memberClaimMode', 'code_only')
+on conflict (key) do update set value = excluded.value;
 
 do $$
 declare
@@ -263,13 +263,13 @@ begin
     raise exception 'R2-3(locked without code) FAIL: %', v_res;
   end if;
 
-  -- R2-4 & R2-5: open 모드
+  -- R2-4 & R2-5: open 모드 (Plan 26c R5-2: 없는 사람 → IDENTITY_MISMATCH)
   update app_config set value = 'open' where key = 'memberClaimMode';
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '없는사람', 'phone', '010-9999-9999', 'pin', '135790', 'privacyAgreed', true
   ));
-  if v_res->>'code' <> 'MEMBER_NOT_FOUND' then
-    raise exception 'R2-4 FAIL: open + nonexistent must return MEMBER_NOT_FOUND, got %', v_res;
+  if v_res->>'code' <> 'IDENTITY_MISMATCH' then
+    raise exception 'R2-4/R5-2 FAIL: open + nonexistent must return IDENTITY_MISMATCH, got %', v_res;
   end if;
   v_res := fn_member_claim_pin(jsonb_build_object(
     'name', '리셋단원', 'phone', '010-4444-4444', 'pin', '135790', 'privacyAgreed', true
