@@ -117,6 +117,7 @@ describe('MemberSignupRequestForm (Plan 26d R4)', () => {
     act(() => changeInput(confirmInput, '847291'));
     await submitStepForm('signup-step4-form');
     expect(getTextContent(mounted.container)).toContain('같은 이름의 단원');
+    expect(getTextContent(mounted.container)).toContain('이름 뒤에 구분');
     expect(collectByTag(mounted.container, 'input').find((i) => i.getAttribute('id') === 'signup-name')).toBeDefined();
   });
 

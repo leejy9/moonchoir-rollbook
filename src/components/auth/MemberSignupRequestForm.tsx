@@ -76,7 +76,11 @@ export const MemberSignupRequestForm: React.FC<MemberSignupRequestFormProps> = (
       if (res.success) { goTo(5); return; }
       const code = res.code ?? '';
       if (code === 'PRIVACY_REQUIRED') { goTo(1); return; }
-      if (code === 'INVALID_INPUT' || code === 'NAME_TAKEN') {
+      if (code === 'NAME_TAKEN') {
+        goTo(2, `${res.message || '같은 이름의 단원이나 신청이 이미 있습니다.'} 다른 분이라면 이름 뒤에 구분(예: 김수안B)을 붙여 신청해 주세요.`);
+        return;
+      }
+      if (code === 'INVALID_INPUT') {
         goTo(2, res.message || '입력 내용을 확인해 주세요.'); return;
       }
       if (code === 'INVALID_PIN' || code === 'PIN_TOO_WEAK') {
