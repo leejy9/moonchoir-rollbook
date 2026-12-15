@@ -5,6 +5,8 @@ import { calculateCumulativeAttendanceWithLifecycle } from '../utils/attendanceS
 import { formatPhoneNumber, resolvePhoneForSubmit } from '../utils/memberPhone';
 import { sheetsService } from '../services/sheets';
 import { RoundDatePicker } from './RoundDatePicker';
+import { GenderToggle } from './common/GenderToggle';
+import '../styles/v3/profileSheet.css';
 
 function addMonthsKST(dateStr: string, months: number): string {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return getKSTDateString();
@@ -65,6 +67,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
       statusHistory: member.statusHistory || [],
     };
   });
+  const [genderDirty, setGenderDirty] = useState(false);
 
   const [initialData] = useState(() => ({
     name: String(member.name || ''),
@@ -74,6 +77,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
     memberStatus: member.memberStatus || (member.role === 'ADMIN' ? '선생님' : '정단원'),
     role: member.role,
     joinedAt: member.joinedAt ? String(member.joinedAt) : (member.createdAt ? String(member.createdAt).slice(0, 10) : ''),
+    gender: String(member.gender || '').trim(),
     note: member.note ? String(member.note) : '',
   }));
 
@@ -196,6 +200,7 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
       formData.memberStatus !== initialData.memberStatus ||
       formData.role !== initialData.role ||
       String(formData.joinedAt || '') !== String(initialData.joinedAt || '') ||
+      String(formData.gender || '').trim() !== String(initialData.gender || '').trim() ||
       String(formData.note || '').trim() !== String(initialData.note || '').trim() ||
       isCustomPeriod !== Boolean(activeCustomHistory) ||
       (isCustomPeriod && (
@@ -354,14 +359,16 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
       pendingHistoryItems = [newHistoryItem];
     }
 
+    const { gender: currentGender, ...restFormData } = formData;
     const updatedMember: Member = {
-      ...formData,
+      ...restFormData,
       name: String(formData.name || '').trim(),
       part: finalPart as PartType,
       phone: finalPhone,
       phoneLast4: finalLast4,
       note: String(formData.note || '').trim(),
       statusHistory: currentHistories,
+      ...(genderDirty ? { gender: currentGender } : {}),
     };
 
     try {
@@ -426,6 +433,17 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
             </div>
           )}
 
+          {/* R17-2: 읽기 전용 PIN·동의 상태 줄 */}
+          <div className="admin-member-info-strip" role="status">
+            <span>
+              {member.hasPin === true
+                ? member.privacyAgreedAt && member.privacyAgreedAt.trim()
+                  ? `PIN 설정됨 · 동의일 ${member.privacyAgreedAt.trim().slice(0, 10)}`
+                  : 'PIN 설정됨'
+                : 'PIN 미설정'}
+            </span>
+          </div>
+
           {/* Quick Stats Summary Card (Toss Minimalist) */}
           <div className="profile-stats-card-modern">
             <div className="stat-col">
@@ -446,49 +464,53 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
 
           <form id="member-profile-form" onSubmit={handleSubmit} className="modern-form-wrapper">
             <div className="form-responsive-grid">
-              <div className="modern-field-group">
-                <label className="modern-field-label">단원명 *</label>
-                <input
-                  type="text"
-                  className="modern-input"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="예: 김하은"
-                  required
-                />
-              </div>
-
-              <div className="modern-field-group">
-                <label className="modern-field-label">파트 *</label>
-                <div className="modern-select-wrapper">
-                  <select
-                    className="modern-select"
-                    value={isCustomPart ? '__CUSTOM__' : formData.part}
-                    onChange={(e) => {
-                      if (e.target.value === '__CUSTOM__') {
-                        setIsCustomPart(true);
-                      } else {
-                        setIsCustomPart(false);
-                        setFormData({ ...formData, part: e.target.value as PartType });
-                      }
-                    }}
-                  >
-                    {STANDARD_PARTS.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                    {!STANDARD_PARTS.includes(formData.part) && Boolean(formData.part) && (
-                      <option value={formData.part}>{formData.part} (기존 지정)</option>
-                    )}
-                    <option value="__CUSTOM__">✏️ 기타 (직접 입력)...</option>
-                  </select>
-                </div>
-                {isCustomPart && (
+              <div className="admin-form-pair-row">
+                <div className="modern-field-group">
+                  <label className="modern-field-label">단원명 *</label>
                   <input
                     type="text"
                     className="modern-input"
-                    style={{ marginTop: '8px' }}
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="예: 김하은"
+                    required
+                  />
+                </div>
+
+                <div className="modern-field-group">
+                  <label className="modern-field-label">파트 *</label>
+                  <div className="modern-select-wrapper">
+                    <select
+                      className="modern-select"
+                      value={isCustomPart ? '__CUSTOM__' : formData.part}
+                      onChange={(e) => {
+                        if (e.target.value === '__CUSTOM__') {
+                          setIsCustomPart(true);
+                        } else {
+                          setIsCustomPart(false);
+                          setFormData({ ...formData, part: e.target.value as PartType });
+                        }
+                      }}
+                    >
+                      {STANDARD_PARTS.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                      {!STANDARD_PARTS.includes(formData.part) && Boolean(formData.part) && (
+                        <option value={formData.part}>{formData.part} (기존 지정)</option>
+                      )}
+                      <option value="__CUSTOM__">✏️ 기타 (직접 입력)...</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {isCustomPart && (
+                <div className="admin-form-full-row">
+                  <input
+                    type="text"
+                    className="modern-input"
                     value={customPartInput}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -499,35 +521,41 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
                     required={isCustomPart}
                     autoFocus
                   />
-                )}
-              </div>
+                </div>
+              )}
 
-              <div className="modern-field-group">
-                <label className="modern-field-label">연락처 (전체 휴대폰 번호) *</label>
-                <input
-                  type="tel"
-                  className="modern-input"
-                  value={formData.phone || ''}
-                  onChange={handlePhoneInputChange}
-                  placeholder={isLegacyPhoneOnly ? '010-0000-0000 (변경할 때만 입력)' : '010-0000-0000'}
-                  maxLength={13}
-                  required={!isLegacyPhoneOnly}
-                />
-                <span className="modern-input-hint">
-                  {isLegacyPhoneOnly ? (
-                    <>
-                      기존 번호(뒷자리: ****-
-                      {initialData.phoneLast4})가 보존됩니다. 변경하려면 전체 11자리를 입력하세요.
-                    </>
-                  ) : (
-                    <>
-                      ℹ️ 전체 휴대폰 번호를 저장합니다. 기기 인증 시에는 뒷 4자리(<strong>{formData.phoneLast4 || '----'}</strong>)를 사용합니다.
-                    </>
+              <div className="admin-form-pair-row">
+                <div className="modern-field-group">
+                  <label className="modern-field-label">연락처 *</label>
+                  <input
+                    type="tel"
+                    className="modern-input"
+                    value={formData.phone || ''}
+                    onChange={handlePhoneInputChange}
+                    placeholder={isLegacyPhoneOnly ? '010-0000-0000 (변경할 때만 입력)' : '010-0000-0000'}
+                    maxLength={13}
+                    required={!isLegacyPhoneOnly}
+                  />
+                  {isLegacyPhoneOnly && (
+                    <span className="modern-input-hint">
+                      기존 번호(뒷자리: ****-{initialData.phoneLast4})가 보존됩니다. 변경하려면 전체 11자리를 입력하세요.
+                    </span>
                   )}
-                </span>
+                </div>
+
+                <div className="modern-field-group">
+                  <span className="modern-field-label">성별</span>
+                  <GenderToggle
+                    value={formData.gender || ''}
+                    onChange={(next) => {
+                      setFormData((prev) => ({ ...prev, gender: next }));
+                      setGenderDirty(true);
+                    }}
+                  />
+                </div>
               </div>
 
-              <div className="modern-field-group">
+              <div className="modern-field-group full-width">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <label className="modern-field-label">단원 상태 구분 *</label>
                   <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
@@ -711,30 +739,32 @@ const MemberProfileModalContent: React.FC<MemberProfileModalProps & { member: Me
                 </div>
               </div>
 
-              <div className="modern-field-group">
-                <label className="modern-field-label">시스템 역할</label>
-                <div className="modern-select-wrapper">
-                  <select
-                    className="modern-select"
-                    value={formData.role}
-                    onChange={(e) =>
-                      setFormData({ ...formData, role: e.target.value as RoleType })
-                    }
-                  >
-                    <option value="MEMBER">일반 단원 (MEMBER)</option>
-                    <option value="ADMIN">관리자/선생님 (ADMIN)</option>
-                    <option value="GUEST">객원 (GUEST)</option>
-                  </select>
+              <div className="admin-form-pair-row">
+                <div className="modern-field-group">
+                  <label className="modern-field-label">시스템 역할</label>
+                  <div className="modern-select-wrapper">
+                    <select
+                      className="modern-select"
+                      value={formData.role}
+                      onChange={(e) =>
+                        setFormData({ ...formData, role: e.target.value as RoleType })
+                      }
+                    >
+                      <option value="MEMBER">일반 단원</option>
+                      <option value="ADMIN">관리자·선생님</option>
+                      <option value="GUEST">객원</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
 
-              <div className="modern-field-group">
-                <label className="modern-field-label">입단일</label>
-                <RoundDatePicker
-                  value={formData.joinedAt || ''}
-                  onChange={(date) => setFormData({ ...formData, joinedAt: date })}
-                  placeholder="입단일 선택"
-                />
+                <div className="modern-field-group">
+                  <label className="modern-field-label">입단일</label>
+                  <RoundDatePicker
+                    value={formData.joinedAt || ''}
+                    onChange={(date) => setFormData({ ...formData, joinedAt: date })}
+                    placeholder="입단일 선택"
+                  />
+                </div>
               </div>
             </div>
 

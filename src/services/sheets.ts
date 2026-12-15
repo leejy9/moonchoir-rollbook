@@ -1387,6 +1387,7 @@ export class SheetsService {
       effectiveItems = [fallbackItem];
     }
 
+    const hasGenderUpdate = Object.prototype.hasOwnProperty.call(updates, 'gender');
     this.members[idx] = {
       ...this.members[idx],
       ...updates,
@@ -1395,8 +1396,11 @@ export class SheetsService {
     this.persistMembersCache();
 
     if (this.isBackendActive()) {
+      const { gender: _cachedGender, ...restMember } = this.members[idx];
+      void _cachedGender;
       this.syncInBackground('UPDATE_MEMBER', {
-        ...this.members[idx],
+        ...restMember,
+        ...(hasGenderUpdate ? { gender: updates.gender } : {}),
         historyItem: effectiveItems[0],
         ...(effectiveItems.length > 0 ? { historyItems: effectiveItems } : {}),
       });
