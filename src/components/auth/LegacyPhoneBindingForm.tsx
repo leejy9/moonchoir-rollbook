@@ -52,9 +52,8 @@ export const LegacyPhoneBindingForm: React.FC<LegacyPhoneBindingFormProps> = ({
     const effectiveLast4 = isUnsetLast4 ? inputLast4 : targetLast4;
 
     if (!isUnsetLast4 && inputLast4 !== targetLast4) {
-      setErrorMsg(
-        `입력하신 번호의 뒷자리(${inputLast4})가 단원 명부에 등록된 정보(${targetLast4})와 일치하지 않습니다.`
-      );
+      // 명부에 등록된 뒷자리를 메시지에 넣지 않는다(오입력으로 남의 번호를 알아낼 수 있다).
+      setErrorMsg('입력하신 번호가 단원 명부에 등록된 정보와 일치하지 않습니다. 다시 확인해 주세요.');
       return;
     }
 
