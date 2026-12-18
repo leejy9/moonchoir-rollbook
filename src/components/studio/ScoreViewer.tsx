@@ -1,9 +1,17 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { sheetsService } from '../../services/sheets';
+import { PREFERENCE_KEYS, readPreferenceState, writePreference } from '../../services/sheetsStorage';
 import { MAX_SCALE, MIN_SCALE } from '../../utils/pinchZoom';
 import { buildScoreSuite, resolveSuiteNeighbors } from '../../utils/scoreSuite';
+import {
+  DEFAULT_SCORE_VIEW_OPTIONS,
+  isScoreViewOptions,
+  resolveSpreadBounds,
+  type ScoreViewOptions,
+} from '../../utils/scoreViewOptions';
 import { useOptionalAudioPlayer } from '../audio/audioPlayerContext';
 import { ScoreSuitePicker } from './ScoreSuitePicker';
+import { ScoreViewOptionsMenu } from './ScoreViewOptionsMenu';
 import { useScorePdfViewer } from './useScorePdfViewer';
 import '../../styles/v3/score.css';
 
@@ -39,9 +47,23 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   const isSuiteMode = Boolean(suite && currentIndex >= 0 && onChangePiece);
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [entryPage, setEntryPage] = useState<'first' | 'last'>('first');
-  const [syncWithAudio] = useState(true);
+  const [scoreOptions, setScoreOptions] = useState<ScoreViewOptions>(() => {
+    const saved = readPreferenceState(PREFERENCE_KEYS.SCORE_VIEW_OPTIONS, isScoreViewOptions);
+    return saved.kind === 'ok' ? saved.value : DEFAULT_SCORE_VIEW_OPTIONS;
+  });
   const prevPlayingPieceIdRef = useRef(playingPieceId);
+  const pageTurnHandlerRef = useRef<(direction: 'prev' | 'next') => void>(() => {});
+  const handlePdfPageTurn = useCallback(
+    (direction: 'prev' | 'next') => pageTurnHandlerRef.current(direction),
+    []
+  );
+  const handleOptionsChange = useCallback((nextOptions: ScoreViewOptions) => {
+    setScoreOptions(nextOptions);
+    writePreference(PREFERENCE_KEYS.SCORE_VIEW_OPTIONS, nextOptions);
+  }, []);
+  const closeOptions = useCallback(() => setOptionsOpen(false), []);
 
   const storageUrl = piece?.scoreStorageKey
     ? `${config.mediaPublicBaseUrl || ''}/${piece.scoreStorageKey}`
@@ -56,10 +78,9 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
     numPages,
     currentPage,
     zoomRatio,
-    fitMode,
+    spreadMode,
     handleZoomIn,
     handleZoomOut,
-    handleToggleFitMode,
     handleResetZoom,
     goToPage,
   } = useScorePdfViewer({
@@ -67,6 +88,10 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
     containerRef,
     viewerDivRef,
     initialPage: entryPage,
+    fitMode: scoreOptions.fitMode,
+    navMode: scoreOptions.navMode,
+    spreadMode: scoreOptions.spreadMode,
+    onPageTurn: handlePdfPageTurn,
   });
 
   const switchSuitePiece = useCallback(
@@ -84,7 +109,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
 
     if (
       !isSuiteMode ||
-      !syncWithAudio ||
+      !scoreOptions.syncWithAudio ||
       !playingPieceId ||
       playingPieceId === previousPlayingPieceId ||
       playingPieceId === pieceId ||
@@ -101,42 +126,51 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
     pieceId,
     playingPieceId,
     queueSource,
+    scoreOptions.syncWithAudio,
     suite,
     switchSuitePiece,
-    syncWithAudio,
   ]);
 
+  const pageBounds = resolveSpreadBounds(numPages, currentPage, spreadMode);
+
   const handlePrevNav = useCallback(() => {
-    if (currentPage > 1) {
-      goToPage(currentPage - 1);
+    if (pageBounds.prevTargetPage !== null) {
+      goToPage(pageBounds.prevTargetPage, 'prev');
       return;
     }
     if (isSuiteMode && prevItem) {
       switchSuitePiece(prevItem.piece.id, 'last');
     }
-  }, [currentPage, goToPage, isSuiteMode, prevItem, switchSuitePiece]);
+  }, [goToPage, isSuiteMode, pageBounds.prevTargetPage, prevItem, switchSuitePiece]);
 
   const handleNextNav = useCallback(() => {
-    if (numPages > 0 && currentPage < numPages) {
-      goToPage(currentPage + 1);
+    if (pageBounds.nextTargetPage !== null) {
+      goToPage(pageBounds.nextTargetPage, 'next');
       return;
     }
     if (isSuiteMode && nextItem) {
       switchSuitePiece(nextItem.piece.id, 'first');
     }
-  }, [currentPage, numPages, goToPage, isSuiteMode, nextItem, switchSuitePiece]);
+  }, [goToPage, isSuiteMode, nextItem, pageBounds.nextTargetPage, switchSuitePiece]);
+
+  React.useEffect(() => {
+    pageTurnHandlerRef.current = (direction) => {
+      if (direction === 'prev') handlePrevNav();
+      else handleNextNav();
+    };
+  }, [handleNextNav, handlePrevNav]);
 
   const handleOpenExternal = () => {
     const url = piece?.scoreUrl || storageUrl;
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const isAtFirstPage = currentPage <= 1;
-  const isAtLastPage = numPages <= 0 || currentPage >= numPages;
-  const canGoPrev = !isAtFirstPage || Boolean(isSuiteMode && prevItem);
-  const canGoNext = !isAtLastPage || Boolean(isSuiteMode && nextItem);
-  const prevIsPieceSwitch = isAtFirstPage && Boolean(isSuiteMode && prevItem);
-  const nextIsPieceSwitch = isAtLastPage && Boolean(isSuiteMode && nextItem);
+  const canGoPrev = pageBounds.prevTargetPage !== null || Boolean(isSuiteMode && prevItem);
+  const canGoNext = pageBounds.nextTargetPage !== null || Boolean(isSuiteMode && nextItem);
+  const prevIsPieceSwitch =
+    pageBounds.prevTargetPage === null && Boolean(isSuiteMode && prevItem);
+  const nextIsPieceSwitch =
+    pageBounds.nextTargetPage === null && Boolean(isSuiteMode && nextItem);
   const zoomPercent = Math.round(zoomRatio * 100);
 
   return (
@@ -182,15 +216,6 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
         <div className="score-viewer-header-right">
           <button
             type="button"
-            className="score-viewer-fit-btn"
-            onClick={handleToggleFitMode}
-            aria-label={fitMode === 'page-fit' ? '폭 맞춤으로 전환' : '한 쪽 전체 맞춤으로 전환'}
-            title={fitMode === 'page-fit' ? '폭 맞춤으로 전환' : '한 쪽 전체 맞춤으로 전환'}
-          >
-            {fitMode === 'page-fit' ? '맞춤' : '폭'}
-          </button>
-          <button
-            type="button"
             className="score-viewer-zoom-btn"
             onClick={handleZoomOut}
             disabled={zoomRatio <= MIN_SCALE + 0.02}
@@ -207,8 +232,29 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
           >
             +
           </button>
+          <button
+            type="button"
+            className="score-viewer-zoom-btn score-viewer-options-btn"
+            onClick={() => setOptionsOpen((open) => !open)}
+            aria-label="보기 설정"
+            aria-expanded={optionsOpen}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="19" cy="12" r="1.8" />
+            </svg>
+          </button>
         </div>
       </header>
+      {optionsOpen && (
+        <ScoreViewOptionsMenu
+          options={scoreOptions}
+          isSuiteMode={isSuiteMode}
+          onChange={handleOptionsChange}
+          onClose={closeOptions}
+        />
+      )}
 
       {/* 2. PDF Viewer Container */}
       <div className="score-viewer-body">
@@ -281,7 +327,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
             {prevIsPieceSwitch ? '‹ 이전 곡' : '‹'}
           </button>
           <span className="score-viewer-page-info">
-            {numPages > 0 ? `${currentPage} / ${numPages}` : '—'}
+            {pageBounds.label}
             {numPages > 0 && (
               <button
                 type="button"

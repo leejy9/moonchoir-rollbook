@@ -4,6 +4,13 @@ import { renderToString } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { ScoreViewer } from './ScoreViewer';
 import { sheetsService } from '../../services/sheets';
+import {
+  PREFERENCE_KEYS,
+  readPreferenceState,
+  resetStorage,
+  writePreference,
+} from '../../services/sheetsStorage';
+import { isScoreViewOptions } from '../../utils/scoreViewOptions';
 import { AudioPlayerContext, type AudioPlayerContextValue, type QueueSource } from '../audio/audioPlayerContext';
 import type { AppConfig, PracticePiece } from '../../types/rollbook';
 import type { PlayableTrackItem } from '../../utils/audioQueue';
@@ -149,6 +156,10 @@ interface MockPDFViewerInstance {
   currentPageNumber: number;
   currentScaleValue: string;
   currentScale: number;
+  scrollMode: number;
+  spreadMode: number;
+  scrollModeWrites: number[];
+  spreadModeWrites: number[];
   increaseScale: ReturnType<typeof vi.fn>;
   decreaseScale: ReturnType<typeof vi.fn>;
   updateScale: ReturnType<typeof vi.fn>;
@@ -158,6 +169,7 @@ let lastMockViewer: MockPDFViewerInstance | null = null;
 let viewerConstructCount = 0;
 let lastEventBus: { on: (event: string, handler: (data?: unknown) => void) => void; emit: (event: string, data?: unknown) => void } | null = null;
 let pdfjsLibAtViewerInit: unknown = null;
+let mockNumPages = 5;
 const mockTaskDestroy = vi.fn();
 const mockDocCleanup = vi.fn();
 
@@ -165,7 +177,7 @@ vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
   getDocument: vi.fn().mockImplementation(() => ({
     promise: Promise.resolve({
-      numPages: 5,
+      numPages: mockNumPages,
       cleanup: mockDocCleanup,
     }),
     destroy: mockTaskDestroy,
@@ -196,6 +208,24 @@ vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => {
       currentPageNumber = 1;
       currentScaleValue = 'auto';
       currentScale = 1.0;
+      private _scrollMode = 0;
+      private _spreadMode = 0;
+      scrollModeWrites: number[] = [];
+      spreadModeWrites: number[] = [];
+      get scrollMode() {
+        return this._scrollMode;
+      }
+      set scrollMode(mode: number) {
+        this._scrollMode = mode;
+        this.scrollModeWrites.push(mode);
+      }
+      get spreadMode() {
+        return this._spreadMode;
+      }
+      set spreadMode(mode: number) {
+        this._spreadMode = mode;
+        this.spreadModeWrites.push(mode);
+      }
       setDocument = vi.fn((doc: unknown) => {
         if (doc) this.currentPageNumber = 1;
       });
@@ -257,6 +287,8 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetStorage();
+    mockNumPages = 5;
     lastMockViewer = null;
     viewerConstructCount = 0;
     lastEventBus = null;
@@ -265,6 +297,117 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     if (typeof window !== 'undefined') {
       window.open = vi.fn();
     }
+  });
+
+  it('keeps an invalid saved view preference untouched until the user changes an option', () => {
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceWithStorage],
+      tracks: [],
+      programPieces: [],
+      performances: [],
+      performancePieces: [],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+    writePreference(PREFERENCE_KEYS.SCORE_VIEW_OPTIONS, { navMode: 'broken' });
+
+    renderToString(<ScoreViewer pieceId={samplePieceWithStorage.id} onClose={vi.fn()} />);
+
+    expect(readPreferenceState(PREFERENCE_KEYS.SCORE_VIEW_OPTIONS, isScoreViewOptions)).toEqual({
+      kind: 'invalid',
+    });
+  });
+
+  it('defers PDF viewer modes until pagesinit and applies options after the document is ready', async () => {
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceWithStorage],
+      tracks: [],
+      programPieces: [],
+      performances: [],
+      performancePieces: [],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+    const { container } = setupMockDom();
+    const root = createRoot(container as unknown as Element);
+
+    await act(async () => {
+      root.render(<ScoreViewer pieceId={samplePieceWithStorage.id} onClose={vi.fn()} />);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const optionsButton = findNodesByClass(
+      container as unknown as MockElement,
+      'score-viewer-options-btn'
+    )[0];
+    if (!optionsButton) throw new Error('View-options button was not rendered');
+    await act(async () => clickNode(optionsButton));
+
+    const optionChoices = findNodesByClass(
+      container as unknown as MockElement,
+      'score-view-options-choice'
+    );
+    await act(async () => clickNode(optionChoices[1]));
+    expect(lastMockViewer?.scrollModeWrites).toEqual([]);
+    expect(readPreferenceState(PREFERENCE_KEYS.SCORE_VIEW_OPTIONS, isScoreViewOptions)).toEqual({
+      kind: 'ok',
+      value: {
+        fitMode: 'page-fit',
+        navMode: 'page',
+        spreadMode: 'single',
+        syncWithAudio: true,
+      },
+    });
+
+    act(() => lastEventBus?.emit('pagesinit'));
+    expect(lastMockViewer?.scrollMode).toBe(3);
+
+    const updatedChoices = findNodesByClass(
+      container as unknown as MockElement,
+      'score-view-options-choice'
+    );
+    await act(async () => clickNode(updatedChoices[3]));
+    expect(lastMockViewer?.spreadMode).toBe(1);
+    expect(lastMockViewer?.scrollMode).toBe(3);
+
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it('forces one-page PDFs to single spread mode when double view is selected', async () => {
+    mockNumPages = 1;
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceWithStorage],
+      tracks: [],
+      programPieces: [],
+      performances: [],
+      performancePieces: [],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+    const { container } = setupMockDom();
+    const root = createRoot(container as unknown as Element);
+
+    await act(async () => {
+      root.render(<ScoreViewer pieceId={samplePieceWithStorage.id} onClose={vi.fn()} />);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const optionsButton = findNodesByClass(
+      container as unknown as MockElement,
+      'score-viewer-options-btn'
+    )[0];
+    if (!optionsButton) throw new Error('View-options button was not rendered');
+    await act(async () => clickNode(optionsButton));
+    const doubleViewButton = findNodesByClass(
+      container as unknown as MockElement,
+      'score-view-options-choice'
+    )[3];
+    await act(async () => clickNode(doubleViewButton));
+
+    act(() => lastEventBus?.emit('pagesinit'));
+    expect(lastMockViewer?.spreadMode).toBe(0);
+    expect(lastMockViewer?.currentPageNumber).toBe(1);
+
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   afterEach(() => {
@@ -327,7 +470,7 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     performanceCategories: ['연주'],
   };
 
-  it('renders score viewer overlay with title, close button, fit toggle, and enabled zoom-out button at 100%', () => {
+  it('renders score viewer overlay with title, close button, view options, and enabled zoom-out button at 100%', () => {
     vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
       pieces: [samplePieceWithStorage],
       tracks: [],
@@ -344,8 +487,8 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(html).toContain('score-viewer-overlay');
     expect(html).toContain('테스트 합창곡');
     expect(html).toContain('aria-label="닫기"');
-    expect(html).toContain('aria-label="폭 맞춤으로 전환"');
-    expect(html).toContain('>맞춤<');
+    expect(html).toContain('aria-label="보기 설정"');
+    expect(html).not.toContain('score-viewer-fit-btn');
     expect(html).toContain('aria-label="축소"');
     expect(html).not.toContain('disabled="" aria-label="축소"');
     expect(html).toContain('aria-label="확대"');
@@ -759,7 +902,7 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(hasTrackHtml).toContain('score-viewer-mini-spacer');
   });
 
-  it('mounts PDFViewer, applies page-fit on pagesinit, keeps eventBus active on Piece 2+, handles PDF->non-PDF->PDF revisit, and cleans up on unmount', async () => {
+  it('reapplies persisted PDF modes on each pagesinit and reuses the viewer across piece switches', async () => {
     vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
       pieces: [samplePieceWithStorage, samplePieceWithStorage2, samplePieceNoScore],
       tracks: [],
@@ -782,6 +925,12 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
       ],
     });
     vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+    writePreference(PREFERENCE_KEYS.SCORE_VIEW_OPTIONS, {
+      fitMode: 'page-fit',
+      navMode: 'page',
+      spreadMode: 'double',
+      syncWithAudio: true,
+    });
 
     const { container } = setupMockDom();
     const root = createRoot(container as unknown as Element);
@@ -811,6 +960,8 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
       lastEventBus?.emit('pagesinit');
     });
     expect(lastMockViewer?.currentScaleValue).toBe('page-fit');
+    expect(lastMockViewer?.scrollMode).toBe(3);
+    expect(lastMockViewer?.spreadMode).toBe(1);
 
     // Switch piece inside suite -> reuses single PDFViewer and eventBus handlers STILL fire (P0 regression)
     if (lastMockViewer) {
@@ -838,6 +989,8 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
       lastEventBus?.emit('pagechanging', { pageNumber: 3 });
     });
     expect(lastMockViewer?.currentScaleValue).toBe('page-fit');
+    expect(lastMockViewer?.scrollMode).toBe(3);
+    expect(lastMockViewer?.spreadMode).toBe(1);
 
     // Switch to non-PDF piece, then revisit Piece 1 (P1 #3 regression: must reload cleanly without stale docState)
     await act(async () => {
