@@ -1,7 +1,6 @@
 import React from 'react';
 import type { PracticePiece, PracticeTrack } from '../../types/rollbook';
-import { addDaysKST } from '../../utils/date';
-import { isVideoTrack } from '../../utils/youtubeUrl';
+import { computePieceMeta } from '../../utils/pieceMeta';
 
 export interface PieceListItemProps {
   piece: PracticePiece;
@@ -18,24 +17,11 @@ export const PieceListItem: React.FC<PieceListItemProps> = ({
   todayStr,
   onClick,
 }) => {
-  const activeTracks = tracks.filter((t) => !t.isArchived);
-
-  // Audio tracks vs video tracks
-  const audioTracks = activeTracks.filter((t) => !isVideoTrack(t));
-  const videoTracks = activeTracks.filter((t) => isVideoTrack(t));
-
-  const hasScore = Boolean(piece.scoreStorageKey || piece.scoreUrl);
-
-  // 7 days check for "새 음원"
-  const sevenDaysAgo = addDaysKST(todayStr, -7);
-  const hasNewTrack = activeTracks.some((t) => (t.createdAt || '') >= sevenDaysAgo);
-
-  const subLine = [
-    piece.composer && `작곡: ${piece.composer}`,
-    piece.arranger && `편곡: ${piece.arranger}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const { audioCount, videoCount, scoreKind, hasNewTrack, subLine } = computePieceMeta(
+    piece,
+    tracks,
+    todayStr
+  );
 
   return (
     <div
@@ -63,14 +49,14 @@ export const PieceListItem: React.FC<PieceListItemProps> = ({
           {hasNewTrack && (
             <span className="studio-badge badge-new">새 음원</span>
           )}
-          {hasScore && (
+          {scoreKind !== 'none' && (
             <span className="studio-badge">악보</span>
           )}
-          {audioTracks.length > 0 && (
-            <span className="studio-badge">음원 {audioTracks.length}</span>
+          {audioCount > 0 && (
+            <span className="studio-badge">음원 {audioCount}</span>
           )}
-          {videoTracks.length > 0 && (
-            <span className="studio-badge">영상 {videoTracks.length}</span>
+          {videoCount > 0 && (
+            <span className="studio-badge">영상 {videoCount}</span>
           )}
         </div>
       </div>

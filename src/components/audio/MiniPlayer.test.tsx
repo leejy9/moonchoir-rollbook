@@ -185,6 +185,24 @@ describe('MiniPlayer Component (V3-16, §3-3)', () => {
     expect(html).not.toContain('disabled=""');
   });
 
+  it('raises the mini player above the score viewer only in score-viewer mode', () => {
+    const ctx = createMockContext({
+      currentTrack: sampleTrack1,
+      queue: [sampleTrack1],
+      currentIndex: 0,
+    });
+
+    const html = renderToString(
+      <AudioPlayerContext.Provider value={ctx}>
+        <AudioPositionContext.Provider value={{ currentTime: 0, duration: 60 }}>
+          <MiniPlayer inScoreViewer />
+        </AudioPositionContext.Provider>
+      </AudioPlayerContext.Provider>
+    );
+
+    expect(html).toContain('mini-player-container is-in-score-viewer');
+  });
+
   it('disables "다음" button when current track is the last track in the queue', () => {
     const ctx = createMockContext({
       currentTrack: sampleTrack2,

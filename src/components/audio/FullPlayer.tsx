@@ -8,6 +8,8 @@ import { PieceTracksCard } from './PieceTracksCard';
 import { QueueSheet } from './QueueSheet';
 import { SpeedSheet } from './SpeedSheet';
 import { VideoStage } from './VideoStage';
+import { sheetsService } from '../../services/sheets';
+import { buildScoreSuite } from '../../utils/scoreSuite';
 import type { YTPlayerInstance } from '../../services/media/youtubeIframeApi';
 import '../../styles/v3/fullPlayer.css';
 
@@ -16,7 +18,7 @@ export interface FullPlayerProps {
   siblingTracks?: PracticeTrack[];
   config?: AppConfig;
   onClose: () => void;
-  onOpenScore?: (piece: PracticePiece) => void;
+  onOpenScore?: (piece: PracticePiece, performanceId?: string) => void;
   onSelectVideo?: (track: PracticeTrack) => void;
 }
 
@@ -120,7 +122,15 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
   const sourceCategory = isPerformanceSource ? '공연' : '곡';
   const sourceTitle = queueSource?.title || pieceTitle;
 
-  const hasScore = Boolean(piece?.scoreStorageKey || piece?.scoreUrl);
+  const performanceScoreSuite =
+    queueSource?.kind === 'performance'
+      ? buildScoreSuite(queueSource.id, sheetsService.getPracticeCatalog())
+      : null;
+  const hasScore = Boolean(
+    piece?.scoreStorageKey ||
+      piece?.scoreUrl ||
+      performanceScoreSuite?.items.some((item) => item.hasPdf || item.hasExternalScore)
+  );
   const composer = piece?.composer?.trim();
   const pieceSubtitle = composer ? `${pieceTitle} · ${composer}` : pieceTitle;
   const displayTrackName = activeVideo ? activeVideo.track.label : currentTrack?.track.label || '';
@@ -242,7 +252,13 @@ export const FullPlayer: React.FC<FullPlayerProps> = ({
             <button
               type="button"
               className="full-player-score-link"
-              onClick={() => piece && onOpenScore?.(piece)}
+              onClick={() =>
+                piece &&
+                onOpenScore?.(
+                  piece,
+                  queueSource?.kind === 'performance' ? queueSource.id : undefined
+                )
+              }
             >
               악보 보기
             </button>

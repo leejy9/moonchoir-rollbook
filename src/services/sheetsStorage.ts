@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
 export const PREFERENCE_KEYS = {
   HOME_CALENDAR_VIEW: 'moonchoir_pref_home_view_v1',
   STUDIO_SCOPE: 'moonchoir_pref_studio_scope_v1',
+  STUDIO_VIEW_MODE: 'moonchoir_pref_studio_view_mode_v1',
+  SCORE_VIEW_OPTIONS: 'moonchoir_pref_score_view_options_v1',
   STUDIO_ACTIONS_TIP_SEEN: 'moonchoir_pref_studio_actions_tip_seen_v1',
   PLAYBACK_RATE: 'moonchoir_pref_playback_rate_v1',
   SEEN_STICKERS: 'moonchoir_pref_seen_stickers_v1',

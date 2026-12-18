@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { sheetsService } from '../services/sheets';
-import { PREFERENCE_KEYS, readPreference, writePreference } from '../services/sheetsStorage';
+import {
+  PREFERENCE_KEYS,
+  readPreference,
+  readPreferenceState,
+  writePreference,
+} from '../services/sheetsStorage';
 import type { PracticePiece } from '../types/rollbook';
 import { getKSTDateString } from '../utils/date';
 import {
@@ -11,6 +16,7 @@ import {
   searchPieces,
 } from '../utils/practiceScope';
 import { PieceDetail } from './studio/PieceDetail';
+import { PieceGalleryCard } from './studio/PieceGalleryCard';
 import { PieceListItem } from './studio/PieceListItem';
 import { ProgramScopeMenu } from './studio/ProgramScopeMenu';
 import { PlayAllPickerSheet } from './studio/PlayAllPickerSheet';
@@ -20,6 +26,25 @@ import { buildPlayAllChoices } from '../utils/playAllChoices';
 import type { PlayableTrackItem } from '../utils/audioQueue';
 import { buildScoreSuite, getFirstScorablePiece } from '../utils/scoreSuite';
 import '../styles/v3/studio.css';
+
+type StudioViewMode = 'gallery' | 'list';
+
+interface StudioViewModePrefs {
+  all?: StudioViewMode;
+  performance?: StudioViewMode;
+  [key: string]: unknown;
+}
+
+const isStudioViewMode = (value: unknown): value is StudioViewMode =>
+  value === 'gallery' || value === 'list';
+
+const isStudioViewModePrefs = (value: unknown): value is StudioViewModePrefs => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  return (
+    (!('all' in value) || isStudioViewMode(value.all)) &&
+    (!('performance' in value) || isStudioViewMode(value.performance))
+  );
+};
 
 export interface StudioTabProps {
   selectedPieceId?: string | null;
@@ -51,6 +76,13 @@ export const StudioTab: React.FC<StudioTabProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [internalPieceId, setInternalPieceId] = useState<string | null>(null);
+  const [viewPrefs, setViewPrefs] = useState<StudioViewModePrefs>(() => {
+    const state = readPreferenceState(
+      PREFERENCE_KEYS.STUDIO_VIEW_MODE,
+      isStudioViewModePrefs
+    );
+    return state.kind === 'ok' ? state.value : {};
+  });
   const selectedPieceId = onSelectPiece ? (controlledPieceId ?? null) : internalPieceId;
   const setSelectedPieceId = useCallback(
     (nextId: string | null) => {
@@ -129,6 +161,20 @@ export const StudioTab: React.FC<StudioTabProps> = ({
 
   // Performance queue for "전체 재생" (V25, §3-1, §3-3-1)
   const isPerformanceScope = effectiveScopeId !== 'ALL' && effectiveScopeId !== 'UNASSIGNED';
+  const activeViewMode: StudioViewMode = isPerformanceScope
+    ? viewPrefs.performance ?? 'list'
+    : viewPrefs.all ?? 'gallery';
+  const handleViewModeChange = useCallback(
+    (mode: StudioViewMode) => {
+      const nextPrefs = {
+        ...viewPrefs,
+        [isPerformanceScope ? 'performance' : 'all']: mode,
+      };
+      setViewPrefs(nextPrefs);
+      writePreference(PREFERENCE_KEYS.STUDIO_VIEW_MODE, nextPrefs);
+    },
+    [isPerformanceScope, viewPrefs]
+  );
 
   const perfQueue = useMemo(() => {
     if (!isPerformanceScope) return [];
@@ -332,6 +378,39 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         )}
       </div>
 
+      <div className="studio-view-mode-row">
+        <div className="studio-view-mode-toggle" role="group" aria-label="보기 방식">
+          <button
+            type="button"
+            className="studio-view-mode-button"
+            aria-pressed={activeViewMode === 'gallery'}
+            onClick={() => handleViewModeChange('gallery')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            갤러리
+          </button>
+          <button
+            type="button"
+            className="studio-view-mode-button"
+            aria-pressed={activeViewMode === 'list'}
+            onClick={() => handleViewModeChange('list')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M9 5h12M9 12h12M9 19h12" />
+              <circle cx="4" cy="5" r="1" />
+              <circle cx="4" cy="12" r="1" />
+              <circle cx="4" cy="19" r="1" />
+            </svg>
+            리스트
+          </button>
+        </div>
+      </div>
+
       {/* 3. Program Scope Dropdown, Score Suite & Play All */}
       <div className="studio-scope-row">
         <ProgramScopeMenu
@@ -424,16 +503,26 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       )}
 
       {/* 5. Piece List */}
-      <div className="studio-piece-list">
+      <div className={`studio-piece-list${activeViewMode === 'gallery' ? ' is-gallery' : ''}`}>
         {displayedPieces.map(({ piece, orderNumber }) => (
-          <PieceListItem
-            key={piece.id}
-            piece={piece}
-            tracks={tracksByPieceId.get(piece.id) || []}
-            orderNumber={orderNumber}
-            todayStr={todayStr}
-            onClick={() => setSelectedPieceId(piece.id)}
-          />
+          activeViewMode === 'gallery' ? (
+            <PieceGalleryCard
+              key={piece.id}
+              piece={piece}
+              tracks={tracksByPieceId.get(piece.id) || []}
+              todayStr={todayStr}
+              onClick={() => setSelectedPieceId(piece.id)}
+            />
+          ) : (
+            <PieceListItem
+              key={piece.id}
+              piece={piece}
+              tracks={tracksByPieceId.get(piece.id) || []}
+              orderNumber={orderNumber}
+              todayStr={todayStr}
+              onClick={() => setSelectedPieceId(piece.id)}
+            />
+          )
         ))}
       </div>
 

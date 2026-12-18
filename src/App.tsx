@@ -43,7 +43,7 @@ import {
   type DisplayMode,
   type ThemeMode,
 } from './services/displayMode';
-import type { BoundDeviceProfile } from './types/rollbook';
+import type { BoundDeviceProfile, PracticePiece } from './types/rollbook';
 import { canShowAdminEntry } from './utils/adminEntry';
 import { parseRoute, type MemberTab } from './utils/route';
 import { AudioPlayerProvider } from './components/audio/AudioPlayerProvider';
@@ -347,6 +347,21 @@ function MainApp() {
     }
   };
 
+  const handleOpenScore = (piece: PracticePiece, performanceId?: string) => {
+    if (performanceId || piece.scoreStorageKey) {
+      navigate({
+        type: 'OPEN',
+        overlay: {
+          kind: 'score',
+          pieceId: piece.id,
+          ...(performanceId ? { performanceId } : {}),
+        },
+      });
+    } else if (piece.scoreUrl) {
+      window.open(piece.scoreUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   const handleOpenSuperAdmin = () => {
     if (isSuperAdminLoggedIn()) {
       navigate({ type: 'SUPER' });
@@ -529,20 +544,7 @@ function MainApp() {
               onOpenFullPlayer={() => {
                 navigate({ type: 'OPEN', overlay: { kind: 'player' } });
               }}
-              onOpenScore={(piece, performanceId) => {
-                if (performanceId || piece.scoreStorageKey) {
-                  navigate({
-                    type: 'OPEN',
-                    overlay: {
-                      kind: 'score',
-                      pieceId: piece.id,
-                      ...(performanceId ? { performanceId } : {}),
-                    },
-                  });
-                } else if (piece.scoreUrl) {
-                  window.open(piece.scoreUrl, '_blank', 'noopener,noreferrer');
-                }
-              }}
+              onOpenScore={handleOpenScore}
             />
           )}
 
@@ -613,6 +615,7 @@ function MainApp() {
       {/* Mini Audio Player (Fixed above BottomNav) */}
       {isBound && route.area === 'member' && (
         <MiniPlayer
+          inScoreViewer={route.overlay?.kind === 'score'}
           onOpenFullPlayer={() => {
             navigate({ type: 'OPEN', overlay: { kind: 'player' } });
           }}
@@ -632,13 +635,7 @@ function MainApp() {
           })()}
           config={sheetsService.getConfig()}
           onClose={() => navigate({ type: 'CLOSE' })}
-          onOpenScore={(piece) => {
-            if (piece.scoreStorageKey) {
-              navigate({ type: 'OPEN', overlay: { kind: 'score', pieceId: piece.id } });
-            } else if (piece.scoreUrl) {
-              window.open(piece.scoreUrl, '_blank', 'noopener,noreferrer');
-            }
-          }}
+          onOpenScore={handleOpenScore}
         />
       )}
 

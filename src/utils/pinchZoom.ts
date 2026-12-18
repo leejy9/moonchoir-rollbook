@@ -13,6 +13,7 @@ export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 3.0;
 export const FIT_PADDING_PX = 12;
 export const ZOOM_STEP = 0.25;
+export const SPREAD_EXTRA_HORIZONTAL_PX = 28;
 
 /**
  * Calculates euclidean distance between two touch points.
@@ -73,13 +74,20 @@ export function computeFitScale(
   containerWidth: number,
   containerHeight: number,
   mode: ScoreFitMode,
-  paddingPx: number = FIT_PADDING_PX
+  paddingPx: number = FIT_PADDING_PX,
+  spreadColumns: number = 1
 ): number {
   if (pageWidth <= 0 || pageHeight <= 0 || containerWidth <= 0) {
     return 1.0;
   }
-  const availW = Math.max(80, containerWidth - paddingPx * 2 - 2);
-  const widthScale = availW / pageWidth;
+  const availW = Math.max(
+    80,
+    containerWidth -
+      paddingPx * 2 -
+      (spreadColumns === 2 ? SPREAD_EXTRA_HORIZONTAL_PX : 0) -
+      2
+  );
+  const widthScale = availW / (pageWidth * spreadColumns);
 
   if (mode === 'page-width' || containerHeight <= 0) {
     return Math.max(MIN_BASE_SCALE, widthScale);

@@ -26,6 +26,11 @@
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
+.mini-player-container.is-in-score-viewer {
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 255;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mini-player-container,
   .speed-sheet-card {
