@@ -202,6 +202,75 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
     expect(html).toContain('등록된 연습곡이 없습니다.');
   });
 
+  describe('Studio piece view mode (Plan 28 B-1)', () => {
+    it('defaults the ALL scope to gallery cards with composer, arranger, and score metadata', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+
+      const html = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(html).toContain('role="group" aria-label="보기 방식"');
+      expect(html).toContain('class="studio-piece-list is-gallery"');
+      expect(html).toContain('바람이 불어오는 곳');
+      expect(html).toContain('작곡: 김광석');
+      expect(html).toContain('편곡: 조우현');
+      expect(html).toContain('악보');
+      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain('갤러리');
+    });
+
+    it('defaults a performance scope to the ordered list view', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
+
+      const html = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(html).toContain('class="studio-piece-list"');
+      expect(html).not.toContain('studio-piece-list is-gallery');
+      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain('리스트');
+      expect(html).toContain('studio-piece-order');
+    });
+
+    it('does not save a view preference when the catalog is initially empty', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+        pieces: [],
+        tracks: [],
+        programPieces: [],
+        performances: [],
+        performancePieces: [],
+      });
+
+      renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      );
+
+      expect(localStorage.getItem(PREFERENCE_KEYS.STUDIO_VIEW_MODE)).toBeNull();
+    });
+
+    it('renders the default for invalid stored JSON without overwriting it', () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+      localStorage.setItem(PREFERENCE_KEYS.STUDIO_VIEW_MODE, '{broken');
+
+      const html = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(html).toContain('class="studio-piece-list is-gallery"');
+      expect(localStorage.getItem(PREFERENCE_KEYS.STUDIO_VIEW_MODE)).toBe('{broken');
+    });
+  });
+
   it('has ZERO part filter dropdowns, buttons, or controls (Spec D1, §6-2 #4)', () => {
     const html = renderToString(
       <AudioPlayerProvider>
