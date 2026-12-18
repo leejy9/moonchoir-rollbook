@@ -3,6 +3,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FullPlayer } from './FullPlayer';
 import { AudioPlayerContext, type AudioPlayerContextValue, type ActiveVideoState } from './audioPlayerContext';
+import { sheetsService } from '../../services/sheets';
+import type { PracticePiece } from '../../types/rollbook';
 
 vi.mock('./VideoStage', () => ({ VideoStage: () => null }));
 
@@ -227,6 +229,113 @@ describe('FullPlayer route close (V3-20 R8)', () => {
     });
 
     expect(playerBody.scrollTop).toBe(0);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('shows score action for a performance queue when another suite piece has a score and passes the performance id', async () => {
+    const pieceWithoutScore: PracticePiece = {
+      id: 'piece_without_score',
+      title: '악보 없는 곡',
+      isArchived: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+    const catalogPieceWithScore: PracticePiece = {
+      id: 'piece_with_score',
+      title: '악보 있는 곡',
+      scoreStorageKey: 'scores/with-score.pdf',
+      isArchived: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [pieceWithoutScore, catalogPieceWithScore],
+      tracks: [],
+      programPieces: [],
+      performances: [
+        {
+          id: 'perf_1',
+          title: '정기연주회',
+          performanceDate: '2026-12-24',
+          venue: '아트홀',
+          isArchived: false,
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+        },
+      ],
+      performancePieces: [
+        { performanceId: 'perf_1', pieceId: pieceWithoutScore.id, orderIndex: 0, isArchived: false },
+        { performanceId: 'perf_1', pieceId: catalogPieceWithScore.id, orderIndex: 1, isArchived: false },
+      ],
+    });
+
+    const currentTrack = {
+      track: {
+        id: 'track_1',
+        pieceId: pieceWithoutScore.id,
+        label: 'MR',
+        kind: 'MR',
+        source: 'r2',
+        orderIndex: 0,
+        isArchived: false,
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      pieceTitle: pieceWithoutScore.title,
+      playbackUrl: 'https://media.example.test/track.m4a',
+    };
+    const onOpenScore = vi.fn();
+    const rootEl = new MockElement('DIV');
+    const root = createRoot(rootEl as unknown as HTMLElement);
+
+    await act(async () => {
+      root.render(
+        <AudioPlayerContext.Provider
+          value={{
+            currentTrack,
+            queue: [currentTrack],
+            currentIndex: 0,
+            queueSource: { kind: 'performance', id: 'perf_1', title: '정기연주회' },
+            isPlaying: false,
+            isBlocked: false,
+            playbackSpeed: 1,
+            repeatMode: 'off',
+            playTrack: vi.fn(),
+            playQueue: vi.fn(),
+            playQueueIndex: vi.fn(),
+            togglePlay: vi.fn(),
+            pause: vi.fn(),
+            resume: vi.fn(),
+            seekTo: vi.fn(),
+            seekRelative: vi.fn(),
+            setSpeed: vi.fn(),
+            cycleSpeed: vi.fn(),
+            cycleRepeat: vi.fn(),
+            previousTrack: vi.fn(),
+            nextTrack: vi.fn(),
+            closePlayer: vi.fn(),
+            audioElementRef: { current: null },
+          } as AudioPlayerContextValue}
+        >
+          <FullPlayer piece={pieceWithoutScore} onClose={vi.fn()} onOpenScore={onOpenScore} />
+        </AudioPlayerContext.Provider>
+      );
+    });
+
+    const scoreButton = findNodeByClass(rootEl, 'full-player-score-link');
+    expect(scoreButton).not.toBeNull();
+    if (!scoreButton) throw new Error('Score action was not rendered');
+    const propsKey = Object.keys(scoreButton).find((key) => key.startsWith('__reactProps'));
+    if (!propsKey) throw new Error('Score action has no React props');
+
+    await act(async () => {
+      const props = (scoreButton as unknown as Record<string, { onClick: () => void }>)[propsKey];
+      props.onClick();
+    });
+    expect(onOpenScore).toHaveBeenCalledWith(pieceWithoutScore, 'perf_1');
 
     await act(async () => {
       root.unmount();

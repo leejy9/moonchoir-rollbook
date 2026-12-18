@@ -298,5 +298,39 @@ describe('Route Pure Functions & navReducer', () => {
     expect(backToList.history).toBe('replace');
     expect(backToList.route).toEqual({ area: 'member', tab: 'studio' });
   });
+
+  it('parses and formats qr and rsvp overlays symmetrically on studio and profile tabs (A-1)', () => {
+    const nonHomeOverlayRoutes: Route[] = [
+      { area: 'member', tab: 'studio', overlay: { kind: 'qr', scheduleId: 'sch_s1' } },
+      { area: 'member', tab: 'studio', overlay: { kind: 'rsvp', scheduleId: 'sch_s2' } },
+      { area: 'member', tab: 'profile', overlay: { kind: 'qr', scheduleId: 'sch_p1' } },
+      { area: 'member', tab: 'profile', overlay: { kind: 'rsvp', scheduleId: 'sch_p2' } },
+    ];
+
+    for (const r of nonHomeOverlayRoutes) {
+      const formatted = formatRoute(r);
+      expect(parseRoute(formatted)).toEqual(r);
+    }
+
+    // studio -> OPEN(scheduleSheet) -> REPLACE_OVERLAY(qr) -> CLOSE returns to studio
+    const openSheet = navReducer(
+      { area: 'member', tab: 'studio' },
+      { type: 'OPEN', overlay: { kind: 'scheduleSheet', date: '2026-12-18', scheduleId: 'sch_s1' } }
+    );
+    const replaceWithQr = navReducer(openSheet.route, {
+      type: 'REPLACE_OVERLAY',
+      overlay: { kind: 'qr', scheduleId: 'sch_s1' },
+    });
+    expect(replaceWithQr.history).toBe('replace');
+    expect(replaceWithQr.route).toEqual({
+      area: 'member',
+      tab: 'studio',
+      overlay: { kind: 'qr', scheduleId: 'sch_s1' },
+    });
+    expect(parseRoute(formatRoute(replaceWithQr.route))).toEqual(replaceWithQr.route);
+
+    const closed = navReducer(replaceWithQr.route, { type: 'CLOSE' });
+    expect(closed.route).toEqual({ area: 'member', tab: 'studio' });
+  });
 });
 

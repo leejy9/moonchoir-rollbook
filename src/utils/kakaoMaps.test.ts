@@ -4,6 +4,7 @@ import {
   buildKakaoMapLink,
   describeKakaoLoadError,
   findScheduleAddress,
+  resolveScheduleLocationNotes,
 } from './kakaoMaps';
 
 describe('describeKakaoLoadError', () => {
@@ -107,5 +108,108 @@ describe('도로명 주소로 지도 열기', () => {
     expect(findScheduleAddress({ locationName: '주소 없는 곳' }, presets)).toBeUndefined();
     // 기본 장소로 바꿔치기하지 않는다
     expect(findScheduleAddress({ locationName: '모르는 곳' }, presets)).toBeUndefined();
+  });
+});
+
+describe('resolveScheduleLocationNotes', () => {
+  const presets = [
+    {
+      id: 'loc_default',
+      name: '문콰이어 기본연습실',
+      address: '서울시 마포구 1',
+      detailAddress: '기본 3층',
+      entranceNote: '기본 안내',
+      isDefault: true,
+    },
+    {
+      id: 'loc_2',
+      name: '대경빌딩 연습실',
+      address: '서울시 종로구 2',
+      detailAddress: '지하 1층',
+      entranceNote: '1번 출구 직진\n우측 지하 계단',
+    },
+    {
+      id: 'loc_only_detail',
+      name: '상세주소만 있는 곳',
+      detailAddress: '2층 201호',
+    },
+    {
+      id: 'loc_only_note',
+      name: '찾아오는 길만 있는 곳',
+      entranceNote: '후문 주차장 옆 계단',
+    },
+  ];
+
+  it('일정 자체의 detailAddress와 entranceNote가 있으면 둘 다 반환한다', () => {
+    expect(
+      resolveScheduleLocationNotes(
+        {
+          locationName: '외부 장소',
+          detailAddress: '4층',
+          entranceNote: '정문 엘리베이터',
+        },
+        presets
+      )
+    ).toEqual({
+      detailAddress: '4층',
+      entranceNote: '정문 엘리베이터',
+    });
+  });
+
+  it('일정의 detailAddress가 공백뿐이면 일치하는 프리셋의 detailAddress로 fallback한다', () => {
+    expect(
+      resolveScheduleLocationNotes(
+        {
+          locationId: 'loc_2',
+          locationName: '대경빌딩 연습실',
+          detailAddress: '   ',
+        },
+        presets
+      )
+    ).toEqual({
+      detailAddress: '지하 1층',
+      entranceNote: '1번 출구 직진\n우측 지하 계단',
+    });
+  });
+
+  it('미등록 장소명은 isDefault 프리셋으로 오매칭하지 않고 모두 undefined를 반환한다', () => {
+    expect(
+      resolveScheduleLocationNotes(
+        {
+          locationName: '외부 카페',
+        },
+        presets
+      )
+    ).toEqual({
+      detailAddress: undefined,
+      entranceNote: undefined,
+    });
+  });
+
+  it('detailAddress 또는 entranceNote 중 한쪽만 있으면 존재하는 항목만 반환한다', () => {
+    expect(
+      resolveScheduleLocationNotes({ locationId: 'loc_only_detail', locationName: '상세주소만 있는 곳' }, presets)
+    ).toEqual({
+      detailAddress: '2층 201호',
+      entranceNote: undefined,
+    });
+
+    expect(
+      resolveScheduleLocationNotes({ locationId: 'loc_only_note', locationName: '찾아오는 길만 있는 곳' }, presets)
+    ).toEqual({
+      detailAddress: undefined,
+      entranceNote: '후문 주차장 옆 계단',
+    });
+  });
+
+  it('entranceNote의 개행 문자를 유지한다', () => {
+    const result = resolveScheduleLocationNotes(
+      {
+        locationName: '대경빌딩 연습실',
+        entranceNote: '  1번 출구 직진\n우측 지하 계단  ',
+      },
+      presets
+    );
+    expect(result.entranceNote).toBe('1번 출구 직진\n우측 지하 계단');
   });
 });

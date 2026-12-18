@@ -4,6 +4,7 @@ import type { ScoreSuite } from '../../utils/scoreSuite';
 export interface ScoreSuitePickerProps {
   suite: ScoreSuite;
   currentPieceId: string;
+  playingPieceId?: string;
   onSelectPiece: (pieceId: string) => void;
   onClose: () => void;
 }
@@ -14,6 +15,7 @@ export interface ScoreSuitePickerProps {
 export const ScoreSuitePicker: React.FC<ScoreSuitePickerProps> = ({
   suite,
   currentPieceId,
+  playingPieceId,
   onSelectPiece,
   onClose,
 }) => {
@@ -46,6 +48,7 @@ export const ScoreSuitePicker: React.FC<ScoreSuitePickerProps> = ({
         <ul className="score-suite-list">
           {suite.items.map((item) => {
             const isActive = item.piece.id === currentPieceId;
+            const isPlaying = item.piece.id === playingPieceId;
             return (
               <li key={item.piece.id}>
                 <button
@@ -66,6 +69,16 @@ export const ScoreSuitePicker: React.FC<ScoreSuitePickerProps> = ({
                   >
                     {item.hasPdf ? '악보' : item.hasExternalScore ? '외부' : '없음'}
                   </span>
+                  {isPlaying && (
+                    <span className="score-suite-playing-badge" aria-label="재생 중">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M9 18V5l12-2v13" />
+                        <circle cx="6" cy="18" r="3" />
+                        <circle cx="18" cy="16" r="3" />
+                      </svg>
+                      재생 중
+                    </span>
+                  )}
                 </button>
               </li>
             );

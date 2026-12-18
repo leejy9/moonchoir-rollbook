@@ -13,9 +13,12 @@
 
 ---
 
-## 현재 상태 (2026-12-15 기준)
+## 현재 상태 (2026-12-18 기준)
 
 **구성**: Vite + React 19 + TypeScript PWA, 백엔드는 **Supabase(PostgreSQL) 단일**(Google Apps Script는 제거됨), 배포는 GitHub Pages(`gh-pages` 브랜치), 앱 코드는 `main`.
+**연습실**: 전체 곡·공연 미정은 악보집 갤러리를 기본으로, 공연별 곡은 리스트를 기본으로 보여주며 보기 방식은 기기별로 기억한다.
+**악보 재생 연동**: 공연 큐에서 해당 공연의 악보가 있는 곡을 찾아 모음곡 뷰어로 열고, 뷰어 안에 하단 미니 플레이어와 재생 곡 표시 목차를 제공한다.
+**악보 뷰어**: 세로 스크롤/페이지 넘김, 한 쪽/두 쪽 배치, 화면 맞춤, 음원 따라가기를 기기별로 저장하며, 페이지 넘김 제스처와 시스템 모션 축소 설정을 존중한다.
 
 **단원 인증**: 이름 + 비밀번호(6자리). 가입은 신청 → 최고 관리자 승인. 서버 설정 `memberAuthEnforced = false`(강제 안 함), `memberClaimMode` 항목 없음(= 열린 모드: 이미 로그인된 단원은 이름+전화번호로 코드 없이 처음 비밀번호를 만들 수 있음).
 조사 시점(12/15) 단원 26명 중 비밀번호가 있는 사람은 2명. 그래서 "전화번호로 들어가기(임시)"가 남아 있다.
@@ -31,6 +34,9 @@
 | `member_login_by_name` | 이름+비밀번호 로그인, 이름 유일성(Plan 26c) |
 | `member_signup_requests` | 가입 신청 테이블·함수(Plan 26d) |
 | `member_signup_status` | 가입 신청자 상태 조회 |
+
+**저장소에 추가된 미적용 마이그레이션** (리뷰어 운영 DB 적용 대기)
+- `20261218010000_program_card_performance_link.sql`: `program_cards.performance_id` 선택적 FK 추가, `fn_save_program_card__impl`·`fn_get_initial_snapshot` 갱신 (Plan 29 티켓 C-1)
 
 **열린 이슈 / 확인 필요**
 - 폰 실기기 확인 필요: 모바일 키보드가 올라올 때 하단 버튼이 가려지지 않는지, 재생·풀스크린 중 당겨서 새로고침이 막히는지.
@@ -48,6 +54,85 @@
 **작업 방식**: 사용자(결정·실기기 테스트·승인) / Claude 리뷰어(명세·검토·PR 머지·운영 DB 적용·빌드 배포) / 개발 에이전트(구현 PR, 운영 DB·머지·배포 금지). 운영 DB에는 `supabase/migrations/*.sql` 원본만 적용한다.
 
 **배포 메모**: 깨끗한 `origin/main`에서 `npm ci` → `npm run build` → `dist`를 `gh-pages`에 커밋·푸시 → 사이트가 새 번들 파일명을 내려주는지 확인. DB 적용 후에는 저장된 SQL의 MD5를 파일과 대조하고 `anon` 권한·데이터 건수를 확인한다.
+
+---
+
+## 2026-12-18 — 일정 상세 출석·투표 버튼 및 장소 안내 (티켓 A-1)
+
+**사용자에게 보이는 변경**
+- 단원이 달력이나 다가오는 일정에서 **일정 상세 시트(`ScheduleDetailSheet`)** 를 열었을 때도 공지사항 바로 아래(공지 없으면 시간·장소 바로 아래)에서 홈 카드와 동일한 **출석 체크(QR/PIN) 또는 참석 투표 버튼 / 상태 배지**를 바로 확인·조작할 수 있게 했다.
+- 상세 시트의 CTA 버튼 클릭 시 `REPLACE_OVERLAY`로 QR/투표 모달로 즉시 전환하고, 닫기 시 직전 화면으로 1회 복귀한다.
+- 장소 프리셋에 등록된 **상세 주소(`detailAddress`)** 와 **찾아오는 길(`entranceNote`)** 을 일정 상세 시트의 장소명 아래에 표시한다(일정 자체 값 우선, 공백이면 일치 프리셋 fallback, 미등록 장소는 `isDefault` 프리셋으로 오매칭하지 않음).
+
+**내부/버그 수정**
+- 공유 컴포넌트 `src/components/home/ScheduleActionCta.tsx`로 홈 카드(`HomeActiveScheduleCard`)와 일정 상세(`ScheduleDetailBody`)의 CTA·상태 배지 마크업을 단일화하고, `src/styles/v3/home.css`에 `checked-in`·`late`·`absent`·`muted` 배지 및 장소 안내 스타일을 토큰으로 완성했다.
+- `src/utils/kakaoMaps.ts`에 `findMatchingLocationPreset` 단일 매칭 헬퍼와 `resolveScheduleLocationNotes`를 추가했다.
+- `src/App.tsx`가 `ScheduleDetailSheet`에 `activityModel.currentMember`를 전달하도록 교정해 구 ID 바인딩 병합 회원의 `isRequired`·CTA 오판정을 방지했다.
+- `src/utils/route.ts` `parseRoute`가 `studio`·`profile` 탭에서도 `qr`·`rsvp` 쿼리를 대칭 파싱하도록 보강했다.
+
+**서버(DB)**: 변경 없음.
+**명세**: `docs/plans/27_home_detail_cta_and_location_guide.md` (티켓 A-1).
+
+---
+
+## 2026-12-18 — 악보 뷰어 보기 옵션 (Plan 28 B-3)
+
+- 악보 뷰어 헤더를 축소·확대·보기 설정으로 정리하고, 스크롤/페이지 넘김, 한 쪽/두 쪽 보기, 화면 맞춤, 음원 따라가기 설정을 기기별로 저장한다.
+- PDF 문서 초기화가 끝난 뒤 보기 모드를 안전하게 적용하고, 두 쪽 펼침의 페이지 범위·맞춤 배율과 정지 탭/페이지 넘김 제스처를 일관되게 처리한다.
+
+## 2026-12-18 — 전체 재생 악보 연동 (Plan 28 B-2)
+
+- 공연 전체 재생에서 현재 곡에 악보가 없어도 공연 모음곡에 악보가 있으면 악보 보기로 진입하고, 앱 전역의 단일 악보 열기 경로를 사용한다.
+- 악보 뷰어 위에 하단 미니 플레이어를 표시하고, 재생 곡을 목차에서 구분하며 같은 공연 큐의 곡 전환을 악보에 자동 반영한다.
+
+## 2026-12-18 — 연습실 악보집 갤러리 (Plan 28 B-1)
+
+- 전체 곡·공연 미정 범위에 2열 표지형 갤러리 기본 적용, 공연 범위에는 순서 번호가 있는 리스트 기본 적용. 갤러리/리스트 선택은 범위별 기기 선호값으로 저장한다.
+- 리스트와 갤러리의 음원·영상·악보·신규 음원·작곡/편곡 표기를 `computePieceMeta` 한 곳에서 계산한다.
+
+## 2026-12-18 — 관리자 공연/폴더 카드 뷰(그레이존)·곡 빠른 필터·드래그 순서 변경 (Plan 29 티켓 C-3)
+
+- **공연·폴더 카드 뷰 및 그레이존 (`AdminDashboard.tsx`, `AdminPracticeTab.tsx`, `PerformanceSection.tsx`, `src/utils/adminPracticeGroups.ts`)**:
+  - `AdminDashboard` → `AdminPracticeTab` → `PerformanceSection`에 `schedules`·`programCards` 전달 연결.
+  - `performances`를 **예정된 공연(D-Day/D-N, 모바일 1열·720px 이상 2열 카드 그리드) / 상시 폴더(날짜 미정, 폴더 아이콘) / 지난 공연(`<details>` 기본 접힘 그레이존)** 3구간으로 개편하고, 각 카드에 `곡 N개 · 악보 A/N · 음원 B/N · 연결 일정 K건` 준비 현황 표시(V3-16 지난 공연 흐림 금지 규칙의 의도적 변경 반영).
+  - D-day 계산은 `Date.UTC` 순수 달력 일수 차이(`computeCalendarDDay`)로 고정.
+- **곡 목록 빠른 필터 & 맥락 표시 (`PieceListSection.tsx`)**:
+  - 빠른 필터 칩 4종(`전체` / `악보 없음` / `음원 없음` / `공연 미배정`, `aria-pressed`, 최소 높이 44px) 추가. 참고영상만 있는 곡은 `음원 없음`에 포함, 보관 공연 연결 곡은 `공연 미배정` 제외 불변식 유지.
+  - 각 곡 행에 소속 공연 배지(최대 2개 + `+N`) 및 악보·음원 상태 칩 표시.
+- **공연 곡 순서 Pointer Events 드래그 앤 드롭 (`PerformancePieceOrderView.tsx`, `src/styles/v3/adminPractice.css`)**:
+  - 외부 라이브러리 없이 브라우저 표준 Pointer Events 드래그 핸들(`44×44px`, `touch-action: none`, `data-index` 매핑, 라벤더 구분선) 추가. 보관 공연·1곡 이하 비활성화, `Escape`/`pointercancel` 안전 취소, 기존 `↑`/`↓` 버튼 유지.
+  - 순서 저장(`setPerformancePieces`) 실패 시 낙관적 상태(`localOverride`) 자동 롤백 및 오류 알림 표시.
+
+## 2026-12-18 — 공연 카드↔연습 카드 연동 및 시간·장소 분리 (Plan 29 티켓 C-2)
+
+- **카드 등록/수정 폼 (`AdminProgramCardForm.tsx`)**:
+  - "연결된 공연 (선택)" 드롭다운 추가(`연결 안 함 (일반 일정)` / 활성 공연 목록 / `+ 새 공연 만들기 (연습실 공연 탭에 자동 등록)`).
+  - `+ 새 공연 만들기` 후 `onCreatePerformance`가 성공하고 `onSave`가 실패하는 부분 실패 시 생성된 `performanceId`를 폼 상태에 유지해 재시도 시 공연 중복 생성을 방지.
+  - 구분이 `performanceCategories`에 포함되면 `공연 시간` / `공연장`, 아니면 `기본 연습 시간` / `기본 연습 장소`로 라벨 분리.
+- **일정 등록/수정 폼 (`AdminScheduleForm.tsx`)**:
+  - `performanceCategories` / `defaultPracticeStartTime` prop 및 `userEditedTimeRef` / `userEditedLocationRef` 추가.
+  - 연습 일정 상태에서 공연 카드를 선택하면 공연 시간·공연장으로 연습 시간·장소를 덮어쓰지 않고 연결만 적용 + 안내 문구 표시.
+  - 공연 카드 연결 상태에서 구분을 공연 → 연습 카테고리로 변경 시 사용자 직접 수정이 없었다면 연습 기본 시간·기본 연습실로 복구.
+  - 사용자가 직접 수정한 시간·장소는 카드 선택 시에도 보존.
+- **일정 탭 (`AdminSchedulesTab.tsx`)**:
+  - 마운트·카드 폼 진입 시 `sheetsService.refreshPracticeCatalog()`로 `performances`를 로드하고 `onCreatePerformance`(`savePerformance` + `refreshPracticeCatalog`)와 `config.performanceCategories` / `config.startTime`을 두 폼에 전달.
+- **명세**: `docs/plans/29_admin_performance_integration_and_dnd_guide.md` (티켓 C-2).
+
+---
+
+## 2026-12-18 — 연습 카드↔공연 연결 기반 (Plan 29 티켓 C-1)
+
+- **DB 마이그레이션(파일 작성, 운영 DB 미적용)**: `supabase/migrations/20261218010000_program_card_performance_link.sql`
+  - `program_cards.performance_id` (`references performances(id) on delete set null`) 열 및 `idx_program_cards_performance_id` 인덱스 추가.
+  - `fn_save_program_card__impl(jsonb)`에 선택적 `performanceId`/`performance_id` 처리(존재 검증·보관 공연 허용·키 생략 시 기존 연결 보존·`''` 시 `NULL` 해제) 및 `targetParts`/`targetMemberIds` `jsonb_typeof` 방어 적용, `anon`/`authenticated` 실행 권한 회수.
+  - `fn_get_initial_snapshot()`의 `programCards` JSON에 `performanceId` 추가.
+  - 검증 스크립트 `supabase/tests/v3_program_card_performance_check.sql` 추가.
+- **클라이언트 타입·파서·캐시 동기화**:
+  - `ProgramCard.performanceId?: string` 추가, `parseRemoteProgramCards` 및 `mapSnakeToCamelProgramCard`에서 `performanceId` 파싱.
+  - `sheetsService.deletePerformance` 성공 시 로컬 `programCards` 캐시 및 스토리지에서 삭제된 공연의 `performanceId`를 `undefined`로 정리.
+  - `useScheduleAdmin.handleDuplicateSelectedSeries` 시즌 복제 시 새 카드의 `performanceId`를 `undefined`로 초기화.
+  - `rpcContract.test.ts`에 `fn_save_program_card__impl` 계약 검증 추가.
+- **명세**: `docs/plans/29_admin_performance_integration_and_dnd_guide.md` (티켓 C-1).
 
 ---
 

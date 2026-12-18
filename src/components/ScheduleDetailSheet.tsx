@@ -9,6 +9,8 @@ export interface ScheduleDetailSheetProps {
   schedules: Schedule[];
   member: Member;
   onClose: () => void;
+  onOpenQRScanner?: (scheduleId: string) => void;
+  onOpenRSVP?: (schedule: Schedule) => void;
 }
 
 export const ScheduleDetailSheet: React.FC<ScheduleDetailSheetProps> = ({
@@ -18,6 +20,8 @@ export const ScheduleDetailSheet: React.FC<ScheduleDetailSheetProps> = ({
   schedules,
   member,
   onClose,
+  onOpenQRScanner,
+  onOpenRSVP,
 }) => {
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -310,7 +314,12 @@ export const ScheduleDetailSheet: React.FC<ScheduleDetailSheetProps> = ({
             </p>
           ) : activeSchedule ? (
             /* Selected Schedule Detail View */
-            <ScheduleDetailBody schedule={activeSchedule} member={member} />
+            <ScheduleDetailBody
+              schedule={activeSchedule}
+              member={member}
+              onOpenQRScanner={onOpenQRScanner}
+              onOpenRSVP={onOpenRSVP}
+            />
           ) : (
             /* Multi-Schedule Picker List (when multiple schedules on date and none selected yet) */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

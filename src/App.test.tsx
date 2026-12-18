@@ -10,6 +10,38 @@ vi.mock('leaflet', () => ({
   },
 }));
 
+vi.mock('./components/audio/FullPlayer', () => ({
+  FullPlayer: ({
+    onOpenScore,
+  }: {
+    onOpenScore?: (piece: {
+      id: string;
+      title: string;
+      scoreUrl: string;
+      isArchived: boolean;
+      createdAt: string;
+      updatedAt: string;
+    }) => void;
+  }) =>
+    React.createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'test-full-player-open-external-score',
+        onClick: () =>
+          onOpenScore?.({
+            id: 'piece_external',
+            title: '외부 악보 곡',
+            scoreUrl: 'https://scores.example.test/external.pdf',
+            isArchived: false,
+            createdAt: '2026-01-01',
+            updatedAt: '2026-01-01',
+          }),
+      },
+      '외부 악보 열기'
+    ),
+}));
+
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -22,13 +54,24 @@ class MockElement {
   nodeName: string;
   tagName: string;
   childNodes: any[] = [];
+  attributes: Record<string, string> = {};
   style: any = {};
   ownerDocument: any;
+  textContent = '';
   srcObject: any = null;
   videoWidth = 640;
   videoHeight = 480;
   readyState = 4;
   HAVE_ENOUGH_DATA = 4;
+  scrollLeft = 0;
+  scrollWidth = 0;
+  clientWidth = 0;
+  offsetWidth = 0;
+  offsetLeft = 0;
+
+  get children() {
+    return this.childNodes.filter((n) => n && n.nodeType === 1);
+  }
 
   constructor(tag = 'DIV') {
     this.nodeName = tag;
@@ -54,8 +97,17 @@ class MockElement {
 
   addEventListener() {}
   removeEventListener() {}
-  setAttribute() {}
-  removeAttribute() {}
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = String(value);
+  }
+  removeAttribute(name: string) {
+    delete this.attributes[name];
+  }
+  getAttribute(name: string) {
+    return this.attributes[name] ?? null;
+  }
+  focus() {}
+  scrollTo() {}
   getContext() {
     return {
       drawImage: vi.fn(),
@@ -73,6 +125,28 @@ class MockElement {
 }
 
 class MockHTMLIFrameElement extends MockElement {}
+
+function findNodeByClass(root: MockElement, className: string): MockElement | null {
+  const propsKey = Object.keys(root).find((key) => key.startsWith('__reactProps'));
+  if (propsKey) {
+    const props = Reflect.get(root, propsKey);
+    if (
+      props &&
+      typeof props === 'object' &&
+      'className' in props &&
+      props.className === className
+    ) {
+      return root;
+    }
+  }
+  for (const child of root.childNodes) {
+    if (child instanceof MockElement) {
+      const found = findNodeByClass(child, className);
+      if (found) return found;
+    }
+  }
+  return null;
+}
 
 interface HistoryEntry {
   state: any;
@@ -221,11 +295,15 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
         getCurrentPosition: vi.fn(),
       },
     });
+    const mockGetComputedStyle = vi.fn(() => ({ columnGap: '0px' }));
+    vi.stubGlobal('getComputedStyle', mockGetComputedStyle);
     vi.stubGlobal('window', {
       document: mockDoc,
       location: mockLocation,
       history: mockHistory,
+      open: vi.fn(),
       navigator: (globalThis as any).navigator,
+      getComputedStyle: mockGetComputedStyle,
       addEventListener: vi.fn((event: string, cb: EventListener) => {
         if (!listeners[event]) listeners[event] = new Set();
         listeners[event].add(cb);
@@ -275,6 +353,9 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
     vi.spyOn(sheetsService, 'getRSVPVotes').mockReturnValue([]);
     vi.spyOn(sheetsService, 'getMemberActivity').mockResolvedValue(null);
     vi.spyOn(sheetsService, 'fetchSeenState').mockResolvedValue([]);
+    vi.spyOn(sheetsService, 'refreshPracticeCatalog').mockResolvedValue(
+      sheetsService.getPracticeCatalog()
+    );
 
     bindDeviceProfile(
       mockProfile.memberId,
@@ -296,7 +377,7 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
     historyIndex = 0;
 
     const container = new MockElement('DIV');
-    const root = createRoot(container as any);
+    const root = createRoot(container as unknown as Element);
 
     await act(async () => {
       root.render(React.createElement(App));
@@ -397,5 +478,213 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
     act(() => {
       root.unmount();
     });
+  });
+
+  it('replaces scheduleSheet overlay with qr from studio tab and returns to studio in one close (A-1)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-21T19:10:00+09:00'));
+
+    const findNodes = (
+      node: MockElement,
+      pred: (n: MockElement) => boolean
+    ): MockElement[] => {
+      const out: MockElement[] = [];
+      if (pred(node)) out.push(node);
+      for (const child of node.childNodes) {
+        if (child && typeof child === 'object' && child.nodeType === 1) {
+          out.push(...findNodes(child as MockElement, pred));
+        }
+      }
+      return out;
+    };
+    const getText = (node: unknown): string => {
+      if (!node || typeof node !== 'object') return '';
+      const el = node as {
+        nodeType?: number;
+        nodeValue?: string;
+        textContent?: string;
+        childNodes?: unknown[];
+      };
+      if (el.nodeType === 3) return el.nodeValue ?? '';
+      return (el.textContent ?? '') + (el.childNodes ?? []).map(getText).join('');
+    };
+    const clickEl = (node: MockElement) => {
+      const propsKey = Object.keys(node).find((k) => k.startsWith('__reactProps'));
+      const props = propsKey
+        ? (node as unknown as Record<string, { onClick?: (e: unknown) => void }>)[propsKey]
+        : undefined;
+      props?.onClick?.({ preventDefault: () => {}, stopPropagation: () => {} });
+    };
+
+    historyStack = [
+      { state: null, title: '', url: '#/studio' },
+      { state: { mcOverlay: true }, title: '', url: '#/home?d=2026-11-21&sheet=1&sid=sch_active_qr' },
+    ];
+    historyIndex = 1;
+
+    const container = new MockElement('DIV');
+    const root = createRoot(container as unknown as Element);
+
+    try {
+      await act(async () => {
+        root.render(React.createElement(App));
+      });
+
+      const dialog = findNodes(container, (n) => n.getAttribute('role') === 'dialog')[0];
+      expect(dialog).toBeDefined();
+      const qrBtn = dialog
+        ? findNodes(dialog, (n) => n.tagName === 'BUTTON').find((btn) =>
+            getText(btn).includes('QR 찍기 / PIN 출석')
+          )
+        : undefined;
+      expect(qrBtn).toBeDefined();
+
+      // Clicking CTA replaces overlay instead of pushing a second overlay entry
+      await act(async () => {
+        if (qrBtn) clickEl(qrBtn);
+      });
+
+      expect(historyIndex).toBe(1);
+      expect(window.location.hash).toContain('qr=1');
+      expect(window.location.hash).toContain('sid=sch_active_qr');
+
+      // Single back/close returns directly to #/studio (not back to scheduleSheet)
+      await act(async () => {
+        window.history.back();
+      });
+      expect(window.location.hash).toBe('#/studio');
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      vi.useRealTimers();
+    }
+  });
+
+  it('passes canonical activityModel.currentMember to ScheduleDetailSheet for old-ID bound merged member (A-1)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-21T19:10:00+09:00'));
+
+    const getText = (node: unknown): string => {
+      if (!node || typeof node !== 'object') return '';
+      const el = node as {
+        nodeType?: number;
+        nodeValue?: string;
+        textContent?: string;
+        childNodes?: unknown[];
+      };
+      if (el.nodeType === 3) return el.nodeValue ?? '';
+      return (el.textContent ?? '') + (el.childNodes ?? []).map(getText).join('');
+    };
+
+    const repMember = {
+      id: 'm_new',
+      name: '김단원',
+      part: '소프라노',
+      phoneLast4: '1234',
+      role: 'MEMBER' as const,
+      status: 'ACTIVE' as const,
+      memberStatus: '정단원' as const,
+      createdAt: '2026-01-01',
+      joinedAt: '2026-01-01',
+    };
+    const oldMember = {
+      id: 'm_old',
+      name: '김단원(구)',
+      part: '소프라노',
+      phoneLast4: '1234',
+      role: 'MEMBER' as const,
+      status: 'MERGED' as const,
+      mergedIntoId: 'm_new',
+      memberStatus: '정단원' as const,
+      createdAt: '2025-01-01',
+      joinedAt: '2025-01-01',
+    };
+    const customSchedule: Schedule = {
+      ...normalSchedule,
+      id: 'sch_merged_target',
+      targetAudienceType: 'CUSTOM_MEMBERS',
+      targetMemberIds: ['m_new'],
+    };
+
+    bindDeviceProfile('m_old', '김단원(구)', '소프라노', '1234');
+    vi.spyOn(sheetsService, 'getMembers').mockImplementation((includeMerged?: boolean) =>
+      includeMerged ? [repMember, oldMember] : [repMember]
+    );
+    vi.spyOn(sheetsService, 'getSchedules').mockReturnValue([customSchedule]);
+    vi.spyOn(sheetsService, 'getSchedulesForMember').mockReturnValue([customSchedule]);
+    vi.spyOn(sheetsService, 'reconcileAttendance').mockReturnValue([]);
+
+    historyStack = [
+      {
+        state: { mcOverlay: true },
+        title: '',
+        url: '#/home?d=2026-11-21&sheet=1&sid=sch_merged_target',
+      },
+    ];
+    historyIndex = 0;
+
+    const container = new MockElement('DIV');
+    const root = createRoot(container as unknown as Element);
+
+    try {
+      await act(async () => {
+        root.render(React.createElement(App));
+      });
+
+      const findDialog = (node: MockElement): MockElement | undefined => {
+        if (node.getAttribute('role') === 'dialog') return node;
+        for (const child of node.childNodes) {
+          if (child && typeof child === 'object' && child.nodeType === 1) {
+            const found = findDialog(child as MockElement);
+            if (found) return found;
+          }
+        }
+        return undefined;
+      };
+      const dialog = findDialog(container);
+      expect(dialog).toBeDefined();
+      const text = getText(dialog);
+      // Representative m_new is in targetMemberIds, so merged old-ID member must see 필참 + QR CTA
+      expect(text).toContain('필참');
+      expect(text).toContain('QR 찍기 / PIN 출석');
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens a single-piece external score in a new tab from the full player', async () => {
+    historyStack = [{ state: null, title: '', url: '#/studio?player=1' }];
+    historyIndex = 0;
+
+    const container = new MockElement('DIV');
+    const root = createRoot(container as any);
+    await act(async () => {
+      root.render(React.createElement(App));
+    });
+
+    const button = findNodeByClass(container, 'test-full-player-open-external-score');
+    expect(button).not.toBeNull();
+    if (!button) throw new Error('External score action was not rendered');
+    const propsKey = Object.keys(button).find((key) => key.startsWith('__reactProps'));
+    if (!propsKey) throw new Error('External score action has no React props');
+
+    await act(async () => {
+      const props = Reflect.get(button, propsKey);
+      if (!props || typeof props !== 'object' || !('onClick' in props) || typeof props.onClick !== 'function') {
+        throw new Error('External score action has no click handler');
+      }
+      props.onClick();
+    });
+
+    expect(window.open).toHaveBeenCalledWith(
+      'https://scores.example.test/external.pdf',
+      '_blank',
+      'noopener,noreferrer'
+    );
+    act(() => root.unmount());
   });
 });

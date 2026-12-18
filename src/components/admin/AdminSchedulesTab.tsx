@@ -8,6 +8,7 @@ import type {
   LocationPreset,
   Member,
   PartType,
+  Performance,
   ProgramCard,
   Schedule,
   ScheduleCategory,
@@ -177,6 +178,9 @@ export const AdminSchedulesTab: React.FC<AdminSchedulesTabProps> = ({
   // 일정별 댓글 개수(배지·회차 선택창 표시용). 화면이 다시 그려질 때마다 최신 값을 읽는다.
   const commentCounts = sheetsService.getCommentCounts();
   const [isFormDrawerOpen, setIsFormDrawerOpen] = useState(false);
+  const [performances, setPerformances] = useState<Performance[]>(
+    () => sheetsService.getPracticeCatalog().performances
+  );
   // 현장 PIN은 공개 설정이 아니라 서버 비밀값이다. 운영진 세션 토큰으로 서버에서 읽어 온다.
   // getAdminSecrets()가 서비스 설정을 갱신하므로, 응답이 오면 한 번 다시 그린다.
   // (재발급 시에는 상위 컴포넌트가 다시 그리며 갱신된 설정 값을 읽는다.)
@@ -190,6 +194,55 @@ export const AdminSchedulesTab: React.FC<AdminSchedulesTabProps> = ({
       mounted = false;
     };
   }, []);
+
+  const isCardFormOpen = isFormDrawerOpen && rightPanelMode === 'CARD_FORM';
+  useEffect(() => {
+    let mounted = true;
+    void sheetsService
+      .refreshPracticeCatalog()
+      .then((catalog) => {
+        if (mounted) setPerformances(catalog.performances);
+      })
+      .catch((err: unknown) => {
+        console.warn('공연 목록 불러오기 실패(로컬 캐시 유지):', err);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isCardFormOpen]);
+
+  const handleCreatePerformance = async (payload: {
+    title: string;
+    performanceDate?: string;
+    venue?: string;
+  }): Promise<Performance> => {
+    const saved = await sheetsService.savePerformance({
+      title: payload.title,
+      performanceDate: payload.performanceDate || '',
+      venue: payload.venue || '',
+    });
+    const refreshed = await sheetsService.refreshPracticeCatalog();
+    setPerformances(refreshed.performances);
+    const found =
+      (saved.id ? refreshed.performances.find((p) => p.id === saved.id) : undefined) ||
+      refreshed.performances.find(
+        (p) =>
+          !p.isArchived &&
+          p.title === payload.title &&
+          p.performanceDate === (payload.performanceDate || '')
+      );
+    if (found) return found;
+    const nowIso = new Date().toISOString();
+    return {
+      id: saved.id || `perf_${Date.now()}`,
+      title: payload.title,
+      performanceDate: payload.performanceDate || '',
+      venue: payload.venue || '',
+      isArchived: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  };
 
   const openScheduleFormFocus = (sch: Schedule | null) => {
     setRightPanelMode('SCHEDULE_FORM');
@@ -366,6 +419,9 @@ export const AdminSchedulesTab: React.FC<AdminSchedulesTabProps> = ({
               dynamicParts={dynamicParts}
               locationPresets={locationPresets}
               members={members}
+              performances={performances}
+              performanceCategories={config.performanceCategories}
+              onCreatePerformance={handleCreatePerformance}
               onSave={async (cardData) => {
                 await handleSaveProgramCard(cardData);
                 setIsFormDrawerOpen(false);
@@ -384,6 +440,8 @@ export const AdminSchedulesTab: React.FC<AdminSchedulesTabProps> = ({
               dynamicParts={dynamicParts}
               locationPresets={locationPresets}
               members={members}
+              performanceCategories={config.performanceCategories}
+              defaultPracticeStartTime={config.startTime}
               onSave={async (payload) => {
                 await handleSaveScheduleFromForm(payload);
                 setIsFormDrawerOpen(false);

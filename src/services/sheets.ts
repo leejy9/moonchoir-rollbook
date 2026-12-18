@@ -1037,6 +1037,15 @@ export class SheetsService {
     if (!result.success) {
       throw new Error(result.message || '공연 삭제에 실패했습니다.');
     }
+    let cleared = false;
+    this.programCards = this.programCards.map((card) => {
+      if (card.performanceId !== performanceId) return card;
+      cleared = true;
+      return { ...card, performanceId: undefined };
+    });
+    if (cleared) {
+      saveToStorage(STORAGE_KEYS.PROGRAM_CARDS, this.programCards);
+    }
   }
 
   public async getMediaUsage(): Promise<MediaUsage | null> {

@@ -137,6 +137,8 @@ export const AdminPracticeTab: React.FC<AdminPracticeTabProps> = ({
       ) : (
         <PerformanceSection
           catalog={catalog}
+          programCards={programCards}
+          schedules={schedules}
           onDataChanged={async () => {
             await reloadCatalog();
             onDataChanged();

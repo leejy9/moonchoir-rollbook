@@ -50,6 +50,24 @@ function parseScoreOverlay(params: URLSearchParams): Overlay | undefined {
   };
 }
 
+function parseSharedMemberOverlay(params: URLSearchParams): Overlay | undefined {
+  const sid = params.get('sid') || undefined;
+  if (params.get('qr') === '1' && sid) {
+    return { kind: 'qr', scheduleId: sid };
+  }
+  if (params.get('rsvp') === '1' && sid) {
+    return { kind: 'rsvp', scheduleId: sid };
+  }
+  const scoreOverlay = parseScoreOverlay(params);
+  if (scoreOverlay) {
+    return scoreOverlay;
+  }
+  if (params.get('player') === '1') {
+    return { kind: 'player' };
+  }
+  return undefined;
+}
+
 /**
  * 해시 문자열을 파싱하여 Route 객체로 변환합니다.
  * 모르는 형식, 빈 문자열은 '#/home'으로 안전 폴백합니다.
@@ -69,13 +87,7 @@ export function parseRoute(hash: string): Route {
   const params = new URLSearchParams(queryPart || '');
 
   if (path === 'profile') {
-    const scoreOverlay = parseScoreOverlay(params);
-    const isPlayer = params.get('player') === '1';
-    const overlay: Overlay | undefined = scoreOverlay
-      ? scoreOverlay
-      : isPlayer
-      ? { kind: 'player' }
-      : undefined;
+    const overlay = parseSharedMemberOverlay(params);
     return {
       area: 'member',
       tab: 'profile',
@@ -84,13 +96,7 @@ export function parseRoute(hash: string): Route {
   }
 
   if (path === 'studio') {
-    const scoreOverlay = parseScoreOverlay(params);
-    const isPlayer = params.get('player') === '1';
-    const overlay: Overlay | undefined = scoreOverlay
-      ? scoreOverlay
-      : isPlayer
-      ? { kind: 'player' }
-      : undefined;
+    const overlay = parseSharedMemberOverlay(params);
     const rawDetail = overlay ? params.get('detail') : params.get('pieceId');
     const studioPieceId = (rawDetail || '').trim() || undefined;
     return {
@@ -109,19 +115,10 @@ export function parseRoute(hash: string): Route {
     const isSheet = params.get('sheet') === '1';
     const sid = params.get('sid') || undefined;
 
-    let overlay: Overlay | undefined;
-    const scoreOverlay = parseScoreOverlay(params);
-    if (isSheet && d) {
-      overlay = { kind: 'scheduleSheet', date: d, scheduleId: sid };
-    } else if (params.get('qr') === '1' && sid) {
-      overlay = { kind: 'qr', scheduleId: sid };
-    } else if (params.get('rsvp') === '1' && sid) {
-      overlay = { kind: 'rsvp', scheduleId: sid };
-    } else if (scoreOverlay) {
-      overlay = scoreOverlay;
-    } else if (params.get('player') === '1') {
-      overlay = { kind: 'player' };
-    }
+    const overlay: Overlay | undefined =
+      isSheet && d
+        ? { kind: 'scheduleSheet', date: d, scheduleId: sid }
+        : parseSharedMemberOverlay(params);
 
     return { area: 'member', tab: 'home', month, overlay };
   }

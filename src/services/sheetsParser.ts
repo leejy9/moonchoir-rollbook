@@ -240,8 +240,12 @@ export function parseRemoteLocations(rawLocations: LocationPreset[]): LocationPr
 
 export function parseRemoteProgramCards(rawCards: ProgramCard[]): ProgramCard[] {
   return rawCards.map((c) => {
-    const rawParts = (c as unknown as Record<string, unknown>).targetParts;
-    const rawMembers = (c as unknown as Record<string, unknown>).targetMemberIds;
+    const rawRecord = c as unknown as Record<string, unknown>;
+    const rawParts = rawRecord.targetParts;
+    const rawMembers = rawRecord.targetMemberIds;
+    const rawPerfId = c.performanceId ?? rawRecord.performance_id;
+    const performanceId =
+      typeof rawPerfId === 'string' && rawPerfId.trim() ? rawPerfId.trim() : undefined;
     return {
       id: String(c.id || `card_${Date.now()}`),
       title: String(c.title || ''),
@@ -265,6 +269,7 @@ export function parseRemoteProgramCards(rawCards: ProgramCard[]): ProgramCard[] 
           : undefined,
       isArchived: c.isArchived === true || String(c.isArchived).toUpperCase() === 'TRUE',
       createdAt: c.createdAt ? String(c.createdAt) : getKSTTimestampString(),
+      performanceId,
     };
   });
 }

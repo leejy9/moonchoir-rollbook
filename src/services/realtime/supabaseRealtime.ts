@@ -334,6 +334,7 @@ export function mapSnakeToCamelProgramCard(raw: Record<string, unknown>): Progra
     targetMemberIds: rawMembers,
     isArchived: Boolean(raw.is_archived ?? raw.isArchived ?? false),
     createdAt: str(raw.created_at ?? raw.createdAt),
+    performanceId: str(raw.performance_id ?? raw.performanceId).trim() || undefined,
   };
 }
 

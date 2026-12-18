@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import {
   clampScale,
   computeFitScale,
+  FIT_PADDING_PX,
   MAX_SCALE,
   mergePageDimensions,
   MIN_SCALE,
@@ -10,6 +11,11 @@ import {
   type PageDimensions,
   type ScoreFitMode,
 } from '../../utils/pinchZoom';
+import {
+  resolveSpreadBounds,
+  type ScoreNavMode,
+  type ScoreSpreadMode,
+} from '../../utils/scoreViewOptions';
 import { attachScorePinchHandlers } from './scorePinchGesture';
 
 export interface ViewerInstance {
@@ -17,6 +23,8 @@ export interface ViewerInstance {
   currentPageNumber: number;
   currentScaleValue: string;
   currentScale: number;
+  scrollMode: number;
+  spreadMode: number;
   updateScale: (opts: { scaleFactor: number; origin?: [number, number]; drawingDelay?: number }) => void;
 }
 
@@ -25,6 +33,10 @@ export interface UseScorePdfViewerOptions {
   containerRef: RefObject<HTMLDivElement | null>;
   viewerDivRef: RefObject<HTMLDivElement | null>;
   initialPage?: 'first' | 'last';
+  fitMode: ScoreFitMode;
+  navMode: ScoreNavMode;
+  spreadMode: ScoreSpreadMode;
+  onPageTurn: (direction: 'prev' | 'next') => void;
 }
 
 export interface UseScorePdfViewerResult {
@@ -34,11 +46,12 @@ export interface UseScorePdfViewerResult {
   currentPage: number;
   zoomRatio: number;
   fitMode: ScoreFitMode;
+  navMode: ScoreNavMode;
+  spreadMode: ScoreSpreadMode;
   handleZoomIn: () => void;
   handleZoomOut: () => void;
-  handleToggleFitMode: () => void;
   handleResetZoom: () => void;
-  goToPage: (pageNumber: number) => void;
+  goToPage: (pageNumber: number, direction?: 'prev' | 'next') => void;
 }
 
 interface DocLoadState {
@@ -52,8 +65,10 @@ function disposeCurrentDoc(
   viewerRef: RefObject<ViewerInstance | null>,
   pdfDocRef: RefObject<PDFDocumentProxy | null>,
   loadingTaskRef: RefObject<PDFDocumentLoadingTask | null>,
-  pageDimsRef: RefObject<{ width: number; height: number } | null>
+  pageDimsRef: RefObject<{ width: number; height: number } | null>,
+  pagesReadyRef: RefObject<boolean>
 ): void {
+  pagesReadyRef.current = false;
   if (viewerRef.current) {
     try {
       viewerRef.current.setDocument(null);
@@ -85,6 +100,10 @@ export function useScorePdfViewer({
   containerRef,
   viewerDivRef,
   initialPage = 'first',
+  fitMode,
+  navMode,
+  spreadMode,
+  onPageTurn,
 }: UseScorePdfViewerOptions): UseScorePdfViewerResult {
   const [prevUrl, setPrevUrl] = useState<string | null>(storageUrl);
   const [docState, setDocState] = useState<DocLoadState>({
@@ -105,7 +124,6 @@ export function useScorePdfViewer({
   }
 
   const [zoomRatio, setZoomRatio] = useState(1.0);
-  const [fitMode, setFitMode] = useState<ScoreFitMode>('page-fit');
 
   const isMountedRef = useRef<boolean>(true);
   const loadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
@@ -113,14 +131,14 @@ export function useScorePdfViewer({
   const viewerInstanceRef = useRef<ViewerInstance | null>(null);
   const baseScaleRef = useRef<number>(1.0);
   const pageDimsRef = useRef<{ width: number; height: number } | null>(null);
-  const fitModeRef = useRef<ScoreFitMode>('page-fit');
+  const pagesReadyRef = useRef(false);
+  const fitModeRef = useRef<ScoreFitMode>(fitMode);
+  const navModeRef = useRef<ScoreNavMode>(navMode);
+  const spreadModeRef = useRef<ScoreSpreadMode>(spreadMode);
   const zoomRatioRef = useRef<number>(1.0);
   const initialPageRef = useRef<'first' | 'last'>(initialPage);
   const loadSeqRef = useRef<number>(0);
-
-  useEffect(() => {
-    fitModeRef.current = fitMode;
-  }, [fitMode]);
+  const turnCounterRef = useRef(0);
 
   useEffect(() => {
     zoomRatioRef.current = zoomRatio;
@@ -138,6 +156,8 @@ export function useScorePdfViewer({
 
       const dims = pageDimsRef.current;
       let nextBase = baseScaleRef.current || 1.0;
+      const spreadColumns =
+        spreadModeRef.current === 'double' && (pdfDocRef.current?.numPages ?? 0) > 1 ? 2 : 1;
 
       if (dims && container && container.clientWidth > 0) {
         nextBase = computeFitScale(
@@ -145,7 +165,9 @@ export function useScorePdfViewer({
           dims.height,
           container.clientWidth,
           container.clientHeight,
-          mode
+          mode,
+          FIT_PADDING_PX,
+          spreadColumns
         );
       } else {
         viewer.currentScaleValue = mode;
@@ -171,7 +193,7 @@ export function useScorePdfViewer({
     const container = containerRef.current;
     const innerDiv = viewerDivRef.current;
 
-    disposeCurrentDoc(viewerInstanceRef, pdfDocRef, loadingTaskRef, pageDimsRef);
+    disposeCurrentDoc(viewerInstanceRef, pdfDocRef, loadingTaskRef, pageDimsRef, pagesReadyRef);
     if (!storageUrl || !container || !innerDiv) return;
 
     (async () => {
@@ -203,11 +225,19 @@ export function useScorePdfViewer({
           // Persistent listeners across piece switches: guard with mount-lifetime & active doc refs
           eventBus.on('pagesinit', () => {
             if (!isMountedRef.current || !pdfDocRef.current) return;
-            applyBaseScale(fitModeRef.current, 1.0);
+            pagesReadyRef.current = true;
             const activeDoc = pdfDocRef.current;
+            viewer.scrollMode = navModeRef.current === 'page' ? 3 : 0;
+            viewer.spreadMode =
+              spreadModeRef.current === 'double' && activeDoc.numPages > 1 ? 1 : 0;
+            applyBaseScale(fitModeRef.current, 1.0);
             const targetPage =
-              initialPageRef.current === 'last' && activeDoc.numPages > 1
-                ? activeDoc.numPages
+              initialPageRef.current === 'last'
+                ? resolveSpreadBounds(
+                    activeDoc.numPages,
+                    activeDoc.numPages,
+                    spreadModeRef.current
+                  ).startPage
                 : 1;
             if (targetPage > 1) viewer.currentPageNumber = targetPage;
             setDocState((prev) => ({ ...prev, currentPage: targetPage }));
@@ -248,12 +278,17 @@ export function useScorePdfViewer({
         }
 
         pdfDocRef.current = doc;
+        pagesReadyRef.current = false;
         viewerInstanceRef.current.setDocument(doc);
+        const targetPage =
+          initialPageRef.current === 'last'
+            ? resolveSpreadBounds(doc.numPages, doc.numPages, spreadModeRef.current).startPage
+            : 1;
         setDocState({
           loading: false,
           error: false,
           numPages: doc.numPages,
-          currentPage: initialPageRef.current === 'last' ? doc.numPages : 1,
+          currentPage: targetPage,
         });
       } catch (err) {
         console.warn('[ScoreViewer] Failed to load PDF:', err);
@@ -270,9 +305,20 @@ export function useScorePdfViewer({
 
     return () => {
       isCancelled = true;
-      disposeCurrentDoc(viewerInstanceRef, pdfDocRef, loadingTaskRef, pageDimsRef);
+      disposeCurrentDoc(viewerInstanceRef, pdfDocRef, loadingTaskRef, pageDimsRef, pagesReadyRef);
     };
   }, [storageUrl, containerRef, viewerDivRef, applyBaseScale]);
+
+  useLayoutEffect(() => {
+    fitModeRef.current = fitMode;
+    navModeRef.current = navMode;
+    spreadModeRef.current = spreadMode;
+    if (!pagesReadyRef.current || !viewerInstanceRef.current || !pdfDocRef.current) return;
+    viewerInstanceRef.current.scrollMode = navMode === 'page' ? 3 : 0;
+    viewerInstanceRef.current.spreadMode =
+      spreadMode === 'double' && pdfDocRef.current.numPages > 1 ? 1 : 0;
+    applyBaseScale(fitMode, 1.0);
+  }, [applyBaseScale, fitMode, navMode, spreadMode]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -287,7 +333,7 @@ export function useScorePdfViewer({
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
-      if (!viewerInstanceRef.current || !pdfDocRef.current) return;
+      if (!pagesReadyRef.current || !viewerInstanceRef.current || !pdfDocRef.current) return;
       if (Math.abs(zoomRatioRef.current - 1.0) <= 0.02) {
         applyBaseScale(fitModeRef.current, 1.0);
       }
@@ -304,12 +350,15 @@ export function useScorePdfViewer({
       container,
       viewerRef: viewerInstanceRef,
       baseScaleRef,
+      zoomRatioRef,
+      navMode,
       onZoomRatioChange: (nextRatio) => {
         zoomRatioRef.current = nextRatio;
         setZoomRatio(nextRatio);
       },
+      onPageTurn,
     });
-  }, [containerRef]);
+  }, [containerRef, navMode, onPageTurn]);
 
   const applyStepZoom = useCallback((direction: 'in' | 'out') => {
     const viewer = viewerInstanceRef.current;
@@ -324,28 +373,37 @@ export function useScorePdfViewer({
   const handleZoomIn = useCallback(() => applyStepZoom('in'), [applyStepZoom]);
   const handleZoomOut = useCallback(() => applyStepZoom('out'), [applyStepZoom]);
 
-  const handleToggleFitMode = useCallback(() => {
-    const nextMode: ScoreFitMode = fitModeRef.current === 'page-fit' ? 'page-width' : 'page-fit';
-    fitModeRef.current = nextMode;
-    setFitMode(nextMode);
-    applyBaseScale(nextMode, 1.0);
-  }, [applyBaseScale]);
-
   const handleResetZoom = useCallback(() => {
     applyBaseScale(fitModeRef.current, 1.0);
   }, [applyBaseScale]);
 
+  const animatePageTurn = useCallback(
+    (direction: 'prev' | 'next') => {
+      if (navModeRef.current !== 'page') return;
+      const viewer = viewerDivRef.current;
+      if (!viewer) return;
+      const className = direction === 'next' ? 'score-page-turn-next' : 'score-page-turn-prev';
+      viewer.classList.remove('score-page-turn-next', 'score-page-turn-prev');
+      void viewer.offsetWidth;
+      turnCounterRef.current += 1;
+      viewer.dataset.scorePageTurn = String(turnCounterRef.current);
+      viewer.classList.add(className);
+    },
+    [viewerDivRef]
+  );
+
   const { loading, error, numPages, currentPage } = docState;
 
   const goToPage = useCallback(
-    (pageNumber: number) => {
+    (pageNumber: number, direction?: 'prev' | 'next') => {
       const viewer = viewerInstanceRef.current;
-      if (!viewer || numPages <= 0) return;
+      if (!pagesReadyRef.current || !viewer || numPages <= 0) return;
       const target = Math.max(1, Math.min(numPages, pageNumber));
+      if (direction) animatePageTurn(direction);
       viewer.currentPageNumber = target;
       setDocState((prev) => ({ ...prev, currentPage: target }));
     },
-    [numPages]
+    [animatePageTurn, numPages]
   );
 
   return {
@@ -355,9 +413,10 @@ export function useScorePdfViewer({
     currentPage,
     zoomRatio,
     fitMode,
+    navMode,
+    spreadMode,
     handleZoomIn,
     handleZoomOut,
-    handleToggleFitMode,
     handleResetZoom,
     goToPage,
   };

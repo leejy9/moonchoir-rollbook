@@ -302,6 +302,7 @@ describe('supabaseRealtime', () => {
         target_audience_type: 'ALL',
         is_archived: false,
         created_at: '2026-11-20T00:00:00Z',
+        performance_id: 'perf_autumn',
       });
 
       expect(mapped).toEqual({
@@ -317,7 +318,30 @@ describe('supabaseRealtime', () => {
         targetMemberIds: undefined,
         isArchived: false,
         createdAt: '2026-11-20T00:00:00Z',
+        performanceId: 'perf_autumn',
       });
+    });
+
+    it('maps null/empty performance_id to undefined on ProgramCard', () => {
+      const withNull = mapSnakeToCamelProgramCard({
+        id: 'card_2',
+        title: '일반 카드',
+        performance_id: null,
+      });
+      const withEmpty = mapSnakeToCamelProgramCard({
+        id: 'card_3',
+        title: '빈 문자열 카드',
+        performance_id: '  ',
+      });
+      const withCamel = mapSnakeToCamelProgramCard({
+        id: 'card_4',
+        title: '카멜 카드',
+        performanceId: 'perf_camel',
+      });
+
+      expect(withNull.performanceId).toBeUndefined();
+      expect(withEmpty.performanceId).toBeUndefined();
+      expect(withCamel.performanceId).toBe('perf_camel');
     });
   });
 

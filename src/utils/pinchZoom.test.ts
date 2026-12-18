@@ -62,6 +62,17 @@ describe('pinchZoom utilities (J7 / Plan 24 T2)', () => {
     expect(computeFitScale(595, 842, 0, 720, 'page-fit')).toBe(1);
   });
 
+  it('subtracts the fixed spread gap before scaling two-page layouts', () => {
+    expect(computeFitScale(595, 842, 390, 720, 'page-width', 12, 2)).toBeCloseTo(
+      (390 - 24 - 28 - 2) / (595 * 2),
+      4
+    );
+    expect(computeFitScale(595, 842, 390, 720, 'page-width', 12, 1)).toBeCloseTo(
+      364 / 595,
+      4
+    );
+  });
+
   it('merges mixed multi-page dimensions by taking maximum width and height', () => {
     expect(
       mergePageDimensions([

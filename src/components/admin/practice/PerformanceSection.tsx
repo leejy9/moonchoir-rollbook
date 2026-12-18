@@ -1,11 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import type { Performance, PracticeCatalog } from '../../../types/rollbook';
+import type { Performance, PracticeCatalog, ProgramCard, Schedule } from '../../../types/rollbook';
 import { getKSTDateString } from '../../../utils/date';
+import {
+  computeCalendarDDay,
+  partitionAdminPerformances,
+  summarizePerformanceReadiness,
+} from '../../../utils/adminPracticeGroups';
 import { PerformanceEditSheet } from './PerformanceEditSheet';
 import { PerformancePieceOrderView } from './PerformancePieceOrderView';
 
 interface PerformanceSectionProps {
   catalog: PracticeCatalog;
+  programCards?: ProgramCard[];
+  schedules?: Schedule[];
   onDataChanged: () => void;
 }
 
@@ -17,8 +24,34 @@ function formatMonthDay(dateStr: string): string {
   return `${m}월 ${d}일`;
 }
 
+function formatDDayLabel(targetDate: string, todayStr: string): string {
+  const diff = computeCalendarDDay(targetDate, todayStr);
+  if (diff === 0) return 'D-Day';
+  if (diff > 0) return `D-${diff}`;
+  return `D+${Math.abs(diff)}`;
+}
+
+const FolderIcon: React.FC = () => (
+  <svg
+    className="performance-folder-icon"
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
 export const PerformanceSection: React.FC<PerformanceSectionProps> = ({
   catalog,
+  programCards = [],
+  schedules = [],
   onDataChanged,
 }) => {
   const [selectedPerformanceId, setSelectedPerformanceId] = useState<string | null>(null);
@@ -27,59 +60,10 @@ export const PerformanceSection: React.FC<PerformanceSectionProps> = ({
 
   const todayStr = useMemo(() => getKSTDateString(), []);
 
-  const piecesByPerfId = useMemo(() => {
-    const map = new Map<string, string[]>();
-    const archivedPieceIds = new Set((catalog.pieces || []).filter((p) => p.isArchived).map((p) => p.id));
-    const unarchivedLinks = (catalog.performancePieces || [])
-      .filter((pp) => !pp.isArchived && !archivedPieceIds.has(pp.pieceId))
-      .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
-
-    for (const pp of unarchivedLinks) {
-      const existing = map.get(pp.performanceId);
-      if (existing) {
-        existing.push(pp.pieceId);
-      } else {
-        map.set(pp.performanceId, [pp.pieceId]);
-      }
-    }
-    return map;
-  }, [catalog.performancePieces, catalog.pieces]);
-
-  const { upcomingPerfs, pastPerfs, archivedPerfs } = useMemo(() => {
-    const all = catalog.performances || [];
-    const archived: Performance[] = [];
-    const upcoming: Performance[] = [];
-    const past: Performance[] = [];
-
-    for (const p of all) {
-      if (p.isArchived) {
-        archived.push(p);
-      } else {
-        const rawDate = p.performanceDate?.trim();
-        if (rawDate && rawDate < todayStr) {
-          past.push(p);
-        } else {
-          upcoming.push(p);
-        }
-      }
-    }
-
-    upcoming.sort((a, b) => {
-      if (!a.performanceDate && !b.performanceDate) return a.title.localeCompare(b.title);
-      if (!a.performanceDate) return 1;
-      if (!b.performanceDate) return -1;
-      return a.performanceDate.localeCompare(b.performanceDate) || a.title.localeCompare(b.title);
-    });
-
-    past.sort((a, b) => {
-      if (!a.performanceDate && !b.performanceDate) return a.title.localeCompare(b.title);
-      if (!a.performanceDate) return 1;
-      if (!b.performanceDate) return -1;
-      return b.performanceDate.localeCompare(a.performanceDate) || a.title.localeCompare(b.title);
-    });
-
-    return { upcomingPerfs: upcoming, pastPerfs: past, archivedPerfs: archived };
-  }, [catalog.performances, todayStr]);
+  const { upcoming, folders, past, archived } = useMemo(
+    () => partitionAdminPerformances(catalog.performances || [], todayStr),
+    [catalog.performances, todayStr]
+  );
 
   const selectedPerformance = useMemo(() => {
     if (!selectedPerformanceId) return null;
@@ -108,102 +92,125 @@ export const PerformanceSection: React.FC<PerformanceSectionProps> = ({
     );
   }
 
-  const renderPerfRow = (perf: Performance, _isPast: boolean) => {
-    const pieceCount = (piecesByPerfId.get(perf.id) || []).length;
+  const renderPerfCard = (
+    perf: Performance,
+    variant: 'upcoming' | 'folder' | 'past' | 'archived'
+  ) => {
+    const summary = summarizePerformanceReadiness(perf.id, catalog, programCards, schedules);
     const dateFormatted = perf.performanceDate ? formatMonthDay(perf.performanceDate) : undefined;
     const metaParts = [dateFormatted, perf.venue].filter(Boolean);
     const metaText = metaParts.length > 0 ? metaParts.join(' · ') : '날짜 미정';
+    const dDayText =
+      variant === 'upcoming' && perf.performanceDate
+        ? formatDDayLabel(perf.performanceDate, todayStr)
+        : null;
+    const isToday = dDayText === 'D-Day';
+
+    const cardClassName = [
+      'performance-card',
+      variant === 'folder' ? 'is-folder' : '',
+      variant === 'past' ? 'is-past' : '',
+      variant === 'archived' ? 'is-archived' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     return (
-      <div
+      <button
         key={perf.id}
+        type="button"
         onClick={() => setSelectedPerformanceId(perf.id)}
-        className="performance-item-row"
-        style={{ opacity: perf.isArchived ? 0.65 : 1 }}
+        className={cardClassName}
       >
-        <div className="performance-item-info">
-          <div className="performance-item-title-row">
-            <span className="performance-item-title">
-              {perf.title}
-            </span>
-            {perf.isArchived && (
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, flexShrink: 0 }}>
-                [보관됨]
-              </span>
-            )}
+        <div className="performance-card-header">
+          <div className="performance-card-title-wrap">
+            {variant === 'folder' && <FolderIcon />}
+            <span className="performance-card-title">{perf.title}</span>
           </div>
-          <span className="performance-item-meta">
-            {metaText}
-          </span>
+          {dDayText && (
+            <span className={`performance-dday-badge${isToday ? ' is-today' : ''}`}>
+              {dDayText}
+            </span>
+          )}
+          {perf.isArchived && (
+            <span className="performance-archived-tag">[보관됨]</span>
+          )}
         </div>
-        <span className="performance-item-count">
-          곡 {pieceCount}
-        </span>
-      </div>
+        <div className="performance-card-meta">{metaText}</div>
+        <div className="performance-card-stats">
+          곡 {summary.pieceCount}개 · 악보 {summary.scoreCount}/{summary.pieceCount} · 음원{' '}
+          {summary.audioCount}/{summary.pieceCount} · 연결 일정 {summary.linkedScheduleCount}건
+        </div>
+      </button>
     );
   };
 
+  const hasAnyActive = upcoming.length > 0 || folders.length > 0 || past.length > 0;
+
   return (
     <div className="program-order-section">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div className="performance-toolbar">
         <button
           type="button"
           onClick={() => setShowArchived(!showArchived)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            fontSize: '13px',
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-            padding: 0,
-            minHeight: '44px',
-            display: 'flex',
-            alignItems: 'center',
-          }}
+          className="performance-archive-toggle"
         >
-          {showArchived ? '활성 공연 보기' : `보관함 (${archivedPerfs.length})`}
+          {showArchived ? '활성 공연 보기' : `보관함 (${archived.length})`}
         </button>
 
         <button
           type="button"
           onClick={() => setEditingPerformance(null)}
-          style={{
-            minHeight: '44px',
-            padding: '6px 16px',
-            borderRadius: 'var(--radius-md)',
-            border: 'none',
-            background: 'var(--brand-primary)',
-            color: 'var(--text-white, #ffffff)',
-            fontSize: '13px',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          className="performance-add-btn"
         >
           + 공연
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {showArchived ? (
-          archivedPerfs.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '36px 0', color: 'var(--text-muted)' }}>
-              보관된 공연이 없습니다.
-            </div>
-          ) : (
-            archivedPerfs.map((p) => renderPerfRow(p, false))
-          )
+      {showArchived ? (
+        archived.length === 0 ? (
+          <div className="performance-empty-state">보관된 공연이 없습니다.</div>
         ) : (
-          <>
-            {upcomingPerfs.length === 0 && pastPerfs.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '36px 0', color: 'var(--text-muted)' }}>
-                등록된 공연이 없습니다. 오른쪽 위 '+ 공연' 버튼으로 추가해 보세요.
+          <div className="performance-card-grid">
+            {archived.map((p) => renderPerfCard(p, 'archived'))}
+          </div>
+        )
+      ) : !hasAnyActive ? (
+        <div className="performance-empty-state">
+          등록된 공연이 없습니다. 오른쪽 위 &apos;+ 공연&apos; 버튼으로 추가해 보세요.
+        </div>
+      ) : (
+        <div className="performance-sections-stack">
+          {upcoming.length > 0 && (
+            <section className="performance-group-section" aria-label="예정된 공연">
+              <h3 className="performance-group-title">예정된 공연 ({upcoming.length})</h3>
+              <div className="performance-card-grid">
+                {upcoming.map((p) => renderPerfCard(p, 'upcoming'))}
               </div>
-            )}
-            {upcomingPerfs.map((p) => renderPerfRow(p, false))}
-            {pastPerfs.map((p) => renderPerfRow(p, true))}
-          </>
-        )}
-      </div>
+            </section>
+          )}
+
+          {folders.length > 0 && (
+            <section className="performance-group-section" aria-label="상시 폴더">
+              <h3 className="performance-group-title">상시 폴더 · 날짜 미정 ({folders.length})</h3>
+              <div className="performance-card-grid">
+                {folders.map((p) => renderPerfCard(p, 'folder'))}
+              </div>
+            </section>
+          )}
+
+          {past.length > 0 && (
+            <details className="performance-past-details">
+              <summary className="performance-past-summary">
+                지난 공연 ({past.length})
+              </summary>
+              <div className="performance-card-grid is-past">
+                {past.map((p) => renderPerfCard(p, 'past'))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
 
       {editingPerformance !== undefined && (
         <PerformanceEditSheet

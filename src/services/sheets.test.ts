@@ -2271,6 +2271,72 @@ describe('Sheets Adapter & Attendance Reconciliation', () => {
       await service.setPerformancePieces('perf_1', ['p1', 'p2']);
       expect(sendSpy).toHaveBeenCalledWith('SET_PERFORMANCE_PIECES', { performanceId: 'perf_1', pieceIds: ['p1', 'p2'] });
     });
+
+    it('deletePerformance 성공 시 로컬 programCards에서 해당 performanceId를 undefined로 정리하고 스토리지에 저장한다', async () => {
+      service.seedTestData({
+        programCards: [
+          {
+            id: 'card_linked_1',
+            title: '봄 연주회 카드',
+            category: '연주',
+            createdAt: '2026-12-18T00:00:00+09:00',
+            performanceId: 'perf_del_1',
+          },
+          {
+            id: 'card_linked_2',
+            title: '가을 연주회 카드',
+            category: '연주',
+            createdAt: '2026-12-18T00:00:00+09:00',
+            performanceId: 'perf_keep_2',
+          },
+          {
+            id: 'card_unlinked',
+            title: '일반 정기연습 카드',
+            category: '정기연습',
+            createdAt: '2026-12-18T00:00:00+09:00',
+          },
+        ],
+      });
+
+      const sendSpy = vi
+        .spyOn(service, 'sendToGoogleSheet')
+        .mockResolvedValue({ success: true, message: '' });
+
+      await service.deletePerformance('perf_del_1');
+
+      expect(sendSpy).toHaveBeenCalledWith('DELETE_PERFORMANCE', { performanceId: 'perf_del_1' });
+      const cards = service.getProgramCards();
+      expect(cards.find((c) => c.id === 'card_linked_1')?.performanceId).toBeUndefined();
+      expect(cards.find((c) => c.id === 'card_linked_2')?.performanceId).toBe('perf_keep_2');
+      expect(cards.find((c) => c.id === 'card_unlinked')?.performanceId).toBeUndefined();
+
+      // 스토리지에도 정리된 상태가 반영되었는지 확인 (새 인스턴스 로드로 검증)
+      const reloaded = new SheetsService(createOfflineBackend());
+      expect(reloaded.getProgramCards().find((c) => c.id === 'card_linked_1')?.performanceId).toBeUndefined();
+      expect(reloaded.getProgramCards().find((c) => c.id === 'card_linked_2')?.performanceId).toBe('perf_keep_2');
+    });
+
+    it('deletePerformance 실패 시 로컬 programCards의 performanceId를 유지한다', async () => {
+      service.seedTestData({
+        programCards: [
+          {
+            id: 'card_linked_fail',
+            title: '삭제 실패 카드',
+            category: '연주',
+            createdAt: '2026-12-18T00:00:00+09:00',
+            performanceId: 'perf_fail_1',
+          },
+        ],
+      });
+
+      vi.spyOn(service, 'sendToGoogleSheet').mockResolvedValue({
+        success: false,
+        message: '공연 삭제에 실패했습니다.',
+      });
+
+      await expect(service.deletePerformance('perf_fail_1')).rejects.toThrow('공연 삭제에 실패했습니다.');
+      expect(service.getProgramCards().find((c) => c.id === 'card_linked_fail')?.performanceId).toBe('perf_fail_1');
+    });
   });
 });
 
