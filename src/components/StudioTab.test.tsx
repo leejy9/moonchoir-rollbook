@@ -1,4 +1,6 @@
+import { act } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { StudioTab } from './StudioTab';
 import { sheetsService } from '../services/sheets';
@@ -170,10 +172,10 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
     expect(html).toContain('작곡: 김광석');
     expect(html).toContain('편곡: 조우현');
 
-    // Material badges
-    expect(html).toContain('악보');
-    expect(html).toContain('음원 1');
-    expect(html).toContain('영상 1');
+    // Audio indicator icon (gallery view omits count strings per Plan 30 D-1)
+    expect(html).toContain('studio-gallery-audio-icon');
+    expect(html).not.toContain('음원 1');
+    expect(html).not.toContain('영상 1');
 
     // Unassigned piece also visible in '전체 곡' scope
     expect(html).toContain('공연 미정 곡');
@@ -217,9 +219,11 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       expect(html).toContain('바람이 불어오는 곳');
       expect(html).toContain('작곡: 김광석');
       expect(html).toContain('편곡: 조우현');
-      expect(html).toContain('악보');
+      expect(html).toContain('aria-label="갤러리"');
+      expect(html).toContain('aria-label="리스트"');
       expect(html).toContain('aria-pressed="true"');
-      expect(html).toContain('갤러리');
+      expect(html).not.toContain('>갤러리</button>');
+      expect(html).not.toContain('>리스트</button>');
     });
 
     it('defaults a performance scope to the ordered list view', () => {
@@ -233,8 +237,11 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
 
       expect(html).toContain('class="studio-piece-list"');
       expect(html).not.toContain('studio-piece-list is-gallery');
+      expect(html).toContain('aria-label="갤러리"');
+      expect(html).toContain('aria-label="리스트"');
       expect(html).toContain('aria-pressed="true"');
-      expect(html).toContain('리스트');
+      expect(html).not.toContain('>갤러리</button>');
+      expect(html).not.toContain('>리스트</button>');
       expect(html).toContain('studio-piece-order');
     });
 
@@ -268,6 +275,161 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
 
       expect(html).toContain('class="studio-piece-list is-gallery"');
       expect(localStorage.getItem(PREFERENCE_KEYS.STUDIO_VIEW_MODE)).toBe('{broken');
+    });
+
+    it('renders icon-only view mode buttons with aria-label and toggles aria-pressed on click', async () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+
+      class MockEl {
+        nodeType = 1;
+        nodeName: string;
+        tagName: string;
+        childNodes: MockEl[] = [];
+        style: Record<string, unknown> & { setProperty: (k: string, v: string) => void } = {
+          setProperty: (k: string, v: string) => {
+            this.style[k] = v;
+          },
+        };
+        ownerDocument: unknown;
+        textContent = '';
+        attributes: Record<string, string> = {};
+        className = '';
+        eventListeners: Record<string, ((e: unknown) => void)[]> = {};
+
+        constructor(tag = 'DIV', doc?: unknown) {
+          this.nodeName = tag;
+          this.tagName = tag;
+          this.ownerDocument = doc;
+        }
+        appendChild(child: MockEl) {
+          this.childNodes.push(child);
+          return child;
+        }
+        removeChild(child: MockEl) {
+          const i = this.childNodes.indexOf(child);
+          if (i !== -1) this.childNodes.splice(i, 1);
+          return child;
+        }
+        insertBefore(child: MockEl) {
+          this.childNodes.push(child);
+          return child;
+        }
+        addEventListener(event: string, cb: (e: unknown) => void) {
+          if (!this.eventListeners[event]) this.eventListeners[event] = [];
+          this.eventListeners[event].push(cb);
+        }
+        removeEventListener(event: string, cb: (e: unknown) => void) {
+          const arr = this.eventListeners[event];
+          if (arr) {
+            const i = arr.indexOf(cb);
+            if (i !== -1) arr.splice(i, 1);
+          }
+        }
+        dispatchEvent(event: { type: string }) {
+          this.eventListeners[event.type]?.forEach((cb) => cb(event));
+          const key = Object.keys(this).find((k) => k.startsWith('__reactProps'));
+          if (key) {
+            const handlerName = 'on' + event.type.charAt(0).toUpperCase() + event.type.slice(1);
+            const props = (this as unknown as Record<string, Record<string, unknown>>)[key];
+            if (typeof props?.[handlerName] === 'function') {
+              (props[handlerName] as (e: unknown) => void)(event);
+            }
+          }
+          return true;
+        }
+        setAttribute(name: string, val: string) {
+          const strVal = String(val);
+          this.attributes[name] = strVal;
+          if (name === 'class') this.className = strVal;
+        }
+        getAttribute(name: string): string | null {
+          if (name === 'class') return this.className || this.attributes[name] || null;
+          return this.attributes[name] ?? null;
+        }
+        removeAttribute(name: string) {
+          delete this.attributes[name];
+        }
+      }
+
+      const collectText = (el: MockEl): string =>
+        (el.textContent || '') + el.childNodes.map(collectText).join('');
+      const findByAriaLabel = (el: MockEl, label: string): MockEl | null => {
+        if (el.getAttribute('aria-label') === label) return el;
+        for (const c of el.childNodes) {
+          const f = findByAriaLabel(c, label);
+          if (f) return f;
+        }
+        return null;
+      };
+
+      const origDoc = (globalThis as unknown as { document: unknown }).document;
+      const origWin = (globalThis as unknown as { window: unknown }).window;
+      const mockDoc = {
+        createElement: (tag: string) => new MockEl(tag.toUpperCase(), mockDoc),
+        createElementNS: (_ns: string, tag: string) => new MockEl(tag.toUpperCase(), mockDoc),
+        createTextNode: (t = '') => {
+          const el = new MockEl('#TEXT', mockDoc);
+          el.textContent = t;
+          return el;
+        },
+        documentElement: new MockEl('HTML'),
+        body: new MockEl('BODY'),
+        head: new MockEl('HEAD'),
+        activeElement: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      (globalThis as unknown as { document: unknown }).document = mockDoc;
+      (globalThis as unknown as { window: unknown }).window = {
+        document: mockDoc,
+        localStorage: globalThis.localStorage,
+        HTMLIFrameElement: MockEl,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      vi.spyOn(sheetsService, 'refreshPracticeCatalog').mockResolvedValue(mockCatalog);
+
+      const container = new MockEl('DIV', mockDoc);
+      const root = createRoot(container as unknown as HTMLElement);
+      try {
+        await act(async () => {
+          root.render(
+            <AudioPlayerProvider>
+              <StudioTab />
+            </AudioPlayerProvider>
+          );
+        });
+
+        const galleryBtn = findByAriaLabel(container, '갤러리');
+        const listBtn = findByAriaLabel(container, '리스트');
+        expect(galleryBtn).not.toBeNull();
+        expect(listBtn).not.toBeNull();
+        expect(collectText(galleryBtn!).trim()).toBe('');
+        expect(collectText(listBtn!).trim()).toBe('');
+        expect(galleryBtn?.getAttribute('aria-pressed')).toBe('true');
+        expect(listBtn?.getAttribute('aria-pressed')).toBe('false');
+
+        await act(async () => {
+          listBtn?.dispatchEvent({ type: 'click' });
+        });
+
+        expect(galleryBtn?.getAttribute('aria-pressed')).toBe('false');
+        expect(listBtn?.getAttribute('aria-pressed')).toBe('true');
+
+        await act(async () => {
+          galleryBtn?.dispatchEvent({ type: 'click' });
+        });
+
+        expect(galleryBtn?.getAttribute('aria-pressed')).toBe('true');
+        expect(listBtn?.getAttribute('aria-pressed')).toBe('false');
+      } finally {
+        await act(async () => {
+          root.unmount();
+        });
+        (globalThis as unknown as { document: unknown }).document = origDoc;
+        (globalThis as unknown as { window: unknown }).window = origWin;
+      }
     });
   });
 
