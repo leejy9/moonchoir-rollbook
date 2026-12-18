@@ -114,8 +114,8 @@ export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
         </span>
         <svg
           className="studio-scope-chevron"
-          width="14"
-          height="14"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

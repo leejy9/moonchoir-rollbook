@@ -9,6 +9,14 @@ export interface PieceGalleryCardProps {
   onClick: () => void;
 }
 
+function pickCoverToneIndex(pieceId: string): number {
+  let hash = 0;
+  for (let i = 0; i < pieceId.length; i += 1) {
+    hash = (hash * 31 + pieceId.charCodeAt(i)) >>> 0;
+  }
+  return hash % 4;
+}
+
 export const PieceGalleryCard: React.FC<PieceGalleryCardProps> = ({
   piece,
   tracks,
@@ -16,52 +24,65 @@ export const PieceGalleryCard: React.FC<PieceGalleryCardProps> = ({
   onClick,
 }) => {
   const meta = computePieceMeta(piece, tracks, todayStr);
-  const scoreLabel =
-    meta.scoreKind === 'pdf' ? '악보' : meta.scoreKind === 'external' ? '외부' : '없음';
-  const trackLabel = meta.audioCount > 0 ? `음원 ${meta.audioCount}` : '음원 없음';
+  const toneIndex = pickCoverToneIndex(piece.id);
+  const hasBottomIcons = meta.audioCount > 0 || meta.scoreKind === 'external';
 
   return (
     <button
       type="button"
-      className="studio-gallery-card"
+      className={`studio-gallery-card is-tone-${toneIndex}`}
       onClick={onClick}
       aria-label={`${piece.title} 상세 보기`}
     >
-      <span className="studio-gallery-cover-top">
-        <span className={`studio-gallery-score-badge is-${meta.scoreKind}`}>{scoreLabel}</span>
-        {meta.hasNewTrack && <span className="studio-gallery-new-badge">새 음원</span>}
-      </span>
-      <svg
-        className="studio-gallery-staff"
-        viewBox="0 0 160 60"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path d="M1 8H159M1 18H159M1 28H159M1 38H159M1 48H159" />
-        <path d="M30 2V55M85 2V55M137 2V55" />
-      </svg>
-      <span className="studio-gallery-main">
+      <span className="studio-gallery-top">
+        {meta.hasNewTrack && (
+          <span className="studio-gallery-new-badge">새 음원</span>
+        )}
         <span className="studio-gallery-title">{piece.title}</span>
-        {meta.subLine && <span className="studio-gallery-sub">{meta.subLine}</span>}
       </span>
-      <span className="studio-gallery-footer">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M9 18V5l12-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-        <span>{trackLabel}</span>
-        {meta.videoCount > 0 && <span>· 영상 {meta.videoCount}</span>}
+
+      <span className="studio-gallery-bottom">
+        {meta.subLine && <span className="studio-gallery-sub">{meta.subLine}</span>}
+        {hasBottomIcons && (
+          <span className="studio-gallery-icons">
+            {meta.audioCount > 0 && (
+              <svg
+                className="studio-gallery-audio-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            )}
+            {meta.scoreKind === 'external' && (
+              <svg
+                className="studio-gallery-external-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+            )}
+          </span>
+        )}
       </span>
     </button>
   );
