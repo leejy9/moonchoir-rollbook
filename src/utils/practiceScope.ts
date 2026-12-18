@@ -35,6 +35,15 @@ function formatMonthDay(dateStr: string): string {
 }
 
 /**
+ * 칩 표시용 공연 이름: 앞의 4자리 연도와 공백(예: "2026 ")만 떼고 반환한다.
+ * 뗀 뒤 비어 있으면 원래 이름을 유지한다.
+ */
+export function formatScopeChipLabel(title: string): string {
+  const stripped = title.replace(/^\d{4}\s+/, '');
+  return stripped || title;
+}
+
+/**
  * Build structured performance scope dropdown items (MEMBER_UX_V3_SPEC §3-1, V18).
  * Order:
  * 1. 전체 곡

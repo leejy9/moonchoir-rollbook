@@ -42,6 +42,7 @@ export interface ProfileTabProps {
   onMemberProfileOpened?: () => void;
   onProfileUpdated?: (profile: BoundDeviceProfile) => void;
   onOpenPinSetup?: () => void;
+  onReplayStudioTour?: () => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
@@ -60,6 +61,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onMemberProfileOpened,
   onProfileUpdated,
   onOpenPinSetup,
+  onReplayStudioTour,
 }) => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSheet, setActiveSheet] = useState<
@@ -297,6 +299,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         onChangeThemeMode={onChangeThemeMode}
         onChangeBinding={onChangeBinding}
         onOpenMemberProfile={() => setActiveSheet('MEMBER_PROFILE')}
+        onReplayStudioTour={onReplayStudioTour}
         needsPinSetup={currentMember.hasPin === false || currentMember.pinMustReset === true}
         onLogout={onLogout ? handleLogoutAction : undefined}
         isLoggingOut={isLoggingOut}

@@ -1,0 +1,115 @@
+/* Studio first-time guided tour overlay (Plan 32 §3) */
+
+.studio-tour-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(10, 12, 20, 0.42);
+}
+
+.studio-tour-highlight {
+  position: relative !important;
+  z-index: 1201 !important;
+}
+
+.studio-tour-bubble {
+  position: fixed;
+  z-index: 1202;
+  width: 236px;
+  max-width: calc(100vw - 16px);
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--brand-primary);
+  color: var(--bg-app);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: var(--shadow-elevated);
+  box-sizing: border-box;
+}
+
+html[data-theme='dark'] .studio-tour-bubble,
+.app-shell[data-theme='dark'] .studio-tour-bubble {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.studio-tour-arrow {
+  position: absolute;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.studio-tour-bubble.is-above .studio-tour-arrow {
+  top: auto;
+  bottom: -6px;
+}
+
+.studio-tour-title {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.studio-tour-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.studio-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.studio-tour-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -8px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.92;
+}
+
+.studio-tour-action:hover {
+  opacity: 1;
+}
+
+.studio-tour-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
+}
+
+.studio-tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.studio-tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.studio-tour-dot.is-active {
+  opacity: 1;
+}

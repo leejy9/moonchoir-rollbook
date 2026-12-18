@@ -11,6 +11,7 @@ export interface ProfileSettingsSectionProps {
   onChangeThemeMode: (mode: ThemeMode) => void;
   onChangeBinding: () => void;
   onOpenMemberProfile?: () => void;
+  onReplayStudioTour?: () => void;
   needsPinSetup?: boolean;
   onLogout?: () => Promise<void>;
   isLoggingOut: boolean;
@@ -35,6 +36,7 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
   onChangeThemeMode,
   onChangeBinding,
   onOpenMemberProfile,
+  onReplayStudioTour,
   needsPinSetup = false,
   onLogout,
   isLoggingOut,
@@ -85,6 +87,17 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
             onChange={handleThemeModeChange}
           />
         </div>
+
+        {onReplayStudioTour && (
+          <button
+            type="button"
+            className="profile-settings-menu-row profile-settings-action"
+            onClick={onReplayStudioTour}
+          >
+            <span>가이드 다시 보기</span>
+            <span className="profile-settings-chevron" aria-hidden="true">›</span>
+          </button>
+        )}
 
         <InstallAppCard compact />
 

@@ -5,14 +5,27 @@ export interface ProgramScopeMenuProps {
   scopes: ProgramScopeItem[];
   selectedScopeId: string;
   onSelectScope: (scopeId: string) => void;
+  triggerLabel?: string;
+  triggerClassName?: string;
+  triggerAriaLabel?: string;
+  triggerButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  showSections?: boolean;
+  fixedPopover?: boolean;
 }
 
 export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
   scopes,
   selectedScopeId,
   onSelectScope,
+  triggerLabel,
+  triggerClassName,
+  triggerAriaLabel,
+  triggerButtonRef,
+  showSections = false,
+  fixedPopover = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
@@ -32,7 +45,7 @@ export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
         !triggerRef.current.contains(target)
       ) {
         setIsOpen(false);
-        triggerRef.current.focus();
+        triggerRef.current?.focus?.();
       }
     };
 
@@ -40,7 +53,7 @@ export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         setIsOpen(false);
-        triggerRef.current?.focus();
+        triggerRef.current?.focus?.();
       }
     };
 
@@ -61,18 +74,31 @@ export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
         .filter((s) => !s.isDivider)
         .findIndex((s) => s.id === selectedScopeId);
       const focusTarget = itemsRef.current[activeIdx >= 0 ? activeIdx : 0];
-      focusTarget?.focus();
+      focusTarget?.focus?.();
     }
   }, [isOpen, scopes, selectedScopeId]);
 
   const handleToggle = () => {
-    setIsOpen((prev) => !prev);
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (next && fixedPopover && triggerRef.current && typeof triggerRef.current.getBoundingClientRect === 'function') {
+        const rect = triggerRef.current.getBoundingClientRect();
+        const viewportWidth =
+          typeof window !== 'undefined' && typeof window.innerWidth === 'number'
+            ? window.innerWidth
+            : 390;
+        const width = Math.min(280, Math.max(200, viewportWidth - 16));
+        const left = Math.min(Math.max(8, rect.right - width), Math.max(8, viewportWidth - width - 8));
+        setPopoverPos({ top: rect.bottom + 8, left, width });
+      }
+      return next;
+    });
   };
 
   const handleSelectItem = (id: string) => {
     onSelectScope(id);
     setIsOpen(false);
-    triggerRef.current?.focus();
+    triggerRef.current?.focus?.();
   };
 
   // Keyboard navigation inside menu
@@ -88,21 +114,72 @@ export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
     }
   };
 
-  const selectableScopes = scopes.filter((s) => !s.isDivider);
+  const upcomingScopes = showSections ? scopes.filter((s) => !s.isDivider && !s.isPast) : [];
+  const pastScopes = showSections ? scopes.filter((s) => !s.isDivider && s.isPast) : [];
+  const selectableScopes = showSections
+    ? [...upcomingScopes, ...pastScopes]
+    : scopes.filter((s) => !s.isDivider);
+
+  const renderScopeButton = (scope: ProgramScopeItem) => {
+    const selectableIdx = selectableScopes.findIndex((s) => s.id === scope.id);
+    const isSelected = scope.id === selectedScopeId;
+
+    return (
+      <button
+        key={scope.id}
+        ref={(el) => {
+          itemsRef.current[selectableIdx] = el;
+        }}
+        type="button"
+        role="menuitemradio"
+        aria-checked={isSelected}
+        tabIndex={isSelected ? 0 : -1}
+        className={`studio-scope-item ${scope.isPast ? 'is-past' : ''}`}
+        onClick={() => handleSelectItem(scope.id)}
+        onKeyDown={(e) => handleItemKeyDown(e, selectableIdx, selectableScopes.length)}
+      >
+        <div className="studio-scope-item-left">
+          <span className="studio-scope-item-title">{scope.title}</span>
+          {scope.dateStr && <span className="studio-scope-item-date">{scope.dateStr}</span>}
+        </div>
+        <span className="studio-scope-item-count">{scope.pieceCount}곡</span>
+      </button>
+    );
+  };
+
+  const popoverStyle: React.CSSProperties | undefined =
+    fixedPopover && popoverPos
+      ? {
+          position: 'fixed',
+          top: `${popoverPos.top}px`,
+          left: `${popoverPos.left}px`,
+          width: `${popoverPos.width}px`,
+          minWidth: 0,
+          zIndex: 1100,
+        }
+      : undefined;
 
   return (
-    <div className="studio-scope-container">
+    <div className={fixedPopover ? 'studio-scope-menu-inline' : 'studio-scope-container'}>
       <button
-        ref={triggerRef}
+        ref={(el) => {
+          triggerRef.current = el;
+          if (triggerButtonRef) {
+            triggerButtonRef.current = el;
+          }
+        }}
         type="button"
-        className="studio-scope-btn"
+        className={triggerClassName || 'studio-scope-btn'}
         onClick={handleToggle}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls="program-scope-menu"
+        aria-label={triggerAriaLabel}
       >
-        <span>
-          {selectedScope ? (
+        <span className="studio-scope-trigger-label">
+          {triggerLabel !== undefined ? (
+            triggerLabel
+          ) : selectedScope ? (
             selectedScope.dateStr ? (
               `${selectedScope.title} · ${selectedScope.dateStr}`
             ) : (
@@ -135,37 +212,38 @@ export const ProgramScopeMenu: React.FC<ProgramScopeMenuProps> = ({
           className="studio-scope-popover"
           role="menu"
           aria-label="공연 선택"
+          style={popoverStyle}
         >
-          {scopes.map((scope) => {
-            if (scope.isDivider) {
-              return <div key={scope.id} className="studio-scope-divider" role="separator" />;
-            }
-
-            const selectableIdx = selectableScopes.findIndex((s) => s.id === scope.id);
-            const isSelected = scope.id === selectedScopeId;
-
-            return (
-              <button
-                key={scope.id}
-                ref={(el) => {
-                  itemsRef.current[selectableIdx] = el;
-                }}
-                type="button"
-                role="menuitemradio"
-                aria-checked={isSelected}
-                tabIndex={isSelected ? 0 : -1}
-                className={`studio-scope-item ${scope.isPast ? 'is-past' : ''}`}
-                onClick={() => handleSelectItem(scope.id)}
-                onKeyDown={(e) => handleItemKeyDown(e, selectableIdx, selectableScopes.length)}
-              >
-                <div className="studio-scope-item-left">
-                  <span className="studio-scope-item-title">{scope.title}</span>
-                  {scope.dateStr && <span className="studio-scope-item-date">{scope.dateStr}</span>}
-                </div>
-                <span className="studio-scope-item-count">{scope.pieceCount}곡</span>
-              </button>
-            );
-          })}
+          {showSections ? (
+            <>
+              {upcomingScopes.length > 0 && (
+                <>
+                  <div className="studio-scope-section-label" role="presentation">
+                    예정
+                  </div>
+                  {upcomingScopes.map(renderScopeButton)}
+                </>
+              )}
+              {upcomingScopes.length > 0 && pastScopes.length > 0 && (
+                <div className="studio-scope-divider" role="separator" />
+              )}
+              {pastScopes.length > 0 && (
+                <>
+                  <div className="studio-scope-section-label" role="presentation">
+                    지난 공연
+                  </div>
+                  {pastScopes.map(renderScopeButton)}
+                </>
+              )}
+            </>
+          ) : (
+            scopes.map((scope) => {
+              if (scope.isDivider) {
+                return <div key={scope.id} className="studio-scope-divider" role="separator" />;
+              }
+              return renderScopeButton(scope);
+            })
+          )}
         </div>
       )}
     </div>
