@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseRemoteCommentEvents,
   parseRemoteMembers,
+  parseRemoteProgramCards,
   parseRemoteSchedules,
 } from './sheetsParser';
 
@@ -156,5 +157,47 @@ describe('parseRemoteCommentEvents', () => {
     ]);
     expect(events.map((e) => e.id)).toEqual(['c1']);
     expect(events[0].action).toBe('EDIT');
+  });
+});
+
+describe('parseRemoteProgramCards', () => {
+  it('performanceId를 보존하고 빈 값·공백·null은 undefined로 정리한다', () => {
+    const rawCards = JSON.parse(
+      JSON.stringify([
+        {
+          id: 'card_1',
+          title: '봄 정기연주회',
+          category: '연주',
+          createdAt: '2026-12-18T00:00:00+09:00',
+          performanceId: 'perf_spring',
+        },
+        {
+          id: 'card_2',
+          title: '공백 공연 ID',
+          category: '정기연습',
+          createdAt: '2026-12-18T00:00:00+09:00',
+          performanceId: '   ',
+        },
+        {
+          id: 'card_3',
+          title: '연결 없음',
+          category: '정기연습',
+          createdAt: '2026-12-18T00:00:00+09:00',
+          performanceId: null,
+        },
+        {
+          id: 'card_4',
+          title: '구버전 행(키 없음)',
+          category: '정기연습',
+          createdAt: '2026-12-18T00:00:00+09:00',
+        },
+      ])
+    );
+
+    const parsed = parseRemoteProgramCards(rawCards);
+    expect(parsed[0].performanceId).toBe('perf_spring');
+    expect(parsed[1].performanceId).toBeUndefined();
+    expect(parsed[2].performanceId).toBeUndefined();
+    expect(parsed[3].performanceId).toBeUndefined();
   });
 });

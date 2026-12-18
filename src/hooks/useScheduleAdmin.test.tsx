@@ -1,5 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { act } from 'react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { mountMockDom } from '../__tests__/mockDom';
+import { sheetsService } from '../services/sheets';
 import { useScheduleAdmin } from './useScheduleAdmin';
 import type { ProgramCard, Schedule } from '../types/rollbook';
 
@@ -75,5 +78,66 @@ describe('useScheduleAdmin Hook', () => {
     expect(typeof result.handleBatchArchiveSelected).toBe('function');
     expect(typeof result.handleToggleArchiveGroup).toBe('function');
     expect(typeof result.handleDuplicateSelectedSeries).toBe('function');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('시즌 복제 시 복제된 새 ProgramCard의 performanceId를 undefined로 초기화한다', async () => {
+    const mounted = mountMockDom();
+    let hookResult: ReturnType<typeof useScheduleAdmin> | undefined;
+
+    const linkedCard: ProgramCard = {
+      id: 'card-perf-1',
+      title: '2026 봄 정기연주회',
+      category: '연주',
+      isArchived: false,
+      createdAt: '2026-01-01T00:00:00Z',
+      performanceId: 'perf_spring_2026',
+    };
+    const linkedSchedules: Schedule[] = [
+      {
+        ...mockSchedules[0],
+        id: 'sch-perf-1',
+        programId: 'card-perf-1',
+        seriesId: 'card-perf-1',
+      },
+    ];
+
+    function TestHarness() {
+      // oxlint-disable-next-line react/globals
+      hookResult = useScheduleAdmin({
+        schedules: linkedSchedules,
+        programCards: [linkedCard],
+        onDataChanged: vi.fn(),
+        setSelectedScheduleId: vi.fn(),
+      });
+      return null;
+    }
+
+    try {
+      act(() => {
+        mounted.root.render(<TestHarness />);
+      });
+
+      window.prompt = vi.fn().mockReturnValue('2027-03-01');
+      window.alert = vi.fn();
+      const saveCardSpy = vi
+        .spyOn(sheetsService, 'saveProgramCard')
+        .mockImplementation(async (card) => card);
+      vi.spyOn(sheetsService, 'addSchedules').mockResolvedValue([]);
+
+      await act(async () => {
+        await hookResult!.handleDuplicateSelectedSeries('card-perf-1');
+      });
+
+      expect(saveCardSpy).toHaveBeenCalledTimes(1);
+      const savedCard = saveCardSpy.mock.calls[0][0];
+      expect(savedCard.title).toBe('2026 봄 정기연주회 (복제)');
+      expect(savedCard.performanceId).toBeUndefined();
+    } finally {
+      mounted.cleanup();
+    }
   });
 });

@@ -13,7 +13,7 @@
 
 ---
 
-## 현재 상태 (2026-12-15 기준)
+## 현재 상태 (2026-12-18 기준)
 
 **구성**: Vite + React 19 + TypeScript PWA, 백엔드는 **Supabase(PostgreSQL) 단일**(Google Apps Script는 제거됨), 배포는 GitHub Pages(`gh-pages` 브랜치), 앱 코드는 `main`.
 
@@ -32,6 +32,9 @@
 | `member_signup_requests` | 가입 신청 테이블·함수(Plan 26d) |
 | `member_signup_status` | 가입 신청자 상태 조회 |
 
+**저장소에 추가된 미적용 마이그레이션** (리뷰어 운영 DB 적용 대기)
+- `20261218010000_program_card_performance_link.sql`: `program_cards.performance_id` 선택적 FK 추가, `fn_save_program_card__impl`·`fn_get_initial_snapshot` 갱신 (Plan 29 티켓 C-1)
+
 **열린 이슈 / 확인 필요**
 - 폰 실기기 확인 필요: 모바일 키보드가 올라올 때 하단 버튼이 가려지지 않는지, 재생·풀스크린 중 당겨서 새로고침이 막히는지.
 - 새 단원에게 뜬 칭찬스티커 알림: 계정 전환 시 이전 단원 활동이 섞이던 버그를 고쳤으나 이 원인이 맞는지는 확정되지 않았다.
@@ -48,6 +51,22 @@
 **작업 방식**: 사용자(결정·실기기 테스트·승인) / Claude 리뷰어(명세·검토·PR 머지·운영 DB 적용·빌드 배포) / 개발 에이전트(구현 PR, 운영 DB·머지·배포 금지). 운영 DB에는 `supabase/migrations/*.sql` 원본만 적용한다.
 
 **배포 메모**: 깨끗한 `origin/main`에서 `npm ci` → `npm run build` → `dist`를 `gh-pages`에 커밋·푸시 → 사이트가 새 번들 파일명을 내려주는지 확인. DB 적용 후에는 저장된 SQL의 MD5를 파일과 대조하고 `anon` 권한·데이터 건수를 확인한다.
+
+---
+
+## 2026-12-18 — 연습 카드↔공연 연결 기반 (Plan 29 티켓 C-1)
+
+- **DB 마이그레이션(파일 작성, 운영 DB 미적용)**: `supabase/migrations/20261218010000_program_card_performance_link.sql`
+  - `program_cards.performance_id` (`references performances(id) on delete set null`) 열 및 `idx_program_cards_performance_id` 인덱스 추가.
+  - `fn_save_program_card__impl(jsonb)`에 선택적 `performanceId`/`performance_id` 처리(존재 검증·보관 공연 허용·키 생략 시 기존 연결 보존·`''` 시 `NULL` 해제) 및 `targetParts`/`targetMemberIds` `jsonb_typeof` 방어 적용, `anon`/`authenticated` 실행 권한 회수.
+  - `fn_get_initial_snapshot()`의 `programCards` JSON에 `performanceId` 추가.
+  - 검증 스크립트 `supabase/tests/v3_program_card_performance_check.sql` 추가.
+- **클라이언트 타입·파서·캐시 동기화**:
+  - `ProgramCard.performanceId?: string` 추가, `parseRemoteProgramCards` 및 `mapSnakeToCamelProgramCard`에서 `performanceId` 파싱.
+  - `sheetsService.deletePerformance` 성공 시 로컬 `programCards` 캐시 및 스토리지에서 삭제된 공연의 `performanceId`를 `undefined`로 정리.
+  - `useScheduleAdmin.handleDuplicateSelectedSeries` 시즌 복제 시 새 카드의 `performanceId`를 `undefined`로 초기화.
+  - `rpcContract.test.ts`에 `fn_save_program_card__impl` 계약 검증 추가.
+- **명세**: `docs/plans/29_admin_performance_integration_and_dnd_guide.md` (티켓 C-1).
 
 ---
 

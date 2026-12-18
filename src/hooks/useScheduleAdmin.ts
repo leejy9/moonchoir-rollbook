@@ -360,6 +360,7 @@ export function useScheduleAdmin({
           id: newProgramCardId,
           title: `${matchingCard.title} (복제)`,
           createdAt: getKSTTimestampString(),
+          performanceId: undefined,
         };
         await sheetsService.saveProgramCard(newCard);
       }
