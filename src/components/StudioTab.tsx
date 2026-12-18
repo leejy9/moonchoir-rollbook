@@ -334,7 +334,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
           className="studio-drive-link"
           aria-label="악보 모음 구글 드라이브 열기 (새 창)"
         >
-          <svg className="studio-drive-icon" width="16" height="14" viewBox="0 0 87.3 78" fill="none" aria-hidden="true">
+          <svg className="studio-drive-icon" width="16" height="16" viewBox="0 0 87.3 78" fill="none" aria-hidden="true">
             <path d="M6.6 66.85L10.45 73.5C11.25 74.9 12.4 76 13.75 76.8L27.5 53H0C0 54.55 0.4 56.1 1.2 57.5L6.6 66.85Z" fill="#0066DA" />
             <path d="M43.65 25L29.9 1.2C28.55 2 27.4 3.1 26.6 4.5L1.2 48.5C0.4 49.9 0 51.45 0 53H27.5L43.65 25Z" fill="#00AC47" />
             <path d="M73.55 76.8C74.9 76 76.05 74.9 76.85 73.5L86.1 57.5C86.9 56.1 87.3 54.55 87.3 53H59.8L73.55 76.8Z" fill="#EA4335" />
@@ -343,7 +343,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
             <path d="M73.4 26.5L60.7 4.5C59.9 3.1 58.75 2 57.4 1.2L43.65 25L59.8 53H87.3C87.3 51.45 86.9 49.9 86.1 48.5L73.4 26.5Z" fill="#FFBA00" />
           </svg>
           <span>악보 모음</span>
-          <svg className="studio-drive-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg className="studio-drive-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <line x1="7" y1="17" x2="17" y2="7" />
             <polyline points="7 7 17 7 17 17" />
           </svg>
@@ -353,7 +353,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       {/* 2. Search Bar */}
       <div className="studio-search-wrap">
         <span className="studio-search-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
@@ -383,30 +383,30 @@ export const StudioTab: React.FC<StudioTabProps> = ({
           <button
             type="button"
             className="studio-view-mode-button"
+            aria-label="갤러리"
             aria-pressed={activeViewMode === 'gallery'}
             onClick={() => handleViewModeChange('gallery')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <rect x="3" y="3" width="7" height="7" rx="1" />
               <rect x="14" y="3" width="7" height="7" rx="1" />
               <rect x="3" y="14" width="7" height="7" rx="1" />
               <rect x="14" y="14" width="7" height="7" rx="1" />
             </svg>
-            갤러리
           </button>
           <button
             type="button"
             className="studio-view-mode-button"
+            aria-label="리스트"
             aria-pressed={activeViewMode === 'list'}
             onClick={() => handleViewModeChange('list')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <path d="M9 5h12M9 12h12M9 19h12" />
               <circle cx="4" cy="5" r="1" />
               <circle cx="4" cy="12" r="1" />
               <circle cx="4" cy="19" r="1" />
             </svg>
-            리스트
           </button>
         </div>
       </div>
@@ -428,8 +428,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 aria-label={perfScoreSuite && perfScoreSuite.items.length > 1 ? '모음곡 악보 연속 보기' : '악보 보기'}
               >
                 <svg
-                  width="14"
-                  height="14"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -452,8 +452,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 aria-label="전체 재생"
               >
                 <svg
-                  width="14"
-                  height="14"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -495,7 +495,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
             border: '1px solid var(--border-subtle)',
             textAlign: 'center',
             color: 'var(--text-muted)',
-            fontSize: '14px',
+            fontSize: '15px',
           }}
         >
           {searchQuery ? '검색 결과가 없습니다.' : '등록된 연습곡이 없습니다.'}
