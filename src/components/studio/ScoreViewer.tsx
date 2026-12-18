@@ -22,6 +22,8 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
 }) => {
   const audioPlayer = useOptionalAudioPlayer();
   const currentTrack = audioPlayer?.currentTrack;
+  const playingPieceId = currentTrack?.track.pieceId;
+  const queueSource = audioPlayer?.queueSource;
   const catalog = sheetsService.getPracticeCatalog();
   const piece = catalog.pieces.find((p) => p.id === pieceId);
   const config = sheetsService.getConfig();
@@ -38,6 +40,8 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [entryPage, setEntryPage] = useState<'first' | 'last'>('first');
+  const [syncWithAudio] = useState(true);
+  const prevPlayingPieceIdRef = useRef(playingPieceId);
 
   const storageUrl = piece?.scoreStorageKey
     ? `${config.mediaPublicBaseUrl || ''}/${piece.scoreStorageKey}`
@@ -73,6 +77,34 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
     },
     [onChangePiece, pieceId]
   );
+
+  React.useEffect(() => {
+    const previousPlayingPieceId = prevPlayingPieceIdRef.current;
+    prevPlayingPieceIdRef.current = playingPieceId;
+
+    if (
+      !isSuiteMode ||
+      !syncWithAudio ||
+      !playingPieceId ||
+      playingPieceId === previousPlayingPieceId ||
+      playingPieceId === pieceId ||
+      (queueSource?.kind === 'performance' && queueSource.id !== performanceId) ||
+      !suite?.items.some((item) => item.piece.id === playingPieceId)
+    ) {
+      return;
+    }
+
+    switchSuitePiece(playingPieceId, 'first');
+  }, [
+    isSuiteMode,
+    performanceId,
+    pieceId,
+    playingPieceId,
+    queueSource,
+    suite,
+    switchSuitePiece,
+    syncWithAudio,
+  ]);
 
   const handlePrevNav = useCallback(() => {
     if (currentPage > 1) {
@@ -127,6 +159,14 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
               onClick={() => setPickerOpen(true)}
               aria-label={`모음곡 곡 선택 (${currentIndex + 1}/${suite.items.length})`}
             >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <circle cx="3" cy="6" r="1" fill="currentColor" />
+                <circle cx="3" cy="12" r="1" fill="currentColor" />
+                <circle cx="3" cy="18" r="1" fill="currentColor" />
+              </svg>
               <span className="score-viewer-suite-count">
                 {currentIndex + 1}/{suite.items.length}
               </span>
@@ -271,6 +311,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
         <ScoreSuitePicker
           suite={suite}
           currentPieceId={pieceId}
+          playingPieceId={playingPieceId}
           onSelectPiece={(nextId) => switchSuitePiece(nextId, 'first')}
           onClose={() => setPickerOpen(false)}
         />

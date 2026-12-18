@@ -10,6 +10,38 @@ vi.mock('leaflet', () => ({
   },
 }));
 
+vi.mock('./components/audio/FullPlayer', () => ({
+  FullPlayer: ({
+    onOpenScore,
+  }: {
+    onOpenScore?: (piece: {
+      id: string;
+      title: string;
+      scoreUrl: string;
+      isArchived: boolean;
+      createdAt: string;
+      updatedAt: string;
+    }) => void;
+  }) =>
+    React.createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'test-full-player-open-external-score',
+        onClick: () =>
+          onOpenScore?.({
+            id: 'piece_external',
+            title: '외부 악보 곡',
+            scoreUrl: 'https://scores.example.test/external.pdf',
+            isArchived: false,
+            createdAt: '2026-01-01',
+            updatedAt: '2026-01-01',
+          }),
+      },
+      '외부 악보 열기'
+    ),
+}));
+
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -73,6 +105,28 @@ class MockElement {
 }
 
 class MockHTMLIFrameElement extends MockElement {}
+
+function findNodeByClass(root: MockElement, className: string): MockElement | null {
+  const propsKey = Object.keys(root).find((key) => key.startsWith('__reactProps'));
+  if (propsKey) {
+    const props = Reflect.get(root, propsKey);
+    if (
+      props &&
+      typeof props === 'object' &&
+      'className' in props &&
+      props.className === className
+    ) {
+      return root;
+    }
+  }
+  for (const child of root.childNodes) {
+    if (child instanceof MockElement) {
+      const found = findNodeByClass(child, className);
+      if (found) return found;
+    }
+  }
+  return null;
+}
 
 interface HistoryEntry {
   state: any;
@@ -225,6 +279,7 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
       document: mockDoc,
       location: mockLocation,
       history: mockHistory,
+      open: vi.fn(),
       navigator: (globalThis as any).navigator,
       addEventListener: vi.fn((event: string, cb: EventListener) => {
         if (!listeners[event]) listeners[event] = new Set();
@@ -296,7 +351,7 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
     historyIndex = 0;
 
     const container = new MockElement('DIV');
-    const root = createRoot(container as any);
+    const root = createRoot(container as unknown as Element);
 
     await act(async () => {
       root.render(React.createElement(App));
@@ -397,5 +452,37 @@ describe('App Route Overlays (C2: QR & RSVP)', () => {
     act(() => {
       root.unmount();
     });
+  });
+
+  it('opens a single-piece external score in a new tab from the full player', async () => {
+    historyStack = [{ state: null, title: '', url: '#/studio?player=1' }];
+    historyIndex = 0;
+
+    const container = new MockElement('DIV');
+    const root = createRoot(container as any);
+    await act(async () => {
+      root.render(React.createElement(App));
+    });
+
+    const button = findNodeByClass(container, 'test-full-player-open-external-score');
+    expect(button).not.toBeNull();
+    if (!button) throw new Error('External score action was not rendered');
+    const propsKey = Object.keys(button).find((key) => key.startsWith('__reactProps'));
+    if (!propsKey) throw new Error('External score action has no React props');
+
+    await act(async () => {
+      const props = Reflect.get(button, propsKey);
+      if (!props || typeof props !== 'object' || !('onClick' in props) || typeof props.onClick !== 'function') {
+        throw new Error('External score action has no click handler');
+      }
+      props.onClick();
+    });
+
+    expect(window.open).toHaveBeenCalledWith(
+      'https://scores.example.test/external.pdf',
+      '_blank',
+      'noopener,noreferrer'
+    );
+    act(() => root.unmount());
   });
 });

@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { ScoreViewer } from './ScoreViewer';
 import { sheetsService } from '../../services/sheets';
-import { AudioPlayerContext, type AudioPlayerContextValue } from '../audio/audioPlayerContext';
+import { AudioPlayerContext, type AudioPlayerContextValue, type QueueSource } from '../audio/audioPlayerContext';
 import type { AppConfig, PracticePiece } from '../../types/rollbook';
 import type { PlayableTrackItem } from '../../utils/audioQueue';
 
@@ -68,6 +68,81 @@ class MockElement {
 
 class MockHTMLIFrameElement extends MockElement {}
 
+function createPlayingTrack(pieceId: string): PlayableTrackItem {
+  return {
+    track: {
+      id: `track_${pieceId}`,
+      pieceId,
+      label: 'MR',
+      kind: 'MR',
+      source: 'r2',
+      orderIndex: 0,
+      storageKey: `audio/${pieceId}.m4a`,
+      url: '',
+      isArchived: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    },
+    pieceTitle: pieceId,
+    playbackUrl: `https://media.test.workers.dev/audio/${pieceId}.m4a`,
+  };
+}
+
+function createPlayerContext(
+  currentTrack: PlayableTrackItem | null,
+  queueSource: QueueSource
+): AudioPlayerContextValue {
+  return {
+    currentTrack,
+    queue: currentTrack ? [currentTrack] : [],
+    currentIndex: currentTrack ? 0 : -1,
+    queueSource,
+    isPlaying: Boolean(currentTrack),
+    isBlocked: false,
+    playbackSpeed: 1,
+    repeatMode: 'off',
+    playTrack: vi.fn(),
+    playQueue: vi.fn(),
+    playQueueIndex: vi.fn(),
+    togglePlay: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    seekTo: vi.fn(),
+    seekRelative: vi.fn(),
+    setSpeed: vi.fn(),
+    cycleSpeed: vi.fn(),
+    cycleRepeat: vi.fn(),
+    previousTrack: vi.fn(),
+    nextTrack: vi.fn(),
+    closePlayer: vi.fn(),
+    audioElementRef: { current: null },
+  };
+}
+
+function findNodesByClass(root: MockElement, className: string): MockElement[] {
+  const found: MockElement[] = [];
+  const reactPropsKey = Object.keys(root).find((key) => key.startsWith('__reactProps'));
+  if (reactPropsKey) {
+    const props = (root as unknown as Record<string, Record<string, unknown>>)[reactPropsKey];
+    if (typeof props.className === 'string' && props.className.split(' ').includes(className)) {
+      found.push(root);
+    }
+  }
+  if (!Array.isArray(root.childNodes)) return found;
+  for (const child of root.childNodes) {
+    found.push(...findNodesByClass(child, className));
+  }
+  return found;
+}
+
+function clickNode(node: MockElement): void {
+  const propsKey = Object.keys(node).find((key) => key.startsWith('__reactProps'));
+  if (!propsKey) throw new Error('Node has no React props');
+  const props = (node as unknown as Record<string, { onClick?: () => void }>)[propsKey];
+  if (!props.onClick) throw new Error('Node has no click handler');
+  props.onClick();
+}
+
 // Track mocked PDFViewer instances
 interface MockPDFViewerInstance {
   setDocument: ReturnType<typeof vi.fn>;
@@ -118,10 +193,12 @@ vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => {
       }
     },
     PDFViewer: class implements MockPDFViewerInstance {
-      setDocument = vi.fn();
       currentPageNumber = 1;
       currentScaleValue = 'auto';
       currentScale = 1.0;
+      setDocument = vi.fn((doc: unknown) => {
+        if (doc) this.currentPageNumber = 1;
+      });
       increaseScale = vi.fn();
       decreaseScale = vi.fn();
       updateScale = vi.fn();
@@ -365,6 +442,250 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(emptyHtml).toContain('이전 곡');
     // Last non-PDF piece: footer right button must be disabled (not a dead enabled button)
     expect(emptyHtml).toContain('disabled="" aria-label="다음 쪽"');
+  });
+
+  it('follows a changed playing piece in the matching performance queue', async () => {
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceExternalOnly, samplePieceNoScore],
+      tracks: [],
+      programPieces: [],
+      performances: [
+        {
+          id: 'perf_suite',
+          title: '겨울 정기연주회',
+          performanceDate: '2026-12-24',
+          venue: '아트홀',
+          isArchived: false,
+          createdAt: '2026-11-20T00:00:00Z',
+          updatedAt: '2026-11-20T00:00:00Z',
+        },
+      ],
+      performancePieces: [
+        { performanceId: 'perf_suite', pieceId: samplePieceExternalOnly.id, orderIndex: 0, isArchived: false },
+        { performanceId: 'perf_suite', pieceId: samplePieceNoScore.id, orderIndex: 1, isArchived: false },
+      ],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+
+    const { container } = setupMockDom();
+    const root = createRoot(container as unknown as Element);
+    const onChangePiece = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <AudioPlayerContext.Provider
+          value={createPlayerContext(createPlayingTrack(samplePieceExternalOnly.id), {
+            kind: 'performance',
+            id: 'perf_suite',
+            title: '겨울 정기연주회',
+          })}
+        >
+          <ScoreViewer
+            pieceId={samplePieceExternalOnly.id}
+            performanceId="perf_suite"
+            onChangePiece={onChangePiece}
+            onClose={vi.fn()}
+          />
+        </AudioPlayerContext.Provider>
+      );
+    });
+
+    await act(async () => {
+      root.render(
+        <AudioPlayerContext.Provider
+          value={createPlayerContext(createPlayingTrack(samplePieceNoScore.id), {
+            kind: 'performance',
+            id: 'perf_suite',
+            title: '겨울 정기연주회',
+          })}
+        >
+          <ScoreViewer
+            pieceId={samplePieceExternalOnly.id}
+            performanceId="perf_suite"
+            onChangePiece={onChangePiece}
+            onClose={vi.fn()}
+          />
+        </AudioPlayerContext.Provider>
+      );
+    });
+
+    expect(onChangePiece).toHaveBeenCalledWith(samplePieceNoScore.id);
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it('resets to page one when playback advances after entering the previous piece at its last page', async () => {
+    const thirdPiece: PracticePiece = {
+      id: 'piece_three',
+      title: '세 번째 곡',
+      scoreStorageKey: 'scores/piece_three.pdf',
+      isArchived: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceWithStorage, samplePieceWithStorage2, thirdPiece],
+      tracks: [],
+      programPieces: [],
+      performances: [
+        {
+          id: 'perf_suite',
+          title: '겨울 정기연주회',
+          performanceDate: '2026-12-24',
+          venue: '아트홀',
+          isArchived: false,
+          createdAt: '2026-11-20T00:00:00Z',
+          updatedAt: '2026-11-20T00:00:00Z',
+        },
+      ],
+      performancePieces: [
+        { performanceId: 'perf_suite', pieceId: samplePieceWithStorage.id, orderIndex: 0, isArchived: false },
+        { performanceId: 'perf_suite', pieceId: samplePieceWithStorage2.id, orderIndex: 1, isArchived: false },
+        { performanceId: 'perf_suite', pieceId: thirdPiece.id, orderIndex: 2, isArchived: false },
+      ],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+    const { container } = setupMockDom();
+    const root = createRoot(container as unknown as Element);
+    let activePieceId = thirdPiece.id;
+    const onChangePiece = (nextPieceId: string) => {
+      activePieceId = nextPieceId;
+    };
+    const renderViewer = (playingPieceId: string) => {
+      root.render(
+        <AudioPlayerContext.Provider
+          value={createPlayerContext(createPlayingTrack(playingPieceId), {
+            kind: 'performance',
+            id: 'perf_suite',
+            title: '겨울 정기연주회',
+          })}
+        >
+          <ScoreViewer
+            pieceId={activePieceId}
+            performanceId="perf_suite"
+            onChangePiece={onChangePiece}
+            onClose={vi.fn()}
+          />
+        </AudioPlayerContext.Provider>
+      );
+    };
+
+    await act(async () => {
+      renderViewer(thirdPiece.id);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    });
+    act(() => lastEventBus?.emit('pagesinit'));
+
+    const previousPieceButton = findNodesByClass(
+      container as unknown as MockElement,
+      'score-viewer-nav-btn'
+    )[0];
+    if (!previousPieceButton) throw new Error('Previous-piece button was not rendered');
+    await act(async () => clickNode(previousPieceButton));
+    expect(activePieceId).toBe(samplePieceWithStorage2.id);
+
+    await act(async () => {
+      renderViewer(thirdPiece.id);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    });
+    act(() => lastEventBus?.emit('pagesinit'));
+    expect(lastMockViewer?.currentPageNumber).toBe(5);
+
+    await act(async () => {
+      renderViewer(samplePieceWithStorage2.id);
+    });
+    await act(async () => {
+      renderViewer(thirdPiece.id);
+    });
+    expect(activePieceId).toBe(thirdPiece.id);
+
+    await act(async () => {
+      renderViewer(thirdPiece.id);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    });
+    act(() => lastEventBus?.emit('pagesinit'));
+    expect(lastMockViewer?.currentPageNumber).toBe(1);
+
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps a manually selected piece and ignores a different performance queue', async () => {
+    vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
+      pieces: [samplePieceExternalOnly, samplePieceNoScore],
+      tracks: [],
+      programPieces: [],
+      performances: [
+        {
+          id: 'perf_suite',
+          title: '겨울 정기연주회',
+          performanceDate: '2026-12-24',
+          venue: '아트홀',
+          isArchived: false,
+          createdAt: '2026-11-20T00:00:00Z',
+          updatedAt: '2026-11-20T00:00:00Z',
+        },
+      ],
+      performancePieces: [
+        { performanceId: 'perf_suite', pieceId: samplePieceExternalOnly.id, orderIndex: 0, isArchived: false },
+        { performanceId: 'perf_suite', pieceId: samplePieceNoScore.id, orderIndex: 1, isArchived: false },
+      ],
+    });
+    vi.spyOn(sheetsService, 'getConfig').mockReturnValue(dummyConfig);
+
+    const { container } = setupMockDom();
+    const root = createRoot(container as unknown as Element);
+    const onChangePiece = vi.fn();
+    const performanceQueue: QueueSource = {
+      kind: 'performance',
+      id: 'perf_suite',
+      title: '겨울 정기연주회',
+    };
+
+    await act(async () => {
+      root.render(
+        <AudioPlayerContext.Provider value={createPlayerContext(createPlayingTrack(samplePieceExternalOnly.id), performanceQueue)}>
+          <ScoreViewer
+            pieceId={samplePieceExternalOnly.id}
+            performanceId="perf_suite"
+            onChangePiece={onChangePiece}
+            onClose={vi.fn()}
+          />
+        </AudioPlayerContext.Provider>
+      );
+    });
+
+    const suiteTrigger = findNodesByClass(container as unknown as MockElement, 'score-viewer-suite-trigger')[0];
+    await act(async () => clickNode(suiteTrigger));
+    const suiteItems = findNodesByClass(container as unknown as MockElement, 'score-suite-item');
+    await act(async () => clickNode(suiteItems[1]));
+    expect(onChangePiece).toHaveBeenCalledTimes(1);
+    expect(onChangePiece).toHaveBeenLastCalledWith(samplePieceNoScore.id);
+
+    await act(async () => {
+      root.render(
+        <AudioPlayerContext.Provider
+          value={createPlayerContext(createPlayingTrack(samplePieceNoScore.id), {
+            kind: 'performance',
+            id: 'perf_other',
+            title: '다른 공연',
+          })}
+        >
+          <ScoreViewer
+            pieceId={samplePieceNoScore.id}
+            performanceId="perf_suite"
+            onChangePiece={onChangePiece}
+            onClose={vi.fn()}
+          />
+        </AudioPlayerContext.Provider>
+      );
+    });
+
+    expect(onChangePiece).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   it('renders mini player spacer only when currentTrack is active in player context', () => {

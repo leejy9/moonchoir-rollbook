@@ -5,6 +5,7 @@ import '../../styles/v3/player.css';
 
 export interface MiniPlayerProps {
   onOpenFullPlayer?: () => void;
+  inScoreViewer?: boolean;
 }
 
 /**
@@ -13,7 +14,7 @@ export interface MiniPlayerProps {
  * - 구성: 커버(라벤더 사각+음표, 영상이면 어두운 사각+영상), 트랙이름 / 곡이름(탭하면 전체화면)
  * - 재생·일시정지, 다음(큐 기준), × 닫기(44px, aria-label="플레이어 닫기"), 맨 아래 2px 진행선
  */
-export const MiniPlayer: React.FC<MiniPlayerProps> = ({ onOpenFullPlayer }) => {
+export const MiniPlayer: React.FC<MiniPlayerProps> = ({ onOpenFullPlayer, inScoreViewer = false }) => {
   const {
     currentTrack,
     isPlaying,
@@ -69,7 +70,7 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({ onOpenFullPlayer }) => {
 
   return (
     <div
-      className="mini-player-container"
+      className={`mini-player-container${inScoreViewer ? ' is-in-score-viewer' : ''}`}
       role="region"
       aria-label="오디오 플레이어"
       onPointerDown={handlePointerDown}
