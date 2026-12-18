@@ -9,11 +9,14 @@ export interface StudioTourStep {
   description: string;
   getTarget: () => HTMLElement | null;
   available?: boolean;
+  onEnter?: () => void;
+  onExit?: (reason: 'next' | 'dismiss') => void;
 }
 
 export interface StudioTourProps {
   steps: StudioTourStep[];
   enabled: boolean;
+  storageKey?: string;
 }
 
 interface BubblePosition {
@@ -23,10 +26,10 @@ interface BubblePosition {
   placement: 'below' | 'above';
 }
 
-const BUBBLE_WIDTH = 236;
+const BUBBLE_WIDTH = 280;
 const VIEWPORT_MARGIN = 8;
 const BUBBLE_GAP = 12;
-const ESTIMATED_BUBBLE_HEIGHT = 132;
+const ESTIMATED_BUBBLE_HEIGHT = 184;
 
 function computeBubblePosition(target: HTMLElement | null): BubblePosition {
   const viewportWidth =
@@ -71,8 +74,14 @@ function computeBubblePosition(target: HTMLElement | null): BubblePosition {
   return { top, left, arrowX, placement };
 }
 
-export const StudioTour: React.FC<StudioTourProps> = ({ steps, enabled }) => {
-  const [dismissed, setDismissed] = useState<boolean>(() => hasCompletedStudioTour());
+export const StudioTour: React.FC<StudioTourProps> = ({
+  steps,
+  enabled,
+  storageKey,
+}) => {
+  const [dismissed, setDismissed] = useState<boolean>(() =>
+    hasCompletedStudioTour(storageKey)
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [missingIds, setMissingIds] = useState<string[]>([]);
   const [position, setPosition] = useState<BubblePosition>({
@@ -95,17 +104,19 @@ export const StudioTour: React.FC<StudioTourProps> = ({ steps, enabled }) => {
   useBodyScrollLock(isActive);
 
   const finishTour = useCallback(() => {
-    markStudioTourCompleted();
+    currentStep?.onExit?.('dismiss');
+    markStudioTourCompleted(storageKey);
     setDismissed(true);
-  }, []);
+  }, [currentStep, storageKey]);
 
   const handleNext = useCallback(() => {
     if (clampedIndex >= visibleSteps.length - 1) {
       finishTour();
     } else {
+      currentStep?.onExit?.('next');
       setStepIndex(clampedIndex + 1);
     }
-  }, [clampedIndex, visibleSteps.length, finishTour]);
+  }, [clampedIndex, currentStep, visibleSteps.length, finishTour]);
 
   // Highlight active target, skip if target element is missing in DOM, and compute position
   useEffect(() => {
@@ -119,7 +130,15 @@ export const StudioTour: React.FC<StudioTourProps> = ({ steps, enabled }) => {
       return;
     }
 
+    currentStep.onEnter?.();
+
     target.classList?.add('studio-tour-highlight');
+    const shouldPositionTarget =
+      typeof window.getComputedStyle !== 'function' ||
+      window.getComputedStyle(target).position === 'static';
+    if (shouldPositionTarget) {
+      target.classList?.add('studio-tour-highlight-positioned');
+    }
 
     const updatePosition = () => {
       setPosition(computeBubblePosition(target));
@@ -131,6 +150,7 @@ export const StudioTour: React.FC<StudioTourProps> = ({ steps, enabled }) => {
 
     return () => {
       target.classList?.remove('studio-tour-highlight');
+      target.classList?.remove('studio-tour-highlight-positioned');
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
@@ -170,6 +190,7 @@ export const StudioTour: React.FC<StudioTourProps> = ({ steps, enabled }) => {
       <div className="studio-tour-scrim" aria-hidden="true" />
       <div
         className={`studio-tour-bubble${position.placement === 'above' ? ' is-above' : ''}`}
+        data-guide-tour
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

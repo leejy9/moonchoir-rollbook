@@ -5,17 +5,22 @@
   inset: 0;
   z-index: 1200;
   background: rgba(10, 12, 20, 0.42);
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 .studio-tour-highlight {
-  position: relative !important;
   z-index: 1201 !important;
+}
+
+.studio-tour-highlight-positioned {
+  position: relative !important;
 }
 
 .studio-tour-bubble {
   position: fixed;
   z-index: 1202;
-  width: 236px;
+  width: min(280px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   padding: 12px 14px;
   border-radius: var(--radius-lg);
@@ -59,6 +64,7 @@ html[data-theme='dark'] .studio-tour-bubble,
   margin: 0;
   font-size: 13px;
   line-height: 1.45;
+  white-space: pre-line;
 }
 
 .studio-tour-footer {

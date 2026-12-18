@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { ScoreViewOptions } from '../../utils/scoreViewOptions';
 
 export interface ScoreViewOptionsMenuProps {
@@ -6,6 +6,7 @@ export interface ScoreViewOptionsMenuProps {
   isSuiteMode: boolean;
   onChange: (options: ScoreViewOptions) => void;
   onClose: () => void;
+  targetRef?: RefObject<HTMLDivElement | null>;
 }
 
 export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
@@ -13,14 +14,23 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
   isSuiteMode,
   onChange,
   onClose,
+  targetRef,
 }) => {
-  const menuRef = useRef<HTMLDivElement>(null);
+  const localMenuRef = useRef<HTMLDivElement>(null);
+  const menuRef = targetRef ?? localMenuRef;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     const handlePointerDown = (event: PointerEvent) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event.target instanceof Element &&
+        event.target.closest('[data-guide-tour]')
+      ) {
+        return;
+      }
       if (event.target instanceof Node && !menuRef.current?.contains(event.target)) onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
@@ -29,7 +39,7 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handlePointerDown);
     };
-  }, [onClose]);
+  }, [menuRef, onClose]);
 
   const update = (patch: Partial<ScoreViewOptions>) => onChange({ ...options, ...patch });
 
@@ -51,9 +61,11 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
             aria-pressed={options.navMode === 'scroll'}
             onClick={() => update({ navMode: 'scroll' })}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" />
-            </svg>
+            <span className="score-view-options-choice-cell">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" />
+              </svg>
+            </span>
           </button>
           <button
             className="score-view-options-choice"
@@ -63,9 +75,11 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
             aria-pressed={options.navMode === 'page'}
             onClick={() => update({ navMode: 'page' })}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 3h10l4 4v14H5zM15 3v5h5M8 13h8M13 10l3 3-3 3" />
-            </svg>
+            <span className="score-view-options-choice-cell">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 3h10l4 4v14H5zM15 3v5h5M8 13h8M13 10l3 3-3 3" />
+              </svg>
+            </span>
           </button>
         </div>
       </div>
@@ -80,10 +94,12 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
             aria-pressed={options.spreadMode === 'single'}
             onClick={() => update({ spreadMode: 'single' })}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="6" y="3" width="12" height="18" rx="1" />
-              <path d="M9 8h6M9 12h6M9 16h4" />
-            </svg>
+            <span className="score-view-options-choice-cell">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="6" y="3" width="12" height="18" rx="1" />
+                <path d="M9 8h6M9 12h6M9 16h4" />
+              </svg>
+            </span>
           </button>
           <button
             className="score-view-options-choice"
@@ -93,9 +109,11 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
             aria-pressed={options.spreadMode === 'double'}
             onClick={() => update({ spreadMode: 'double' })}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 4h8v16H3zM13 4h8v16h-8zM6 8h2M16 8h2" />
-            </svg>
+            <span className="score-view-options-choice-cell">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 4h8v16H3zM13 4h8v16h-8zM6 8h2M16 8h2" />
+              </svg>
+            </span>
           </button>
         </div>
       </div>
@@ -110,9 +128,11 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
             aria-pressed={options.fitMode === 'page-fit'}
             onClick={() => update({ fitMode: 'page-fit' })}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9l-3-3M15 9l3-3M15 15l3 3M9 15l-3 3" />
-            </svg>
+            <span className="score-view-options-choice-cell">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9l-3-3M15 9l3-3M15 15l3 3M9 15l-3 3" />
+              </svg>
+            </span>
           </button>
           <button
             className="score-view-options-choice"
@@ -122,9 +142,11 @@ export const ScoreViewOptionsMenu: React.FC<ScoreViewOptionsMenuProps> = ({
             aria-pressed={options.fitMode === 'page-width'}
             onClick={() => update({ fitMode: 'page-width' })}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 5h18M3 19h18M7 12H3m0 0 3-3m-3 3 3 3m11-3h4m0 0-3-3m3 3-3 3" />
-            </svg>
+            <span className="score-view-options-choice-cell">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 5h18M3 19h18M7 12H3m0 0 3-3m-3 3 3 3m11-3h4m0 0-3-3m3 3-3 3" />
+              </svg>
+            </span>
           </button>
         </div>
       </div>

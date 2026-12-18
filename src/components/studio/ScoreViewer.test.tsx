@@ -25,6 +25,7 @@ class MockElement {
   ownerDocument: unknown;
   textContent = '';
   eventListeners: Record<string, ((e: unknown) => void)[]> = {};
+  attributes: Record<string, string> = {};
 
   constructor(tag = 'DIV', doc?: unknown) {
     this.nodeName = tag;
@@ -66,7 +67,14 @@ class MockElement {
     return true;
   }
 
-  setAttribute() {}
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
+  }
+  closest(selector: string) {
+    return selector === '[data-guide-tour]' && this.attributes['data-guide-tour'] !== undefined
+      ? this
+      : null;
+  }
   removeAttribute() {}
   focus() {}
   getBoundingClientRect() {
@@ -342,6 +350,9 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(html).toContain('aria-label="페이지 넘김" title="페이지 넘김"');
     expect(html).toContain('aria-label="두 쪽 보기" title="두 쪽 보기"');
     expect(html).toContain('aria-label="화면 폭" title="화면 폭"');
+    expect(html.match(/class="score-view-options-choice"/g)).toHaveLength(6);
+    expect(html.match(/class="score-view-options-choice-cell"/g)).toHaveLength(6);
+    expect(html).toContain('width="16" height="16"');
 
     const { container } = setupMockDom();
     const root = createRoot(container as unknown as Element);
@@ -393,6 +404,42 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...options, syncWithAudio: false });
 
     await act(async () => root.unmount());
+  });
+
+  it('does not close the options menu on a guide bubble pointerdown', async () => {
+    const { mockDoc, container } = setupMockDom();
+    vi.stubGlobal('Element', MockElement);
+    const onClose = vi.fn();
+    const root = createRoot(container as unknown as Element);
+
+    await act(async () => {
+      root.render(
+        <ScoreViewOptionsMenu
+          options={{
+            fitMode: 'page-fit',
+            navMode: 'scroll',
+            spreadMode: 'single',
+            syncWithAudio: false,
+          }}
+          isSuiteMode={false}
+          onChange={vi.fn()}
+          onClose={onClose}
+        />
+      );
+    });
+
+    const listener = (mockDoc.addEventListener as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([eventName]) => eventName === 'pointerdown'
+    )?.[1] as ((event: PointerEvent) => void) | undefined;
+    if (!listener) throw new Error('Options menu pointerdown listener was not registered');
+    const bubble = new MockElement('DIV', mockDoc);
+    bubble.setAttribute('data-guide-tour', '');
+    listener({ target: bubble } as unknown as PointerEvent);
+
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   it('keeps an invalid saved view preference untouched until the user changes an option', () => {

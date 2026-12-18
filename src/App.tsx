@@ -9,7 +9,10 @@ import { HomeTab } from './components/HomeTab';
 import { ScheduleDetailSheet } from './components/ScheduleDetailSheet';
 import { ProfileTab } from './components/ProfileTab';
 import { StudioTab } from './components/StudioTab';
-import { resetStudioTour } from './components/studio/studioTourStorage';
+import {
+  resetStudioTour,
+  SCORE_TOUR_STORAGE_KEY,
+} from './components/studio/studioTourStorage';
 import { ScoreViewer } from './components/studio/ScoreViewer';
 import { QRScannerModal } from './components/QRScannerModal';
 import { RSVPModal } from './components/RSVPModal';
@@ -588,6 +591,7 @@ function MainApp() {
               onOpenPinSetup={() => setManualPinSetupOpen(true)}
               onReplayStudioTour={() => {
                 resetStudioTour();
+                resetStudioTour(SCORE_TOUR_STORAGE_KEY);
                 navigate({ type: 'TAB', tab: 'studio' });
               }}
             />

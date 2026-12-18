@@ -1,4 +1,5 @@
 export const STUDIO_TOUR_STORAGE_KEY = 'moonchoir_studio_tour_v1';
+export const SCORE_TOUR_STORAGE_KEY = 'moonchoir_score_tour_v1';
 
 function getLocalStorage(): Storage | null {
   try {
@@ -14,29 +15,29 @@ function getLocalStorage(): Storage | null {
   return null;
 }
 
-export function hasCompletedStudioTour(): boolean {
+export function hasCompletedStudioTour(storageKey = STUDIO_TOUR_STORAGE_KEY): boolean {
   try {
     const storage = getLocalStorage();
     if (!storage) return true;
-    return storage.getItem(STUDIO_TOUR_STORAGE_KEY) === '1';
+    return storage.getItem(storageKey) === '1';
   } catch {
     return true;
   }
 }
 
-export function markStudioTourCompleted(): void {
+export function markStudioTourCompleted(storageKey = STUDIO_TOUR_STORAGE_KEY): void {
   try {
     const storage = getLocalStorage();
-    storage?.setItem(STUDIO_TOUR_STORAGE_KEY, '1');
+    storage?.setItem(storageKey, '1');
   } catch (err) {
     console.warn('[StudioTour] Failed to save tour state:', err);
   }
 }
 
-export function resetStudioTour(): void {
+export function resetStudioTour(storageKey = STUDIO_TOUR_STORAGE_KEY): void {
   try {
     const storage = getLocalStorage();
-    storage?.removeItem(STUDIO_TOUR_STORAGE_KEY);
+    storage?.removeItem(storageKey);
   } catch (err) {
     console.warn('[StudioTour] Failed to reset tour state:', err);
   }
