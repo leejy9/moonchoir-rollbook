@@ -3,6 +3,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { ScoreViewer } from './ScoreViewer';
+import { ScoreViewOptionsMenu } from './ScoreViewOptionsMenu';
 import { sheetsService } from '../../services/sheets';
 import {
   PREFERENCE_KEYS,
@@ -148,6 +149,18 @@ function clickNode(node: MockElement): void {
   const props = (node as unknown as Record<string, { onClick?: () => void }>)[propsKey];
   if (!props.onClick) throw new Error('Node has no click handler');
   props.onClick();
+}
+
+function getNodeProps(node: MockElement): Record<string, unknown> {
+  const propsKey = Object.keys(node).find((key) => key.startsWith('__reactProps'));
+  if (!propsKey) throw new Error('Node has no React props');
+  return (node as unknown as Record<string, Record<string, unknown>>)[propsKey];
+}
+
+function findNodeByAriaLabel(nodes: MockElement[], label: string): MockElement {
+  const node = nodes.find((candidate) => getNodeProps(candidate)['aria-label'] === label);
+  if (!node) throw new Error(`Could not find node with aria-label "${label}"`);
+  return node;
 }
 
 // Track mocked PDFViewer instances
@@ -297,6 +310,89 @@ describe('ScoreViewer Component (J7 / Plan 24 T2-T3)', () => {
     if (typeof window !== 'undefined') {
       window.open = vi.fn();
     }
+  });
+
+  it('keeps view option controls compact, accessible, and bound to the same settings', async () => {
+    const options = {
+      fitMode: 'page-fit' as const,
+      navMode: 'scroll' as const,
+      spreadMode: 'single' as const,
+      syncWithAudio: true,
+    };
+    const onChange = vi.fn();
+    const html = renderToString(
+      <ScoreViewOptionsMenu
+        options={options}
+        isSuiteMode
+        onChange={onChange}
+        onClose={vi.fn()}
+      />
+    );
+    expect(html).toContain('>넘김</span>');
+    expect(html).toContain('>쪽</span>');
+    expect(html).toContain('>맞춤</span>');
+    expect(html).not.toContain('>세로 스크롤<');
+    expect(html).not.toContain('>페이지 넘김<');
+    expect(html).not.toContain('>한 쪽 보기<');
+    expect(html).not.toContain('>두 쪽 보기<');
+    expect(html).not.toContain('>한 쪽 전체<');
+    expect(html).not.toContain('>화면 폭<');
+    expect(html).not.toContain('>켜짐<');
+    expect(html).not.toContain('>꺼짐<');
+    expect(html).toContain('aria-label="페이지 넘김" title="페이지 넘김"');
+    expect(html).toContain('aria-label="두 쪽 보기" title="두 쪽 보기"');
+    expect(html).toContain('aria-label="화면 폭" title="화면 폭"');
+
+    const { container } = setupMockDom();
+    const root = createRoot(container as unknown as Element);
+    await act(async () => {
+      root.render(
+        <ScoreViewOptionsMenu
+          options={options}
+          isSuiteMode
+          onChange={onChange}
+          onClose={vi.fn()}
+        />
+      );
+    });
+
+    const choiceButtons = findNodesByClass(
+      container as unknown as MockElement,
+      'score-view-options-choice'
+    );
+    expect(choiceButtons).toHaveLength(6);
+    expect(
+      choiceButtons.map((button) => getNodeProps(button)['aria-label'])
+    ).toEqual([
+      '세로 스크롤',
+      '페이지 넘김',
+      '한 쪽 보기',
+      '두 쪽 보기',
+      '한 쪽 전체',
+      '화면 폭',
+    ]);
+    expect(
+      choiceButtons.every((button) => getNodeProps(button).title === getNodeProps(button)['aria-label'])
+    ).toBe(true);
+
+    await act(async () => clickNode(findNodeByAriaLabel(choiceButtons, '페이지 넘김')));
+    expect(onChange).toHaveBeenLastCalledWith({ ...options, navMode: 'page' });
+    await act(async () => clickNode(findNodeByAriaLabel(choiceButtons, '두 쪽 보기')));
+    expect(onChange).toHaveBeenLastCalledWith({ ...options, spreadMode: 'double' });
+    await act(async () => clickNode(findNodeByAriaLabel(choiceButtons, '화면 폭')));
+    expect(onChange).toHaveBeenLastCalledWith({ ...options, fitMode: 'page-width' });
+
+    const syncToggle = findNodesByClass(
+      container as unknown as MockElement,
+      'score-view-options-toggle'
+    )[0];
+    if (!syncToggle) throw new Error('Audio sync toggle was not rendered');
+    expect(getNodeProps(syncToggle)['aria-label']).toBe('음원 따라가기');
+    expect(getNodeProps(syncToggle)['aria-checked']).toBe(true);
+    await act(async () => clickNode(syncToggle));
+    expect(onChange).toHaveBeenLastCalledWith({ ...options, syncWithAudio: false });
+
+    await act(async () => root.unmount());
   });
 
   it('keeps an invalid saved view preference untouched until the user changes an option', () => {
