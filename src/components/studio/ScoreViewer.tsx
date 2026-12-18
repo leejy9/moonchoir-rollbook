@@ -12,6 +12,8 @@ import {
 import { useOptionalAudioPlayer } from '../audio/audioPlayerContext';
 import { ScoreSuitePicker } from './ScoreSuitePicker';
 import { ScoreViewOptionsMenu } from './ScoreViewOptionsMenu';
+import { StudioTour, type StudioTourStep } from './StudioTour';
+import { SCORE_TOUR_STORAGE_KEY } from './studioTourStorage';
 import { useScorePdfViewer } from './useScorePdfViewer';
 import '../../styles/v3/score.css';
 
@@ -71,6 +73,10 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerDivRef = useRef<HTMLDivElement>(null);
+  const suiteTriggerRef = useRef<HTMLButtonElement>(null);
+  const zoomControlsRef = useRef<HTMLDivElement>(null);
+  const optionsButtonRef = useRef<HTMLButtonElement>(null);
+  const optionsMenuRef = useRef<HTMLDivElement>(null);
 
   const {
     loading,
@@ -172,6 +178,45 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   const nextIsPieceSwitch =
     pageBounds.nextTargetPage === null && Boolean(isSuiteMode && nextItem);
   const zoomPercent = Math.round(zoomRatio * 100);
+  const scoreTourSteps = useMemo<StudioTourStep[]>(
+    () => [
+      {
+        id: 'score-suite-picker',
+        title: '곡 목록',
+        description: '공연의 다른 곡으로 바로 이동해요.',
+        getTarget: () => suiteTriggerRef.current,
+        available: isSuiteMode,
+      },
+      {
+        id: 'score-zoom-controls',
+        title: '크기 조절',
+        description: '악보를 줄이거나 키워요.',
+        getTarget: () => zoomControlsRef.current,
+      },
+      {
+        id: 'score-view-options',
+        title: '보기 설정',
+        description: '눌러서 악보 보는 방법을 바꿔요.',
+        getTarget: () => optionsButtonRef.current,
+        onExit: (reason) => {
+          if (reason === 'next') setOptionsOpen(true);
+        },
+      },
+      {
+        id: 'score-view-options-menu',
+        title: '보기 설정 4가지',
+        description: [
+          '넘김: 세로로 스크롤하거나 페이지를 넘겨요.',
+          '쪽: 한 쪽 또는 두 쪽씩 봐요.',
+          '맞춤: 한 쪽 전체 또는 화면 폭에 맞춰요.',
+          ...(isSuiteMode ? ['음원 따라가기: 재생 중인 곡을 악보가 따라가요.'] : []),
+        ].join('\n'),
+        getTarget: () => optionsMenuRef.current,
+        onExit: () => setOptionsOpen(false),
+      },
+    ],
+    [isSuiteMode]
+  );
 
   return (
     <div className="score-viewer-overlay" role="dialog" aria-modal="true" aria-label="악보 보기">
@@ -189,6 +234,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
           {isSuiteMode && suite ? (
             <button
               type="button"
+              ref={suiteTriggerRef}
               className="score-viewer-suite-trigger"
               onClick={() => setPickerOpen(true)}
               aria-label={`모음곡 곡 선택 (${currentIndex + 1}/${suite.items.length})`}
@@ -214,26 +260,29 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
           )}
         </div>
         <div className="score-viewer-header-right">
+          <div ref={zoomControlsRef} className="score-viewer-zoom-controls">
+            <button
+              type="button"
+              className="score-viewer-zoom-btn"
+              onClick={handleZoomOut}
+              disabled={zoomRatio <= MIN_SCALE + 0.02}
+              aria-label="축소"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className="score-viewer-zoom-btn"
+              onClick={handleZoomIn}
+              disabled={zoomRatio >= MAX_SCALE - 0.02}
+              aria-label="확대"
+            >
+              +
+            </button>
+          </div>
           <button
             type="button"
-            className="score-viewer-zoom-btn"
-            onClick={handleZoomOut}
-            disabled={zoomRatio <= MIN_SCALE + 0.02}
-            aria-label="축소"
-          >
-            −
-          </button>
-          <button
-            type="button"
-            className="score-viewer-zoom-btn"
-            onClick={handleZoomIn}
-            disabled={zoomRatio >= MAX_SCALE - 0.02}
-            aria-label="확대"
-          >
-            +
-          </button>
-          <button
-            type="button"
+            ref={optionsButtonRef}
             className="score-viewer-zoom-btn score-viewer-options-btn"
             onClick={() => setOptionsOpen((open) => !open)}
             aria-label="보기 설정"
@@ -253,6 +302,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
           isSuiteMode={isSuiteMode}
           onChange={handleOptionsChange}
           onClose={closeOptions}
+          targetRef={optionsMenuRef}
         />
       )}
 
@@ -365,6 +415,11 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
 
       {/* Spacer when mini player is active */}
       {currentTrack && <div className="score-viewer-mini-spacer" />}
+      <StudioTour
+        steps={scoreTourSteps}
+        enabled={!pickerOpen}
+        storageKey={SCORE_TOUR_STORAGE_KEY}
+      />
     </div>
   );
 };

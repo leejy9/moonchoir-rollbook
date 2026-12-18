@@ -1,9 +1,10 @@
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { StudioTour, type StudioTourStep } from './StudioTour';
 import {
   STUDIO_TOUR_STORAGE_KEY,
+  SCORE_TOUR_STORAGE_KEY,
   hasCompletedStudioTour,
   markStudioTourCompleted,
   resetStudioTour,
@@ -257,6 +258,32 @@ describe('StudioTour (Plan 32 §3)', () => {
     });
   });
 
+  it('uses the supplied storage key without affecting the studio guide', async () => {
+    const container = new MockEl('DIV', mockDoc);
+    const root = createRoot(container as unknown as HTMLElement);
+
+    await act(async () => {
+      root.render(
+        <StudioTour
+          steps={makeSteps(true)}
+          enabled
+          storageKey={SCORE_TOUR_STORAGE_KEY}
+        />
+      );
+    });
+
+    await act(async () => {
+      findButtonByText(container, '건너뛰기')?.dispatchEvent({ type: 'click' });
+    });
+
+    expect(store.get(SCORE_TOUR_STORAGE_KEY)).toBe('1');
+    expect(store.has(STUDIO_TOUR_STORAGE_KEY)).toBe(false);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   it('saves "1" and closes on "건너뛰기" or Escape key', async () => {
     const container = new MockEl('DIV', mockDoc);
     const root = createRoot(container as unknown as HTMLElement);
@@ -279,12 +306,32 @@ describe('StudioTour (Plan 32 §3)', () => {
     });
   });
 
+  it('saves "1" and closes when Escape is pressed', async () => {
+    const container = new MockEl('DIV', mockDoc);
+    const root = createRoot(container as unknown as HTMLElement);
+
+    await act(async () => {
+      root.render(<StudioTour steps={makeSteps(true)} enabled />);
+    });
+
+    await act(async () => {
+      mockDoc.keydownListeners.forEach((listener) =>
+        listener({ key: 'Escape', preventDefault: () => {} })
+      );
+    });
+
+    expect(findByRole(container, 'dialog')).toBeNull();
+    expect(store.get(STUDIO_TOUR_STORAGE_KEY)).toBe('1');
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   it('skips steps whose target element is missing (e.g. 0 pieces)', async () => {
     const container = new MockEl('DIV', mockDoc);
     const root = createRoot(container as unknown as HTMLElement);
-    const steps = makeSteps(false).map((s) =>
-      s.id === 'piece-card' ? { ...s, available: false } : s
-    );
+    const steps = makeSteps(false);
 
     await act(async () => {
       root.render(<StudioTour steps={steps} enabled />);
@@ -295,7 +342,60 @@ describe('StudioTour (Plan 32 §3)', () => {
       findButtonByText(container, '다음')?.dispatchEvent({ type: 'click' });
     });
     expect(collectText(container)).toContain('전체 재생');
+    await act(async () => {
+      findButtonByText(container, '다음')?.dispatchEvent({ type: 'click' });
+      await Promise.resolve();
+    });
+    expect(collectText(container)).toContain('전체 재생');
     expect(findButtonByText(container, '완료')).not.toBeNull();
+    expect(collectText(container)).not.toContain('곡 카드');
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('runs step callbacks on entry, advance, and dismissal', async () => {
+    const container = new MockEl('DIV', mockDoc);
+    const root = createRoot(container as unknown as HTMLElement);
+    const exits: ('next' | 'dismiss')[] = [];
+    const onEnter = vi.fn();
+    const onExit = (reason: 'next' | 'dismiss') => exits.push(reason);
+    const steps = makeSteps(true).map((step, index) =>
+      index < 2 ? { ...step, onEnter, onExit } : step
+    );
+
+    await act(async () => {
+      root.render(<StudioTour steps={steps} enabled />);
+    });
+    expect(onEnter).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      findButtonByText(container, '다음')?.dispatchEvent({ type: 'click' });
+    });
+    expect(exits).toEqual(['next']);
+
+    await act(async () => {
+      findButtonByText(container, '건너뛰기')?.dispatchEvent({ type: 'click' });
+    });
+    expect(exits).toEqual(['next', 'dismiss']);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('renders each line of a multiline description', async () => {
+    const container = new MockEl('DIV', mockDoc);
+    const root = createRoot(container as unknown as HTMLElement);
+    const steps = makeSteps(true);
+    steps[0].description = '첫째 줄\n둘째 줄';
+
+    await act(async () => {
+      root.render(<StudioTour steps={steps} enabled />);
+    });
+
+    expect(collectText(container)).toContain('첫째 줄\n둘째 줄');
 
     await act(async () => {
       root.unmount();
@@ -304,11 +404,16 @@ describe('StudioTour (Plan 32 §3)', () => {
 
   it('resetStudioTour clears moonchoir_studio_tour_v1 so tour can replay', () => {
     markStudioTourCompleted();
+    markStudioTourCompleted(SCORE_TOUR_STORAGE_KEY);
     expect(hasCompletedStudioTour()).toBe(true);
     expect(store.get(STUDIO_TOUR_STORAGE_KEY)).toBe('1');
+    expect(hasCompletedStudioTour(SCORE_TOUR_STORAGE_KEY)).toBe(true);
 
     resetStudioTour();
+    resetStudioTour(SCORE_TOUR_STORAGE_KEY);
     expect(hasCompletedStudioTour()).toBe(false);
+    expect(hasCompletedStudioTour(SCORE_TOUR_STORAGE_KEY)).toBe(false);
     expect(store.has(STUDIO_TOUR_STORAGE_KEY)).toBe(false);
+    expect(store.has(SCORE_TOUR_STORAGE_KEY)).toBe(false);
   });
 });
