@@ -466,3 +466,108 @@
 .app-shell[data-theme='dark'] .schedule-date-badge.is-today {
   color: var(--bg-app);
 }
+
+/* ---- 일정 상세: 장소 상세 주소 & 찾아오는 길 (A-1) ---- */
+.schedule-location-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 24px;
+  min-width: 0;
+}
+
+.schedule-detail-address {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-sub);
+  word-break: keep-all;
+}
+
+.schedule-entrance-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.schedule-entrance-note-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-sub);
+  word-break: keep-all;
+}
+
+.schedule-entrance-note-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-main);
+  white-space: pre-line;
+  word-break: keep-all;
+}
+
+/* ---- 공유 CTA 버튼 & 상태 배지 (A-1) ---- */
+.action-buttons-stack .btn-qr-scan-primary,
+.action-buttons-stack .btn-rsvp-primary {
+  min-height: 44px;
+  word-break: keep-all;
+}
+
+.action-buttons-stack .btn-cta-offline {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+}
+
+.my-status-banner {
+  min-height: 44px;
+  word-break: keep-all;
+}
+
+.my-status-banner.checked-in {
+  background: var(--status-success-light);
+  color: var(--status-success);
+  border: 1px solid var(--border-subtle);
+}
+
+.my-status-banner.late {
+  background: var(--status-warning-light);
+  color: var(--status-warning);
+  border: 1px solid var(--border-subtle);
+}
+
+.my-status-banner.absent {
+  background: var(--status-danger-light);
+  color: var(--status-danger);
+  border: 1px solid var(--border-subtle);
+}
+
+.my-status-banner.muted {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.status-indicator-dot.checked {
+  background: var(--status-success);
+}
+
+.status-indicator-dot.late {
+  background: var(--status-warning);
+}
+
+.status-indicator-dot.absent {
+  background: var(--status-danger);
+}
+
+.status-indicator-dot.muted {
+  background: var(--text-muted);
+}

@@ -683,19 +683,14 @@ function MainApp() {
           date={route.overlay.date}
           scheduleId={route.overlay.scheduleId}
           schedules={activeSchedules}
-          member={
-            sheetsService.getMembers().find((m) => m.id === profile.memberId) || {
-              id: profile.memberId,
-              name: profile.name,
-              part: profile.part,
-              phoneLast4: profile.phoneLast4,
-              role: 'MEMBER',
-              status: 'ACTIVE',
-              createdAt: '2026-01-01T00:00:00Z',
-              joinedAt: '2020-01-01',
-            }
-          }
+          member={activityModel.currentMember}
           onClose={() => navigate({ type: 'CLOSE' })}
+          onOpenQRScanner={(scheduleId) =>
+            navigate({ type: 'REPLACE_OVERLAY', overlay: { kind: 'qr', scheduleId } })
+          }
+          onOpenRSVP={(sch) =>
+            navigate({ type: 'REPLACE_OVERLAY', overlay: { kind: 'rsvp', scheduleId: sch.id } })
+          }
         />
       )}
 

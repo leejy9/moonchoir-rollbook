@@ -13,7 +13,7 @@
 
 ---
 
-## 현재 상태 (2026-12-15 기준)
+## 현재 상태 (2026-12-18 기준)
 
 **구성**: Vite + React 19 + TypeScript PWA, 백엔드는 **Supabase(PostgreSQL) 단일**(Google Apps Script는 제거됨), 배포는 GitHub Pages(`gh-pages` 브랜치), 앱 코드는 `main`.
 
@@ -48,6 +48,24 @@
 **작업 방식**: 사용자(결정·실기기 테스트·승인) / Claude 리뷰어(명세·검토·PR 머지·운영 DB 적용·빌드 배포) / 개발 에이전트(구현 PR, 운영 DB·머지·배포 금지). 운영 DB에는 `supabase/migrations/*.sql` 원본만 적용한다.
 
 **배포 메모**: 깨끗한 `origin/main`에서 `npm ci` → `npm run build` → `dist`를 `gh-pages`에 커밋·푸시 → 사이트가 새 번들 파일명을 내려주는지 확인. DB 적용 후에는 저장된 SQL의 MD5를 파일과 대조하고 `anon` 권한·데이터 건수를 확인한다.
+
+---
+
+## 2026-12-18 — 일정 상세 출석·투표 버튼 및 장소 안내 (티켓 A-1)
+
+**사용자에게 보이는 변경**
+- 단원이 달력이나 다가오는 일정에서 **일정 상세 시트(`ScheduleDetailSheet`)** 를 열었을 때도 공지사항 바로 아래(공지 없으면 시간·장소 바로 아래)에서 홈 카드와 동일한 **출석 체크(QR/PIN) 또는 참석 투표 버튼 / 상태 배지**를 바로 확인·조작할 수 있게 했다.
+- 상세 시트의 CTA 버튼 클릭 시 `REPLACE_OVERLAY`로 QR/투표 모달로 즉시 전환하고, 닫기 시 직전 화면으로 1회 복귀한다.
+- 장소 프리셋에 등록된 **상세 주소(`detailAddress`)** 와 **찾아오는 길(`entranceNote`)** 을 일정 상세 시트의 장소명 아래에 표시한다(일정 자체 값 우선, 공백이면 일치 프리셋 fallback, 미등록 장소는 `isDefault` 프리셋으로 오매칭하지 않음).
+
+**내부/버그 수정**
+- 공유 컴포넌트 `src/components/home/ScheduleActionCta.tsx`로 홈 카드(`HomeActiveScheduleCard`)와 일정 상세(`ScheduleDetailBody`)의 CTA·상태 배지 마크업을 단일화하고, `src/styles/v3/home.css`에 `checked-in`·`late`·`absent`·`muted` 배지 및 장소 안내 스타일을 토큰으로 완성했다.
+- `src/utils/kakaoMaps.ts`에 `findMatchingLocationPreset` 단일 매칭 헬퍼와 `resolveScheduleLocationNotes`를 추가했다.
+- `src/App.tsx`가 `ScheduleDetailSheet`에 `activityModel.currentMember`를 전달하도록 교정해 구 ID 바인딩 병합 회원의 `isRequired`·CTA 오판정을 방지했다.
+- `src/utils/route.ts` `parseRoute`가 `studio`·`profile` 탭에서도 `qr`·`rsvp` 쿼리를 대칭 파싱하도록 보강했다.
+
+**서버(DB)**: 변경 없음.
+**명세**: `docs/plans/27_home_detail_cta_and_location_guide.md` (티켓 A-1).
 
 ---
 

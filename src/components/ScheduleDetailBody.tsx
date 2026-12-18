@@ -1,24 +1,55 @@
 import React, { useEffect, useState } from 'react';
+import '../styles/v3/home.css';
 import type { Member, Schedule } from '../types/rollbook';
 import { isMemberRequiredForSchedule, resolveMergedMemberIds } from '../utils/attendanceStats';
-import { buildKakaoMapLink, findScheduleAddress } from '../utils/kakaoMaps';
+import {
+  buildKakaoMapLink,
+  findScheduleAddress,
+  resolveScheduleLocationNotes,
+} from '../utils/kakaoMaps';
+import { findMyVote } from '../utils/myVote';
 import { buildRsvpTally } from '../utils/rsvpTally';
+import { deriveTodayCta } from '../utils/todayCta';
 import { sheetsService } from '../services/sheets';
 import { IconClock, IconLocation } from './Icons';
 import { HomeRsvpTallySection } from './home/HomeRsvpTallySection';
+import { ScheduleActionCta } from './home/ScheduleActionCta';
 import { ScheduleComments } from './home/ScheduleComments';
 
 export interface ScheduleDetailBodyProps {
   schedule: Schedule;
   member: Member;
+  onOpenQRScanner?: (scheduleId: string) => void;
+  onOpenRSVP?: (schedule: Schedule) => void;
 }
 
-export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({ schedule, member }) => {
+export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({
+  schedule,
+  member,
+  onOpenQRScanner,
+  onOpenRSVP,
+}) => {
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const [currentNow, setCurrentNow] = useState(() => new Date());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+      ? navigator.onLine
+      : true
+  );
   useEffect(() => {
     const timer = setInterval(() => setCurrentNow(new Date()), 10000);
     return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
   const allMembers = sheetsService.getMembers(true, true);
@@ -30,12 +61,14 @@ export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({ schedule
     memberAliasIds,
     allMembers
   );
+  const locationPresets = sheetsService.getLocationPresets();
   const kakaoMapLink = buildKakaoMapLink({
-    address: findScheduleAddress(schedule, sheetsService.getLocationPresets()),
+    address: findScheduleAddress(schedule, locationPresets),
     name: schedule.locationName,
     lat: schedule.targetLat,
     lon: schedule.targetLon,
   });
+  const locationNotes = resolveScheduleLocationNotes(schedule, locationPresets);
 
   // Calculate RSVP and attendance tally
   const targetMembers = allMembers.filter(
@@ -51,6 +84,18 @@ export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({ schedule
   );
   const votes = sheetsService.getRSVPVotes(schedule.id);
   const reconciled = sheetsService.reconcileAttendance(schedule.id, currentNow);
+  const myVote = findMyVote(votes, memberAliasIds);
+  const myReconciled =
+    reconciled.find((r) => r.memberId === member.id) ??
+    reconciled.find((r) => memberAliasIds.has(r.memberId));
+  const cta = deriveTodayCta({
+    schedule,
+    now: currentNow,
+    isRequired,
+    myVote,
+    myReconciled,
+    isOnline,
+  });
   const attendedMemberIds = new Set(
     reconciled
       .filter((r) => r.finalStatus === '출석' || r.finalStatus === '지각' || r.finalStatus === '수동인정')
@@ -124,6 +169,19 @@ export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({ schedule
             )}
           </span>
         </div>
+        {(locationNotes.detailAddress || locationNotes.entranceNote) && (
+          <div className="schedule-location-details">
+            {locationNotes.detailAddress && (
+              <p className="schedule-detail-address">{locationNotes.detailAddress}</p>
+            )}
+            {locationNotes.entranceNote && (
+              <div className="schedule-entrance-note">
+                <span className="schedule-entrance-note-label">찾아오는 길</span>
+                <p className="schedule-entrance-note-body">{locationNotes.entranceNote}</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Full Description */}
@@ -132,6 +190,14 @@ export const ScheduleDetailBody: React.FC<ScheduleDetailBodyProps> = ({ schedule
           {schedule.description}
         </p>
       )}
+
+      {/* Attendance / RSVP CTA */}
+      <ScheduleActionCta
+        schedule={schedule}
+        cta={cta}
+        onOpenQRScanner={onOpenQRScanner}
+        onOpenRSVP={onOpenRSVP}
+      />
 
       {/* RSVP Tally and Comments Section */}
       <HomeRsvpTallySection

@@ -9,7 +9,8 @@ import {
   lastCommentText,
 } from '../../utils/homeCardText';
 import { buildKakaoMapLink, findScheduleAddress } from '../../utils/kakaoMaps';
-import { IconChat, IconChevronRight, IconClock, IconLocation, IconQrScan, IconVote } from '../Icons';
+import { IconChat, IconChevronRight, IconClock, IconLocation } from '../Icons';
+import { ScheduleActionCta } from './ScheduleActionCta';
 
 export interface HomeCardComments {
   count: number;
@@ -137,73 +138,12 @@ export const HomeActiveScheduleCard: React.FC<HomeActiveScheduleCardProps> = ({
         </div>
       )}
 
-      <div className="action-buttons-stack">
-        {cta.isButton ? (
-          cta.kind === 'CHECKIN_OPEN' ? (
-            <button
-              type="button"
-              className="btn-qr-scan-primary"
-              style={{ minHeight: '44px' }}
-              onClick={() => onOpenQRScanner(schedule.id)}
-            >
-              <IconQrScan size={20} className="btn-icon" />
-              <div className="btn-text-block">
-                <span className="btn-main-label">{cta.label}</span>
-              </div>
-            </button>
-          ) : cta.kind === 'RSVP_NEW' || cta.kind === 'RSVP_EDIT' ? (
-            <button
-              type="button"
-              className="btn-rsvp-primary"
-              style={{ minHeight: '44px' }}
-              onClick={() => onOpenRSVP(schedule)}
-            >
-              <IconVote size={20} className="btn-icon" />
-              <div className="btn-text-block">
-                <span className="btn-main-label">{cta.label}</span>
-              </div>
-            </button>
-          ) : (
-            /* OFFLINE */
-            <button
-              type="button"
-              className="btn-qr-scan-primary"
-              style={{
-                minHeight: '44px',
-                opacity: 0.6,
-                cursor: 'not-allowed',
-                background: 'var(--bg-subtle)',
-                color: 'var(--text-muted)',
-              }}
-              disabled
-            >
-              <span className="btn-main-label">{cta.label}</span>
-            </button>
-          )
-        ) : (
-          <div
-            className={`my-status-banner ${
-              cta.kind === 'ATTENDED' || cta.kind === 'LATE' || cta.kind === 'MANUAL_OK'
-                ? 'checked-in'
-                : 'absent'
-            }`}
-            style={{ minHeight: '44px' }}
-          >
-            <span
-              className={`status-indicator-dot ${
-                cta.kind === 'ATTENDED' || cta.kind === 'MANUAL_OK'
-                  ? 'checked'
-                  : cta.kind === 'LATE'
-                  ? 'late'
-                  : 'absent'
-              }`}
-            />
-            <div>
-              <strong>{cta.label}</strong>
-            </div>
-          </div>
-        )}
-      </div>
+      <ScheduleActionCta
+        schedule={schedule}
+        cta={cta}
+        onOpenQRScanner={onOpenQRScanner}
+        onOpenRSVP={onOpenRSVP}
+      />
 
       <button
         type="button"

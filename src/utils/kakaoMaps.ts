@@ -135,6 +135,17 @@ export function buildKakaoMapLink(input: BuildKakaoMapLinkInput): string | null 
 }
 
 
+function findMatchingLocationPreset<T extends { id: string; name: string }>(
+  schedule: { locationId?: string; locationName?: string },
+  presets: ReadonlyArray<T>
+): T | undefined {
+  const name = schedule.locationName?.trim();
+  return (
+    (schedule.locationId ? presets.find((p) => p.id === schedule.locationId) : undefined) ||
+    (name ? presets.find((p) => p.name.trim() === name) : undefined)
+  );
+}
+
 /**
  * 일정에 연결된 장소 프리셋의 도로명 주소를 찾는다. 장소 id가 같거나 이름이 정확히 같은 프리셋만 쓰고,
  * 맞는 프리셋이 없으면 엉뚱한 기본 장소의 주소를 쓰지 않도록 undefined를 돌려준다.
@@ -143,9 +154,32 @@ export function findScheduleAddress(
   schedule: { locationId?: string; locationName?: string },
   presets: ReadonlyArray<{ id: string; name: string; address?: string }>
 ): string | undefined {
-  const name = schedule.locationName?.trim();
-  const matched =
-    (schedule.locationId ? presets.find((p) => p.id === schedule.locationId) : undefined) ||
-    (name ? presets.find((p) => p.name.trim() === name) : undefined);
+  const matched = findMatchingLocationPreset(schedule, presets);
   return matched?.address?.trim() || undefined;
+}
+
+/**
+ * 일정의 상세 주소(detailAddress)와 찾아오는 길(entranceNote)을 해석한다.
+ * 일정 자체에 비어 있지 않은 값이 있으면 우선하고, 없거나 공백뿐이면 일치하는 프리셋에서 보완한다.
+ * 일치하는 프리셋이 없을 때 isDefault 프리셋으로 대체하지 않는다.
+ */
+export function resolveScheduleLocationNotes(
+  schedule: {
+    locationId?: string;
+    locationName?: string;
+    detailAddress?: string;
+    entranceNote?: string;
+  },
+  presets: ReadonlyArray<{
+    id: string;
+    name: string;
+    detailAddress?: string;
+    entranceNote?: string;
+  }>
+): { detailAddress?: string; entranceNote?: string } {
+  const matched = findMatchingLocationPreset(schedule, presets);
+  return {
+    detailAddress: schedule.detailAddress?.trim() || matched?.detailAddress?.trim() || undefined,
+    entranceNote: schedule.entranceNote?.trim() || matched?.entranceNote?.trim() || undefined,
+  };
 }
