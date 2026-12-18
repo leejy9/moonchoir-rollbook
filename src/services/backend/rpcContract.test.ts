@@ -149,6 +149,24 @@ const contracts = [
     clientKeys: ['id'],
     legacyKeys: [],
   },
+  {
+    rpc: 'fn_save_program_card__impl',
+    clientKeys: [
+      'id',
+      'title',
+      'category',
+      'description',
+      'defaultLocationId',
+      'defaultStartTime',
+      'defaultEndTime',
+      'targetAudienceType',
+      'targetParts',
+      'targetMemberIds',
+      'isArchived',
+      'performanceId',
+    ],
+    legacyKeys: [],
+  },
 ] as const;
 
 describe('Supabase RPC payload contracts', () => {

@@ -113,6 +113,7 @@ export interface ProgramCard {
   targetMemberIds?: string[]; // 지정 단원 한정 일정 시 대상 단원 ID 목록
   isArchived?: boolean;
   createdAt: string; // ISO 8601
+  performanceId?: string; // 연결된 공연 ID (performances.id, 선택적)
 }
 
 

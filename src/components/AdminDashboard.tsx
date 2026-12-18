@@ -403,6 +403,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <AdminPracticeTab
           config={config}
           programCards={programCards}
+          schedules={schedules}
           onDataChanged={onDataChanged}
         />
       )}

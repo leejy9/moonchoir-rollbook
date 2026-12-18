@@ -35,6 +35,9 @@
 | `member_signup_requests` | 가입 신청 테이블·함수(Plan 26d) |
 | `member_signup_status` | 가입 신청자 상태 조회 |
 
+**저장소에 추가된 미적용 마이그레이션** (리뷰어 운영 DB 적용 대기)
+- `20261218010000_program_card_performance_link.sql`: `program_cards.performance_id` 선택적 FK 추가, `fn_save_program_card__impl`·`fn_get_initial_snapshot` 갱신 (Plan 29 티켓 C-1)
+
 **열린 이슈 / 확인 필요**
 - 폰 실기기 확인 필요: 모바일 키보드가 올라올 때 하단 버튼이 가려지지 않는지, 재생·풀스크린 중 당겨서 새로고침이 막히는지.
 - 새 단원에게 뜬 칭찬스티커 알림: 계정 전환 시 이전 단원 활동이 섞이던 버그를 고쳤으나 이 원인이 맞는지는 확정되지 않았다.
@@ -86,6 +89,52 @@
 
 - 전체 곡·공연 미정 범위에 2열 표지형 갤러리 기본 적용, 공연 범위에는 순서 번호가 있는 리스트 기본 적용. 갤러리/리스트 선택은 범위별 기기 선호값으로 저장한다.
 - 리스트와 갤러리의 음원·영상·악보·신규 음원·작곡/편곡 표기를 `computePieceMeta` 한 곳에서 계산한다.
+
+## 2026-12-18 — 관리자 공연/폴더 카드 뷰(그레이존)·곡 빠른 필터·드래그 순서 변경 (Plan 29 티켓 C-3)
+
+- **공연·폴더 카드 뷰 및 그레이존 (`AdminDashboard.tsx`, `AdminPracticeTab.tsx`, `PerformanceSection.tsx`, `src/utils/adminPracticeGroups.ts`)**:
+  - `AdminDashboard` → `AdminPracticeTab` → `PerformanceSection`에 `schedules`·`programCards` 전달 연결.
+  - `performances`를 **예정된 공연(D-Day/D-N, 모바일 1열·720px 이상 2열 카드 그리드) / 상시 폴더(날짜 미정, 폴더 아이콘) / 지난 공연(`<details>` 기본 접힘 그레이존)** 3구간으로 개편하고, 각 카드에 `곡 N개 · 악보 A/N · 음원 B/N · 연결 일정 K건` 준비 현황 표시(V3-16 지난 공연 흐림 금지 규칙의 의도적 변경 반영).
+  - D-day 계산은 `Date.UTC` 순수 달력 일수 차이(`computeCalendarDDay`)로 고정.
+- **곡 목록 빠른 필터 & 맥락 표시 (`PieceListSection.tsx`)**:
+  - 빠른 필터 칩 4종(`전체` / `악보 없음` / `음원 없음` / `공연 미배정`, `aria-pressed`, 최소 높이 44px) 추가. 참고영상만 있는 곡은 `음원 없음`에 포함, 보관 공연 연결 곡은 `공연 미배정` 제외 불변식 유지.
+  - 각 곡 행에 소속 공연 배지(최대 2개 + `+N`) 및 악보·음원 상태 칩 표시.
+- **공연 곡 순서 Pointer Events 드래그 앤 드롭 (`PerformancePieceOrderView.tsx`, `src/styles/v3/adminPractice.css`)**:
+  - 외부 라이브러리 없이 브라우저 표준 Pointer Events 드래그 핸들(`44×44px`, `touch-action: none`, `data-index` 매핑, 라벤더 구분선) 추가. 보관 공연·1곡 이하 비활성화, `Escape`/`pointercancel` 안전 취소, 기존 `↑`/`↓` 버튼 유지.
+  - 순서 저장(`setPerformancePieces`) 실패 시 낙관적 상태(`localOverride`) 자동 롤백 및 오류 알림 표시.
+
+## 2026-12-18 — 공연 카드↔연습 카드 연동 및 시간·장소 분리 (Plan 29 티켓 C-2)
+
+- **카드 등록/수정 폼 (`AdminProgramCardForm.tsx`)**:
+  - "연결된 공연 (선택)" 드롭다운 추가(`연결 안 함 (일반 일정)` / 활성 공연 목록 / `+ 새 공연 만들기 (연습실 공연 탭에 자동 등록)`).
+  - `+ 새 공연 만들기` 후 `onCreatePerformance`가 성공하고 `onSave`가 실패하는 부분 실패 시 생성된 `performanceId`를 폼 상태에 유지해 재시도 시 공연 중복 생성을 방지.
+  - 구분이 `performanceCategories`에 포함되면 `공연 시간` / `공연장`, 아니면 `기본 연습 시간` / `기본 연습 장소`로 라벨 분리.
+- **일정 등록/수정 폼 (`AdminScheduleForm.tsx`)**:
+  - `performanceCategories` / `defaultPracticeStartTime` prop 및 `userEditedTimeRef` / `userEditedLocationRef` 추가.
+  - 연습 일정 상태에서 공연 카드를 선택하면 공연 시간·공연장으로 연습 시간·장소를 덮어쓰지 않고 연결만 적용 + 안내 문구 표시.
+  - 공연 카드 연결 상태에서 구분을 공연 → 연습 카테고리로 변경 시 사용자 직접 수정이 없었다면 연습 기본 시간·기본 연습실로 복구.
+  - 사용자가 직접 수정한 시간·장소는 카드 선택 시에도 보존.
+- **일정 탭 (`AdminSchedulesTab.tsx`)**:
+  - 마운트·카드 폼 진입 시 `sheetsService.refreshPracticeCatalog()`로 `performances`를 로드하고 `onCreatePerformance`(`savePerformance` + `refreshPracticeCatalog`)와 `config.performanceCategories` / `config.startTime`을 두 폼에 전달.
+- **명세**: `docs/plans/29_admin_performance_integration_and_dnd_guide.md` (티켓 C-2).
+
+---
+
+## 2026-12-18 — 연습 카드↔공연 연결 기반 (Plan 29 티켓 C-1)
+
+- **DB 마이그레이션(파일 작성, 운영 DB 미적용)**: `supabase/migrations/20261218010000_program_card_performance_link.sql`
+  - `program_cards.performance_id` (`references performances(id) on delete set null`) 열 및 `idx_program_cards_performance_id` 인덱스 추가.
+  - `fn_save_program_card__impl(jsonb)`에 선택적 `performanceId`/`performance_id` 처리(존재 검증·보관 공연 허용·키 생략 시 기존 연결 보존·`''` 시 `NULL` 해제) 및 `targetParts`/`targetMemberIds` `jsonb_typeof` 방어 적용, `anon`/`authenticated` 실행 권한 회수.
+  - `fn_get_initial_snapshot()`의 `programCards` JSON에 `performanceId` 추가.
+  - 검증 스크립트 `supabase/tests/v3_program_card_performance_check.sql` 추가.
+- **클라이언트 타입·파서·캐시 동기화**:
+  - `ProgramCard.performanceId?: string` 추가, `parseRemoteProgramCards` 및 `mapSnakeToCamelProgramCard`에서 `performanceId` 파싱.
+  - `sheetsService.deletePerformance` 성공 시 로컬 `programCards` 캐시 및 스토리지에서 삭제된 공연의 `performanceId`를 `undefined`로 정리.
+  - `useScheduleAdmin.handleDuplicateSelectedSeries` 시즌 복제 시 새 카드의 `performanceId`를 `undefined`로 초기화.
+  - `rpcContract.test.ts`에 `fn_save_program_card__impl` 계약 검증 추가.
+- **명세**: `docs/plans/29_admin_performance_integration_and_dnd_guide.md` (티켓 C-1).
+
+---
 
 ## 2026-12-15 — 비밀번호 로그인·가입 승인 완성, 연습실 개선
 

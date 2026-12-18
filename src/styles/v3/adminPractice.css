@@ -362,3 +362,341 @@
 }
 .admin-field-error { color: var(--status-danger); font-size: 12px; margin-top: 4px; }
 .admin-section-divider { border: none; border-top: 1px solid var(--border-subtle); margin: 20px 0; }
+
+/* Plan 29 C-3: Performance Card Grid, Folders & Past Grayzone */
+.performance-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 8px;
+}
+
+.performance-archive-toggle {
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.performance-add-btn {
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: var(--brand-primary);
+  color: var(--text-white);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.performance-empty-state {
+  text-align: center;
+  padding: 36px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.performance-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.performance-group-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.performance-group-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.performance-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 720px) {
+  .performance-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.performance-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  min-height: 44px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  color: var(--text-main);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.performance-card:hover {
+  background: var(--bg-hover);
+}
+
+.performance-card.is-folder {
+  border-style: dashed;
+  border-color: var(--border-default);
+}
+
+.performance-card.is-past {
+  background: var(--bg-subtle);
+  opacity: 0.78;
+  box-shadow: none;
+}
+
+.performance-card.is-archived {
+  background: var(--bg-subtle);
+  opacity: 0.65;
+  box-shadow: none;
+}
+
+.performance-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.performance-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.performance-folder-icon {
+  color: var(--brand-lavender);
+  flex-shrink: 0;
+}
+
+.performance-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.performance-dday-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--brand-lavender-tint);
+  color: var(--brand-lavender-text);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.performance-dday-badge.is-today {
+  background: var(--brand-apricot-tint);
+  color: var(--brand-apricot-text);
+}
+
+.performance-archived-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.performance-card-meta {
+  font-size: 13px;
+  color: var(--text-sub);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.performance-card-stats {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.performance-past-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  padding: 4px 12px 12px;
+}
+
+.performance-past-summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.performance-card-grid.is-past {
+  margin-top: 8px;
+}
+
+/* Plan 29 C-3: Piece Quick Filter Chips & Status Badges */
+.piece-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.piece-quick-chip {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-sub);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.piece-quick-chip.active {
+  background: var(--brand-lavender-tint);
+  color: var(--brand-lavender-text);
+  border-color: var(--brand-lavender);
+  font-weight: 700;
+}
+
+.piece-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.piece-perf-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 160px;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--brand-primary-light);
+  color: var(--brand-primary);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.piece-perf-badge.is-more {
+  max-width: none;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.piece-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.piece-status-chip.has-asset {
+  background: var(--status-success-light);
+  color: var(--status-success);
+}
+
+.piece-status-chip.missing {
+  background: var(--status-warning-light);
+  color: var(--status-warning);
+}
+
+.piece-status-chip.neutral {
+  background: var(--bg-subtle);
+  color: var(--text-sub);
+}
+
+/* Plan 29 C-3: Pointer Events Drag & Drop Order Handle */
+.order-drag-handle {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+.order-drag-handle:active:not(:disabled) {
+  cursor: grabbing;
+  color: var(--brand-lavender-text);
+  background: var(--brand-lavender-tint);
+}
+
+.order-drag-handle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.program-order-row.is-dragging {
+  opacity: 0.55;
+  border-color: var(--brand-lavender);
+  background: var(--brand-lavender-tint);
+}
+
+.program-order-row.is-drop-before {
+  box-shadow: 0 -3px 0 0 var(--brand-lavender);
+}
+
+.program-order-row.is-drop-after {
+  box-shadow: 0 3px 0 0 var(--brand-lavender);
+}
+
+.order-save-error {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--status-danger-light);
+  color: var(--status-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
