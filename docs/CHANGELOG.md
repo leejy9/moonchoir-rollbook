@@ -54,6 +54,19 @@
 
 ---
 
+## 2026-12-18 — 관리자 공연/폴더 카드 뷰(그레이존)·곡 빠른 필터·드래그 순서 변경 (Plan 29 티켓 C-3)
+
+- **공연·폴더 카드 뷰 및 그레이존 (`AdminDashboard.tsx`, `AdminPracticeTab.tsx`, `PerformanceSection.tsx`, `src/utils/adminPracticeGroups.ts`)**:
+  - `AdminDashboard` → `AdminPracticeTab` → `PerformanceSection`에 `schedules`·`programCards` 전달 연결.
+  - `performances`를 **예정된 공연(D-Day/D-N, 모바일 1열·720px 이상 2열 카드 그리드) / 상시 폴더(날짜 미정, 폴더 아이콘) / 지난 공연(`<details>` 기본 접힘 그레이존)** 3구간으로 개편하고, 각 카드에 `곡 N개 · 악보 A/N · 음원 B/N · 연결 일정 K건` 준비 현황 표시(V3-16 지난 공연 흐림 금지 규칙의 의도적 변경 반영).
+  - D-day 계산은 `Date.UTC` 순수 달력 일수 차이(`computeCalendarDDay`)로 고정.
+- **곡 목록 빠른 필터 & 맥락 표시 (`PieceListSection.tsx`)**:
+  - 빠른 필터 칩 4종(`전체` / `악보 없음` / `음원 없음` / `공연 미배정`, `aria-pressed`, 최소 높이 44px) 추가. 참고영상만 있는 곡은 `음원 없음`에 포함, 보관 공연 연결 곡은 `공연 미배정` 제외 불변식 유지.
+  - 각 곡 행에 소속 공연 배지(최대 2개 + `+N`) 및 악보·음원 상태 칩 표시.
+- **공연 곡 순서 Pointer Events 드래그 앤 드롭 (`PerformancePieceOrderView.tsx`, `src/styles/v3/adminPractice.css`)**:
+  - 외부 라이브러리 없이 브라우저 표준 Pointer Events 드래그 핸들(`44×44px`, `touch-action: none`, `data-index` 매핑, 라벤더 구분선) 추가. 보관 공연·1곡 이하 비활성화, `Escape`/`pointercancel` 안전 취소, 기존 `↑`/`↓` 버튼 유지.
+  - 순서 저장(`setPerformancePieces`) 실패 시 낙관적 상태(`localOverride`) 자동 롤백 및 오류 알림 표시.
+
 ## 2026-12-18 — 공연 카드↔연습 카드 연동 및 시간·장소 분리 (Plan 29 티켓 C-2)
 
 - **카드 등록/수정 폼 (`AdminProgramCardForm.tsx`)**:
