@@ -16,88 +16,95 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  padding: 4px 0 12px;
 }
 
 .studio-title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
   color: var(--text-main);
   margin: 0;
   letter-spacing: -0.02em;
 }
 
 .studio-drive-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-full);
-  color: var(--text-sub);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: var(--shadow-card);
+  color: var(--text-main);
   text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  transition: background-color 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
   flex-shrink: 0;
   box-sizing: border-box;
 }
 
 .studio-drive-link:hover {
   background: var(--bg-hover);
-  border-color: var(--border-focus);
-  color: var(--text-main);
 }
 
 .studio-drive-link:active {
-  transform: scale(0.98);
+  transform: scale(0.96);
+}
+
+.studio-drive-link:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
 }
 
 .studio-drive-icon {
+  display: block;
   flex-shrink: 0;
 }
 
-.studio-drive-arrow {
-  color: var(--text-muted);
-  flex-shrink: 0;
-  transition: color 0.15s ease-out;
+/* First Toolbar Row: Search + View Mode Toggle */
+.studio-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
-.studio-drive-link:hover .studio-drive-arrow {
-  color: var(--text-main);
-}
-
-/* Search Bar */
 .studio-search-wrap {
   position: relative;
-  margin-bottom: 12px;
+  flex: 1;
+  min-width: 0;
 }
 
 .studio-search-input {
   width: 100%;
   box-sizing: border-box;
+  height: 44px;
   min-height: 44px;
-  padding: 8px 44px 8px 40px;
-  font-size: 15px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
+  padding: 0 38px 0 40px;
+  font-size: 14px;
+  border-radius: var(--radius-xl);
+  border: 0;
   background: var(--bg-card);
+  box-shadow: var(--shadow-card);
   color: var(--text-main);
   outline: none;
-  transition: border-color 0.15s ease-out;
+  transition: box-shadow 0.15s ease-out;
+}
+
+.studio-search-input::placeholder {
+  color: var(--text-muted);
 }
 
 .studio-search-input:focus {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 2px var(--brand-primary-light);
+  box-shadow: inset 0 0 0 1.5px var(--brand-lavender), var(--shadow-card);
 }
 
 .studio-search-icon {
   position: absolute;
-  left: 12px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-muted);
@@ -108,7 +115,7 @@
 
 .studio-search-clear {
   position: absolute;
-  right: 4px;
+  right: 2px;
   top: 50%;
   transform: translateY(-50%);
   min-width: 44px;
@@ -123,42 +130,42 @@
   justify-content: center;
 }
 
-.studio-view-mode-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
 .studio-view-mode-toggle {
   display: inline-flex;
-  gap: 4px;
-  padding: 4px;
+  padding: 2px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-full);
-  background: var(--bg-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  flex-shrink: 0;
 }
 
 .studio-view-mode-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 44px;
-  height: 44px;
+  height: 40px;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 40px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 20px;
   background: transparent;
-  color: var(--text-sub);
+  color: var(--text-muted);
   cursor: pointer;
   transition: background-color 0.15s ease-out, color 0.15s ease-out;
 }
 
+.studio-view-mode-button::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
 .studio-view-mode-button[aria-pressed="true"] {
-  background: var(--bg-card);
+  background: var(--brand-lavender-tint);
   color: var(--brand-lavender-text);
-  box-shadow: var(--shadow-sm);
 }
 
 .studio-view-mode-button:focus-visible {
@@ -166,50 +173,116 @@
   outline-offset: 2px;
 }
 
-/* Scope Dropdown, Score Suite & Play All (V25, §3-1, Plan 24) */
+/* Second Toolbar Row: Scope Chips + Fixed Play All */
 .studio-scope-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+  position: relative;
 }
 
-.studio-scope-row .studio-scope-container {
-  margin-bottom: 0;
-  flex: 1 1 150px;
+.studio-scope-chips-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.studio-scope-chips-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  background: linear-gradient(to right, transparent, var(--bg-app));
+  pointer-events: none;
+}
+
+.studio-scope-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 52px 2px 0;
+}
+
+.studio-scope-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-scope-chip {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  max-width: 120px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  color: var(--text-sub);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+
+.studio-scope-chip::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+.studio-scope-chip.is-selected {
+  background: var(--brand-lavender-tint);
+  color: var(--brand-lavender-text);
+  box-shadow: inset 0 0 0 1px var(--brand-lavender);
+}
+
+.studio-scope-chip:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.studio-scope-chip-label,
+.studio-scope-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   min-width: 0;
 }
 
-.studio-scope-actions {
+.studio-scope-menu-inline {
+  flex: none;
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+}
+
+.studio-scope-more-chip .studio-scope-chevron {
   flex-shrink: 0;
 }
 
-.studio-score-suite-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--brand-lavender);
-  border-radius: var(--radius-full);
-  background: var(--brand-lavender-tint);
-  color: var(--brand-lavender-text);
-  font-size: 13px;
+.studio-scope-more-chip[aria-expanded="true"] .studio-scope-chevron {
+  transform: rotate(180deg);
+}
+
+.studio-scope-section-label {
+  padding: 8px 16px 4px;
+  font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: opacity 0.15s ease-out;
+  color: var(--text-muted);
 }
 
-.studio-score-suite-btn:hover {
-  opacity: 0.9;
+.studio-play-all-wrap {
+  position: relative;
+  flex-shrink: 0;
 }
 
 .studio-scope-container {
@@ -242,29 +315,90 @@
 }
 
 .studio-play-all-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
   height: 44px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 16px;
-  border: none;
-  border-radius: var(--radius-full);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: var(--brand-primary);
-  color: var(--text-white);
-  font-size: 15px;
-  font-weight: 600;
+  color: var(--bg-app);
   cursor: pointer;
   flex-shrink: 0;
   transition: opacity 0.15s ease-out, transform 0.15s ease-out;
 }
 
+html[data-theme='dark'] .studio-play-all-btn,
+.app-shell[data-theme='dark'] .studio-play-all-btn {
+  background: var(--brand-lavender);
+  color: var(--bg-app);
+}
+
 .studio-play-all-btn:hover {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .studio-play-all-btn:active {
-  transform: scale(0.98);
+  transform: scale(0.96);
+}
+
+.studio-play-all-btn:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.studio-play-all-btn.is-disabled,
+.studio-play-all-btn[aria-disabled='true'] {
+  opacity: 0.38;
+}
+
+.studio-play-disabled-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--brand-primary);
+  color: var(--bg-app);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: var(--shadow-elevated);
+  white-space: nowrap;
+}
+
+html[data-theme='dark'] .studio-play-disabled-tip,
+.app-shell[data-theme='dark'] .studio-play-disabled-tip {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.studio-play-disabled-tip::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 16px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.studio-performance-meta {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studio-scope-btn:hover {
@@ -654,66 +788,4 @@ html[data-theme='dark'] .studio-gallery-card.is-tone-2 .studio-gallery-audio-ico
   flex-shrink: 0;
 }
 
-/* 전체 곡 상태에서 공연 선택을 안내하는 한 줄 */
-.studio-scope-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  margin-bottom: 12px;
-  border-radius: var(--radius-md);
-  background: var(--brand-lavender-tint, var(--bg-subtle));
-  color: var(--text-sub);
-  font-size: 13px;
-  line-height: 1.45;
-}
 
-.studio-scope-hint-btn {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-full, 999px);
-  background: var(--brand-primary);
-  color: var(--text-white);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* 공연 화면 처음 한 번만 보이는 작은 말풍선 (탭하면 사라짐) */
-.studio-scope-row {
-  position: relative;
-}
-
-.studio-actions-tip {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 5;
-  max-width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--brand-primary);
-  color: var(--text-white);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: left;
-  box-shadow: var(--shadow-primary);
-  cursor: pointer;
-}
-
-.studio-actions-tip::before {
-  content: '';
-  position: absolute;
-  top: -6px;
-  right: 40px;
-  width: 12px;
-  height: 12px;
-  background: var(--brand-primary);
-  transform: rotate(45deg);
-}

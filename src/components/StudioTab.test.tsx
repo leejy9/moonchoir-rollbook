@@ -155,11 +155,11 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       </AudioPlayerProvider>
     ).replace(/<!-- -->/g, '');
 
-    // Header title and drive link
+    // Header title and circular drive icon link
     expect(html).toContain('연습실');
-    expect(html).toContain('악보 모음');
     expect(html).toContain('https://drive.google.com/drive/u/0/folders/1GNl2Cz9JjzOavmtBiFZXcbuvxFlmdY_U');
-    expect(html).toContain('aria-label="악보 모음 구글 드라이브 열기 (새 창)"');
+    expect(html).toContain('aria-label="악보 모음 열기 (새 창)"');
+    expect(html).not.toContain('<span>악보 모음</span>');
 
     // Search bar
     expect(html).toContain('placeholder="곡 이름·작곡가 검색"');
@@ -457,8 +457,8 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
     expect(emojiRegex.test(html)).toBe(false);
   });
 
-  describe('Play All ("전체 재생") button (V25, §3-1, §3-3-1)', () => {
-    it('displays "전체 재생" button when scope is a performance with representative audio tracks', () => {
+  describe('Play All ("전체 재생") button (Plan 32 §2)', () => {
+    it('renders active "전체 재생" icon button when scope is a performance with audio tracks', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
 
       const html = renderToString(
@@ -468,126 +468,417 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       ).replace(/<!-- -->/g, '');
 
       expect(html).toContain('aria-label="전체 재생"');
-      expect(html).toContain('전체 재생');
       expect(html).toContain('studio-play-all-btn');
+      expect(html).not.toContain('aria-disabled="true"');
     });
 
-    it('hides "전체 재생" button when scope is "ALL"', () => {
+    it('marks "전체 재생" as aria-disabled="true" when scope is "ALL" or "UNASSIGNED" or has 0 audio tracks', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
-
-      const html = renderToString(
+      const allHtml = renderToString(
         <AudioPlayerProvider>
           <StudioTab />
         </AudioPlayerProvider>
       ).replace(/<!-- -->/g, '');
+      expect(allHtml).toContain('aria-label="전체 재생"');
+      expect(allHtml).toContain('aria-disabled="true"');
+      expect(allHtml).not.toContain('disabled=""');
 
-      expect(html).not.toContain('aria-label="전체 재생"');
-      expect(html).not.toContain('studio-play-all-btn');
-    });
-
-    it('hides "전체 재생" button when scope is "UNASSIGNED"', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'UNASSIGNED');
-
-      const html = renderToString(
+      const unassignedHtml = renderToString(
         <AudioPlayerProvider>
           <StudioTab />
         </AudioPlayerProvider>
       ).replace(/<!-- -->/g, '');
+      expect(unassignedHtml).toContain('aria-disabled="true"');
 
-      expect(html).not.toContain('aria-label="전체 재생"');
-      expect(html).not.toContain('studio-play-all-btn');
-    });
-
-    it('hides "전체 재생" button when performance has 0 representative audio tracks', () => {
-      // Mock catalog where piece_1 only has a YouTube track (no audio)
       const videoOnlyCatalog: PracticeCatalog = {
         ...mockCatalog,
-        tracks: [mockCatalog.tracks[1]], // trk_ext (youtube only)
+        tracks: [mockCatalog.tracks[1]],
       };
       vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(videoOnlyCatalog);
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
-
-      const html = renderToString(
+      const videoOnlyHtml = renderToString(
         <AudioPlayerProvider>
           <StudioTab />
         </AudioPlayerProvider>
       ).replace(/<!-- -->/g, '');
+      expect(videoOnlyHtml).toContain('aria-disabled="true"');
+    });
 
-      expect(html).not.toContain('aria-label="전체 재생"');
-      expect(html).not.toContain('studio-play-all-btn');
+    it('shows tooltip "공연을 고르면 쓸 수 있어요" when clicking disabled Play All button', async () => {
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+      localStorage.setItem('moonchoir_studio_tour_v1', '1');
+
+      class SimpleEl {
+        nodeType = 1;
+        nodeName: string;
+        tagName: string;
+        childNodes: SimpleEl[] = [];
+        style: Record<string, unknown> & { setProperty: (k: string, v: string) => void } = {
+          setProperty: (k: string, v: string) => {
+            this.style[k] = v;
+          },
+        };
+        ownerDocument: unknown;
+        textContent = '';
+        attributes: Record<string, string> = {};
+        className = '';
+        constructor(tag = 'DIV', doc?: unknown) {
+          this.nodeName = tag;
+          this.tagName = tag;
+          this.ownerDocument = doc;
+        }
+        appendChild(c: SimpleEl) { this.childNodes.push(c); return c; }
+        removeChild(c: SimpleEl) { const i = this.childNodes.indexOf(c); if (i !== -1) this.childNodes.splice(i, 1); return c; }
+        insertBefore(c: SimpleEl) { this.childNodes.push(c); return c; }
+        addEventListener() {}
+        removeEventListener() {}
+        dispatchEvent(event: { type: string }) {
+          const key = Object.keys(this).find((k) => k.startsWith('__reactProps'));
+          if (key) {
+            const handlerName = 'on' + event.type.charAt(0).toUpperCase() + event.type.slice(1);
+            const props = (this as unknown as Record<string, Record<string, unknown>>)[key];
+            if (typeof props?.[handlerName] === 'function') {
+              (props[handlerName] as (e: unknown) => void)(event);
+            }
+          }
+          return true;
+        }
+        setAttribute(name: string, val: string) {
+          this.attributes[name] = String(val);
+          if (name === 'class') this.className = String(val);
+        }
+        getAttribute(name: string): string | null {
+          return name === 'class' ? this.className || this.attributes[name] || null : this.attributes[name] ?? null;
+        }
+        removeAttribute(name: string) { delete this.attributes[name]; }
+      }
+      const collectText = (el: SimpleEl): string =>
+        (el.textContent || '') + el.childNodes.map(collectText).join('');
+      const findByAria = (el: SimpleEl, label: string): SimpleEl | null => {
+        if (el.getAttribute('aria-label') === label) return el;
+        for (const c of el.childNodes) {
+          const f = findByAria(c, label);
+          if (f) return f;
+        }
+        return null;
+      };
+
+      const origDoc = (globalThis as unknown as { document: unknown }).document;
+      const origWin = (globalThis as unknown as { window: unknown }).window;
+      const mockDoc = {
+        createElement: (tag: string) => new SimpleEl(tag.toUpperCase(), mockDoc),
+        createElementNS: (_ns: string, tag: string) => new SimpleEl(tag.toUpperCase(), mockDoc),
+        createTextNode: (t = '') => { const e = new SimpleEl('#TEXT', mockDoc); e.textContent = t; return e; },
+        documentElement: new SimpleEl('HTML'),
+        body: new SimpleEl('BODY'),
+        head: new SimpleEl('HEAD'),
+        activeElement: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      (globalThis as unknown as { document: unknown }).document = mockDoc;
+      (globalThis as unknown as { window: unknown }).window = {
+        document: mockDoc,
+        localStorage: globalThis.localStorage,
+        HTMLIFrameElement: SimpleEl,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      vi.spyOn(sheetsService, 'refreshPracticeCatalog').mockResolvedValue(mockCatalog);
+
+      const container = new SimpleEl('DIV', mockDoc);
+      const root = createRoot(container as unknown as HTMLElement);
+      try {
+        await act(async () => {
+          root.render(
+            <AudioPlayerProvider>
+              <StudioTab />
+            </AudioPlayerProvider>
+          );
+        });
+        const playBtn = findByAria(container, '전체 재생');
+        expect(playBtn?.getAttribute('aria-disabled')).toBe('true');
+
+        await act(async () => {
+          playBtn?.dispatchEvent({ type: 'click' });
+        });
+        expect(collectText(container)).toContain('공연을 고르면 쓸 수 있어요');
+      } finally {
+        await act(async () => { root.unmount(); });
+        (globalThis as unknown as { document: unknown }).document = origDoc;
+        (globalThis as unknown as { window: unknown }).window = origWin;
+      }
     });
   });
 
-  describe('Continuous Score Suite ("악보 보기" / "악보 연속") button (Plan 24 T3)', () => {
-    it('displays "악보 보기" for a 1-piece performance and "악보 연속" for a multi-piece performance', () => {
+  describe('Removed elements (Plan 32 §2)', () => {
+    it('no longer renders "악보 연속" button, scope hint banner, or old actions tip', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
-
-      const singleHtml = renderToString(
+      const perfHtml = renderToString(
         <AudioPlayerProvider>
           <StudioTab onOpenScore={vi.fn()} />
         </AudioPlayerProvider>
       ).replace(/<!-- -->/g, '');
+      expect(perfHtml).not.toContain('studio-score-suite-btn');
+      expect(perfHtml).not.toContain('악보 연속');
+      expect(perfHtml).not.toContain('studio-actions-tip');
 
-      expect(singleHtml).toContain('studio-score-suite-btn');
-      expect(singleHtml).toContain('악보 보기');
-
-      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue({
-        ...mockCatalog,
-        performancePieces: [
-          ...mockCatalog.performancePieces,
-          { performanceId: 'perf_1', pieceId: 'piece_unlinked', orderIndex: 1, isArchived: false },
-        ],
-      });
-
-      const multiHtml = renderToString(
-        <AudioPlayerProvider>
-          <StudioTab onOpenScore={vi.fn()} />
-        </AudioPlayerProvider>
-      ).replace(/<!-- -->/g, '');
-
-      expect(multiHtml).toContain('studio-score-suite-btn');
-      expect(multiHtml).toContain('악보 연속');
-    });
-
-    it('hides "악보 연속" button when scope is ALL or UNASSIGNED', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
       const allHtml = renderToString(
         <AudioPlayerProvider>
           <StudioTab onOpenScore={vi.fn()} />
         </AudioPlayerProvider>
-      );
-      expect(allHtml).not.toContain('studio-score-suite-btn');
+      ).replace(/<!-- -->/g, '');
+      expect(allHtml).not.toContain('studio-scope-hint');
+      expect(allHtml).not.toContain('공연을 고르면 전체 재생·악보 연속을 쓸 수 있어요');
+    });
+  });
 
-      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'UNASSIGNED');
-      const unassignedHtml = renderToString(
-        <AudioPlayerProvider>
-          <StudioTab onOpenScore={vi.fn()} />
-        </AudioPlayerProvider>
-      );
-      expect(unassignedHtml).not.toContain('studio-score-suite-btn');
+  describe('Scope chips & past performance menu (Plan 32 §2)', () => {
+    const makeMultiPerfCatalog = (
+      performances: PracticeCatalog['performances']
+    ): PracticeCatalog => ({
+      ...mockCatalog,
+      performances,
+      performancePieces: performances.map((p, idx) => ({
+        performanceId: p.id,
+        pieceId: 'piece_1',
+        orderIndex: idx,
+        isArchived: false,
+      })),
     });
 
-    it('hides "악보 연속" button when performance has 0 pieces with scores', () => {
-      const noScoreCatalog: PracticeCatalog = {
-        ...mockCatalog,
-        pieces: [
-          {
-            ...mockCatalog.pieces[0],
-            scoreUrl: undefined,
-            scoreStorageKey: undefined,
-          },
-          mockCatalog.pieces[1],
-        ],
-      };
-      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(noScoreCatalog);
-      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
+    it('shows at most 2 upcoming performance chips when 3 upcoming exist, and omits "지난 공연" when none are past', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(
+        makeMultiPerfCatalog([
+          { id: 'u1', title: '가까운 공연', performanceDate: '2099-01-10', venue: '홀A', isArchived: false, createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+          { id: 'u2', title: '두번째 공연', performanceDate: '2099-02-10', venue: '홀B', isArchived: false, createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+          { id: 'u3', title: '세번째 공연', performanceDate: '2099-03-10', venue: '홀C', isArchived: false, createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+        ])
+      );
 
       const html = renderToString(
         <AudioPlayerProvider>
-          <StudioTab onOpenScore={vi.fn()} />
+          <StudioTab />
         </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(html).toContain('가까운 공연');
+      expect(html).toContain('두번째 공연');
+      expect(html).not.toContain('세번째 공연');
+      expect(html).not.toContain('지난 공연');
+      expect(html).toContain('2099-01-10 · 홀A');
+    });
+
+    it('shows "지난 공연" chip only when past performances exist, and shows selected past title in chip', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(
+        makeMultiPerfCatalog([
+          { id: 'u1', title: '예정 공연', performanceDate: '2099-01-10', venue: '홀A', isArchived: false, createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+          { id: 'p1', title: '작년 송년회', performanceDate: '2020-12-20', venue: '소극장', isArchived: false, createdAt: '2020-01-01', updatedAt: '2020-01-01' },
+        ])
       );
-      expect(html).not.toContain('studio-score-suite-btn');
+
+      const defaultHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+      expect(defaultHtml).toContain('예정 공연');
+      expect(defaultHtml).toContain('지난 공연');
+      expect(defaultHtml).not.toContain('작년 송년회');
+
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'p1');
+      const pastSelectedHtml = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+      expect(pastSelectedHtml).toContain('작년 송년회');
+      expect(pastSelectedHtml).toContain('studio-scope-more-chip is-selected');
+      expect(pastSelectedHtml).toContain('2020-12-20 · 소극장');
+    });
+
+    it('renders normally with 0 upcoming performances and only past performances', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(
+        makeMultiPerfCatalog([
+          { id: 'p1', title: '지난 연주회', performanceDate: '2020-05-01', venue: '', isArchived: false, createdAt: '2020-01-01', updatedAt: '2020-01-01' },
+        ])
+      );
+
+      const html = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(html).toContain('전체 곡');
+      expect(html).toContain('지난 공연');
+      expect(html).toContain('aria-disabled="true"');
+      expect(html).not.toContain('studio-performance-meta');
+    });
+
+    it('strips leading 4-digit year prefix on chip label while keeping full title in aria-label and ellipsis class', () => {
+      vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(
+        makeMultiPerfCatalog([
+          {
+            id: 'u1',
+            title: '2026 서동이산악회 송년회',
+            performanceDate: '2099-12-20',
+            venue: '연회장',
+            isArchived: false,
+            createdAt: '2026-01-01',
+            updatedAt: '2026-01-01',
+          },
+          {
+            id: 'u2',
+            title: '2026 예술의 전당 크리스마스 기획연주',
+            performanceDate: '2099-12-25',
+            venue: '예술의 전당',
+            isArchived: false,
+            createdAt: '2026-01-01',
+            updatedAt: '2026-01-01',
+          },
+        ])
+      );
+
+      const html = renderToString(
+        <AudioPlayerProvider>
+          <StudioTab />
+        </AudioPlayerProvider>
+      ).replace(/<!-- -->/g, '');
+
+      expect(html).toContain('<span class="studio-scope-chip-label">서동이산악회 송년회</span>');
+      expect(html).toContain('<span class="studio-scope-chip-label">예술의 전당 크리스마스 기획연주</span>');
+      expect(html).toContain('aria-label="2026 서동이산악회 송년회"');
+      expect(html).toContain('aria-label="2026 예술의 전당 크리스마스 기획연주"');
+    });
+
+    it('scrolls the selected chip into view on initial render and on selection change, respecting prefers-reduced-motion', async () => {
+      localStorage.setItem('moonchoir_studio_tour_v1', '1');
+      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
+
+      const scrollCalls: Array<{ text: string; opts: unknown }> = [];
+
+      class ScrollMockEl {
+        nodeType = 1;
+        nodeName: string;
+        tagName: string;
+        childNodes: ScrollMockEl[] = [];
+        style: Record<string, unknown> & { setProperty: (k: string, v: string) => void } = {
+          setProperty: (k: string, v: string) => {
+            this.style[k] = v;
+          },
+        };
+        ownerDocument: unknown;
+        textContent = '';
+        attributes: Record<string, string> = {};
+        className = '';
+        constructor(tag = 'DIV', doc?: unknown) {
+          this.nodeName = tag;
+          this.tagName = tag;
+          this.ownerDocument = doc;
+        }
+        appendChild(c: ScrollMockEl) { this.childNodes.push(c); return c; }
+        removeChild(c: ScrollMockEl) { const i = this.childNodes.indexOf(c); if (i !== -1) this.childNodes.splice(i, 1); return c; }
+        insertBefore(c: ScrollMockEl) { this.childNodes.push(c); return c; }
+        addEventListener() {}
+        removeEventListener() {}
+        scrollIntoView(opts?: unknown) {
+          scrollCalls.push({ text: collectText(this).trim(), opts });
+        }
+        dispatchEvent(event: { type: string }) {
+          const key = Object.keys(this).find((k) => k.startsWith('__reactProps'));
+          if (key) {
+            const handlerName = 'on' + event.type.charAt(0).toUpperCase() + event.type.slice(1);
+            const props = (this as unknown as Record<string, Record<string, unknown>>)[key];
+            if (typeof props?.[handlerName] === 'function') {
+              (props[handlerName] as (e: unknown) => void)(event);
+            }
+          }
+          return true;
+        }
+        setAttribute(name: string, val: string) {
+          this.attributes[name] = String(val);
+          if (name === 'class') this.className = String(val);
+        }
+        getAttribute(name: string): string | null {
+          return name === 'class' ? this.className || this.attributes[name] || null : this.attributes[name] ?? null;
+        }
+        removeAttribute(name: string) { delete this.attributes[name]; }
+      }
+      const collectText = (el: ScrollMockEl): string =>
+        (el.textContent || '') + el.childNodes.map(collectText).join('');
+      const findButtonByText = (el: ScrollMockEl, text: string): ScrollMockEl | null => {
+        if (el.tagName === 'BUTTON' && collectText(el).trim() === text) return el;
+        for (const c of el.childNodes) {
+          const f = findButtonByText(c, text);
+          if (f) return f;
+        }
+        return null;
+      };
+
+      const origDoc = (globalThis as unknown as { document: unknown }).document;
+      const origWin = (globalThis as unknown as { window: unknown }).window;
+      let reduceMotion = false;
+      const mockDoc = {
+        createElement: (tag: string) => new ScrollMockEl(tag.toUpperCase(), mockDoc),
+        createElementNS: (_ns: string, tag: string) => new ScrollMockEl(tag.toUpperCase(), mockDoc),
+        createTextNode: (t = '') => { const e = new ScrollMockEl('#TEXT', mockDoc); e.textContent = t; return e; },
+        documentElement: new ScrollMockEl('HTML'),
+        body: new ScrollMockEl('BODY'),
+        head: new ScrollMockEl('HEAD'),
+        activeElement: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      (globalThis as unknown as { document: unknown }).document = mockDoc;
+      (globalThis as unknown as { window: unknown }).window = {
+        document: mockDoc,
+        localStorage: globalThis.localStorage,
+        HTMLIFrameElement: ScrollMockEl,
+        matchMedia: () => ({ matches: reduceMotion }),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      vi.spyOn(sheetsService, 'refreshPracticeCatalog').mockResolvedValue(mockCatalog);
+
+      const container = new ScrollMockEl('DIV', mockDoc);
+      const root = createRoot(container as unknown as HTMLElement);
+      try {
+        await act(async () => {
+          root.render(
+            <AudioPlayerProvider>
+              <StudioTab />
+            </AudioPlayerProvider>
+          );
+        });
+
+        expect(scrollCalls).toHaveLength(1);
+        expect(scrollCalls[0]).toEqual({
+          text: '전체 곡',
+          opts: { inline: 'center', block: 'nearest', behavior: 'smooth' },
+        });
+
+        reduceMotion = true;
+        const perfChip = findButtonByText(container, '정기연주회');
+        expect(perfChip).not.toBeNull();
+        await act(async () => {
+          perfChip?.dispatchEvent({ type: 'click' });
+        });
+
+        expect(scrollCalls).toHaveLength(2);
+        expect(scrollCalls[1]).toEqual({
+          text: '정기연주회',
+          opts: { inline: 'center', block: 'nearest', behavior: 'auto' },
+        });
+      } finally {
+        await act(async () => { root.unmount(); });
+        (globalThis as unknown as { document: unknown }).document = origDoc;
+        (globalThis as unknown as { window: unknown }).window = origWin;
+      }
     });
   });
 
@@ -603,21 +894,21 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
         </AudioPlayerProvider>
       ).replace(/<!-- -->/g, '');
 
-    it('고른 범위가 없으면 날짜가 지나지 않은 가장 가까운 공연으로 시작하고 전체 재생이 보인다', () => {
+    it('고른 범위가 없으면 날짜가 지나지 않은 가장 가까운 공연으로 시작하고 전체 재생이 활성이다', () => {
       vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(withDate('2099-01-01'));
       const html = render();
-      expect(html).toContain('정기연주회 · 1월 1일');
+      expect(html).toContain('정기연주회');
+      expect(html).toContain('2099-01-01 · 아트홀');
       expect(html).toContain('studio-play-all-btn');
-      expect(html).not.toContain('studio-scope-hint');
+      expect(html).not.toContain('aria-disabled="true"');
     });
 
-    it('다가오는 공연이 없으면 전체 곡으로 시작하고 공연 선택 안내가 보인다', () => {
+    it('다가오는 공연이 없으면 전체 곡으로 시작하고 전체 재생은 비활성이다', () => {
       vi.spyOn(sheetsService, 'getPracticeCatalog').mockReturnValue(withDate('2000-01-01'));
       const html = render();
       expect(html).toContain('전체 곡');
-      expect(html).not.toContain('studio-play-all-btn');
-      expect(html).toContain('studio-scope-hint');
-      expect(html).toContain('공연을 고르면 전체 재생·악보 연속을 쓸 수 있어요');
+      expect(html).toContain('지난 공연');
+      expect(html).toContain('aria-disabled="true"');
     });
 
     it('직접 전체 곡을 고르면 가까운 공연이 있어도 전체 곡을 보여 준다', () => {
@@ -625,28 +916,7 @@ describe('StudioTab Component (MEMBER_UX_V3_SPEC §3-1, §3-2)', () => {
       writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
       const html = render();
       expect(html).toContain('전체 곡');
-      expect(html).toContain('studio-scope-hint');
-    });
-  });
-
-  describe('처음 한 번만 보이는 말풍선', () => {
-    const render = () =>
-      renderToString(
-        <AudioPlayerProvider>
-          <StudioTab onOpenScore={vi.fn()} />
-        </AudioPlayerProvider>
-      );
-
-    it('공연 화면에서 아직 안 봤으면 말풍선이 보이고, 본 뒤에는 보이지 않는다', () => {
-      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'perf_1');
-      expect(render()).toContain('studio-actions-tip');
-      writePreference(PREFERENCE_KEYS.STUDIO_ACTIONS_TIP_SEEN, true);
-      expect(render()).not.toContain('studio-actions-tip');
-    });
-
-    it('전체 곡에서는 버튼이 없으므로 말풍선도 없다', () => {
-      writePreference(PREFERENCE_KEYS.STUDIO_SCOPE, 'ALL');
-      expect(render()).not.toContain('studio-actions-tip');
+      expect(html).toContain('aria-disabled="true"');
     });
   });
 });

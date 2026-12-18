@@ -9,6 +9,7 @@ import { HomeTab } from './components/HomeTab';
 import { ScheduleDetailSheet } from './components/ScheduleDetailSheet';
 import { ProfileTab } from './components/ProfileTab';
 import { StudioTab } from './components/StudioTab';
+import { resetStudioTour } from './components/studio/studioTourStorage';
 import { ScoreViewer } from './components/studio/ScoreViewer';
 import { QRScannerModal } from './components/QRScannerModal';
 import { RSVPModal } from './components/RSVPModal';
@@ -545,6 +546,7 @@ function MainApp() {
                 navigate({ type: 'OPEN', overlay: { kind: 'player' } });
               }}
               onOpenScore={handleOpenScore}
+              isTourBlocked={Boolean(route.overlay) || isAnyOverlayOpen || newsOpen || showPinSetupSheet}
             />
           )}
 
@@ -584,6 +586,10 @@ function MainApp() {
                 triggerRefresh();
               }}
               onOpenPinSetup={() => setManualPinSetupOpen(true)}
+              onReplayStudioTour={() => {
+                resetStudioTour();
+                navigate({ type: 'TAB', tab: 'studio' });
+              }}
             />
           )}
         </main>

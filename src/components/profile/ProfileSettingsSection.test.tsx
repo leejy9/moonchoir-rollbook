@@ -66,5 +66,21 @@ describe('ProfileSettingsSection', () => {
     expect(html).toContain('kakaotalk://web/openExternal?url=https%3A%2F%2Fexample.test%2Fprofile');
   });
 
+  it('renders "가이드 다시 보기" when onReplayStudioTour is provided', () => {
+    const html = renderToString(
+      <ProfileSettingsSection
+        displayMode="AUTO"
+        onChangeDisplayMode={vi.fn()}
+        themeMode="SYSTEM"
+        onChangeThemeMode={vi.fn()}
+        onChangeBinding={vi.fn()}
+        onReplayStudioTour={vi.fn()}
+        isLoggingOut={false}
+      />
+    );
+
+    expect(html).toContain('가이드 다시 보기');
+  });
+
   afterEach(() => vi.unstubAllGlobals());
 });
