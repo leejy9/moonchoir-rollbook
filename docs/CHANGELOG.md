@@ -54,6 +54,23 @@
 
 ---
 
+## 2026-12-18 — 공연 카드↔연습 카드 연동 및 시간·장소 분리 (Plan 29 티켓 C-2)
+
+- **카드 등록/수정 폼 (`AdminProgramCardForm.tsx`)**:
+  - "연결된 공연 (선택)" 드롭다운 추가(`연결 안 함 (일반 일정)` / 활성 공연 목록 / `+ 새 공연 만들기 (연습실 공연 탭에 자동 등록)`).
+  - `+ 새 공연 만들기` 후 `onCreatePerformance`가 성공하고 `onSave`가 실패하는 부분 실패 시 생성된 `performanceId`를 폼 상태에 유지해 재시도 시 공연 중복 생성을 방지.
+  - 구분이 `performanceCategories`에 포함되면 `공연 시간` / `공연장`, 아니면 `기본 연습 시간` / `기본 연습 장소`로 라벨 분리.
+- **일정 등록/수정 폼 (`AdminScheduleForm.tsx`)**:
+  - `performanceCategories` / `defaultPracticeStartTime` prop 및 `userEditedTimeRef` / `userEditedLocationRef` 추가.
+  - 연습 일정 상태에서 공연 카드를 선택하면 공연 시간·공연장으로 연습 시간·장소를 덮어쓰지 않고 연결만 적용 + 안내 문구 표시.
+  - 공연 카드 연결 상태에서 구분을 공연 → 연습 카테고리로 변경 시 사용자 직접 수정이 없었다면 연습 기본 시간·기본 연습실로 복구.
+  - 사용자가 직접 수정한 시간·장소는 카드 선택 시에도 보존.
+- **일정 탭 (`AdminSchedulesTab.tsx`)**:
+  - 마운트·카드 폼 진입 시 `sheetsService.refreshPracticeCatalog()`로 `performances`를 로드하고 `onCreatePerformance`(`savePerformance` + `refreshPracticeCatalog`)와 `config.performanceCategories` / `config.startTime`을 두 폼에 전달.
+- **명세**: `docs/plans/29_admin_performance_integration_and_dnd_guide.md` (티켓 C-2).
+
+---
+
 ## 2026-12-18 — 연습 카드↔공연 연결 기반 (Plan 29 티켓 C-1)
 
 - **DB 마이그레이션(파일 작성, 운영 DB 미적용)**: `supabase/migrations/20261218010000_program_card_performance_link.sql`

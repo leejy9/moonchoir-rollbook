@@ -1,8 +1,18 @@
-import React, { useState } from 'react';
-import type { ProgramCard, ScheduleCategory, TargetAudienceType, LocationPreset, Member } from '../../types/rollbook';
+import React, { useMemo, useState } from 'react';
+import type {
+  ProgramCard,
+  ScheduleCategory,
+  TargetAudienceType,
+  LocationPreset,
+  Member,
+  Performance,
+} from '../../types/rollbook';
 import { getKSTTimestampString } from '../../utils/date';
+import { DEFAULT_PERFORMANCE_CATEGORIES } from '../../utils/performanceCategories';
 import { NON_CHOIR_PART_KEYWORDS } from '../../utils/staff';
 import { RoundTimePicker } from '../RoundTimePicker';
+
+const NEW_PERFORMANCE_OPTION = '__NEW_PERFORMANCE__';
 
 export interface AdminProgramCardFormProps {
   initialCard: ProgramCard | null;
@@ -10,6 +20,13 @@ export interface AdminProgramCardFormProps {
   dynamicParts: string[];
   locationPresets: LocationPreset[];
   members: Member[];
+  performances?: Performance[];
+  performanceCategories?: string[];
+  onCreatePerformance?: (payload: {
+    title: string;
+    performanceDate?: string;
+    venue?: string;
+  }) => Promise<Performance>;
   onSave: (cardData: ProgramCard) => Promise<void>;
   onCancel: () => void;
   successMessage?: string;
@@ -21,6 +38,9 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
   dynamicParts,
   locationPresets,
   members,
+  performances = [],
+  performanceCategories,
+  onCreatePerformance,
   onSave,
   onCancel,
   successMessage,
@@ -59,7 +79,35 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
   const [isAudienceDropdownOpen, setIsAudienceDropdownOpen] = useState(false);
   const [isCustomMemberModalOpen, setIsCustomMemberModalOpen] = useState(false);
   const [cardMemberSearch, setCardMemberSearch] = useState('');
+  const [selectedPerformanceId, setSelectedPerformanceId] = useState(
+    () => initialCard?.performanceId || ''
+  );
+  const [newPerfDate, setNewPerfDate] = useState('');
+  const [newPerfVenue, setNewPerfVenue] = useState('');
+  const [createdPerfCache, setCreatedPerfCache] = useState<Performance | null>(null);
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const resolvedPerfCategories =
+    performanceCategories && performanceCategories.length > 0
+      ? performanceCategories
+      : DEFAULT_PERFORMANCE_CATEGORIES;
+  const isPerformanceCategory = resolvedPerfCategories.includes(cardCategory);
+
+  const selectablePerformances = useMemo(() => {
+    const list: Performance[] = [];
+    const seen = new Set<string>();
+    for (const p of performances) {
+      if (!p.isArchived || p.id === initialCard?.performanceId) {
+        list.push(p);
+        seen.add(p.id);
+      }
+    }
+    if (createdPerfCache && !seen.has(createdPerfCache.id)) {
+      list.push(createdPerfCache);
+    }
+    return list;
+  }, [performances, initialCard?.performanceId, createdPerfCache]);
 
   const getAudienceSummaryLabel = () => {
     if (cardAudienceType === 'CUSTOM_MEMBERS') {
@@ -94,24 +142,52 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
     e.preventDefault();
     if (!cardTitle.trim() || isSubmitting) return;
 
-    const cardData: ProgramCard = {
-      id: initialCard?.id || `card_${Date.now()}`,
-      title: cardTitle.trim(),
-      category: cardCategory,
-      description: cardDesc.trim() || undefined,
-      defaultLocationId: cardDefaultLocationId || undefined,
-      defaultStartTime: cardDefaultStartTime || '19:30',
-      defaultEndTime: cardDefaultEndTime || '21:30',
-      targetAudienceType: cardAudienceType,
-      targetParts: cardAudienceType === 'PARTS' ? cardTargetParts : [],
-      targetMemberIds: cardAudienceType === 'CUSTOM_MEMBERS' ? cardTargetMemberIds : [],
-      isArchived: initialCard?.isArchived || false,
-      createdAt: initialCard?.createdAt || getKSTTimestampString(),
-    };
-
+    setSubmitError('');
     setIsSubmitting(true);
     try {
+      let resolvedPerformanceId: string | undefined;
+      if (selectedPerformanceId === NEW_PERFORMANCE_OPTION) {
+        if (onCreatePerformance) {
+          const createdPerf = await onCreatePerformance({
+            title: cardTitle.trim(),
+            performanceDate: newPerfDate.trim() || undefined,
+            venue: newPerfVenue.trim() || undefined,
+          });
+          resolvedPerformanceId = createdPerf.id;
+          // 부분 실패 방어: 공연 생성 직후 선택 상태를 생성된 ID로 전환해 재시도 시 중복 생성 방지
+          setCreatedPerfCache(createdPerf);
+          setSelectedPerformanceId(createdPerf.id);
+        } else {
+          resolvedPerformanceId = undefined;
+        }
+      } else if (selectedPerformanceId) {
+        resolvedPerformanceId = selectedPerformanceId;
+      } else if (initialCard?.performanceId) {
+        // 기존 연결을 명시적으로 해제할 때 빈 문자열을 전달해야 서버가 NULL로 갱신함
+        resolvedPerformanceId = '';
+      } else {
+        resolvedPerformanceId = undefined;
+      }
+
+      const cardData: ProgramCard = {
+        id: initialCard?.id || `card_${Date.now()}`,
+        title: cardTitle.trim(),
+        category: cardCategory,
+        description: cardDesc.trim() || undefined,
+        defaultLocationId: cardDefaultLocationId || undefined,
+        defaultStartTime: cardDefaultStartTime || '19:30',
+        defaultEndTime: cardDefaultEndTime || '21:30',
+        targetAudienceType: cardAudienceType,
+        targetParts: cardAudienceType === 'PARTS' ? cardTargetParts : [],
+        targetMemberIds: cardAudienceType === 'CUSTOM_MEMBERS' ? cardTargetMemberIds : [],
+        isArchived: initialCard?.isArchived || false,
+        createdAt: initialCard?.createdAt || getKSTTimestampString(),
+        performanceId: resolvedPerformanceId,
+      };
+
       await onSave(cardData);
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : '카드 저장 중 오류가 발생했습니다.');
     } finally {
       setIsSubmitting(false);
     }
@@ -137,6 +213,11 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
       </div>
 
       {successMessage && <div className="success-banner">{successMessage}</div>}
+      {submitError && (
+        <div className="error-banner" role="alert">
+          {submitError}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="form-stack">
         <div>
@@ -170,8 +251,11 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
             </select>
           </div>
           <div>
-            <label className="form-label">장소</label>
+            <label className="form-label" htmlFor="card-location">
+              {isPerformanceCategory ? '공연장' : '기본 연습 장소'}
+            </label>
             <select
+              id="card-location"
               className="select-input"
               value={cardDefaultLocationId}
               onChange={(e) => setCardDefaultLocationId(e.target.value)}
@@ -186,20 +270,97 @@ export const AdminProgramCardForm: React.FC<AdminProgramCardFormProps> = ({
           </div>
         </div>
 
-        <div className="form-row-2">
-          <div>
-            <label className="form-label">시작</label>
-            <RoundTimePicker
-              value={cardDefaultStartTime}
-              onChange={(val) => setCardDefaultStartTime(val)}
-            />
-          </div>
-          <div>
-            <label className="form-label">종료</label>
-            <RoundTimePicker
-              value={cardDefaultEndTime}
-              onChange={(val) => setCardDefaultEndTime(val)}
-            />
+        <div>
+          <label className="form-label" htmlFor="card-performance">
+            연결된 공연 (선택)
+          </label>
+          <select
+            id="card-performance"
+            className="select-input"
+            value={selectedPerformanceId}
+            onChange={(e) => setSelectedPerformanceId(e.target.value)}
+          >
+            <option value="">연결 안 함 (일반 일정)</option>
+            {selectablePerformances.map((perf) => (
+              <option key={perf.id} value={perf.id}>
+                {perf.title}
+                {perf.performanceDate ? ` (${perf.performanceDate})` : ' (날짜 미정)'}
+                {perf.isArchived ? ' [보관됨]' : ''}
+              </option>
+            ))}
+            {onCreatePerformance && (
+              <option value={NEW_PERFORMANCE_OPTION}>
+                + 새 공연 만들기 (연습실 공연 탭에 자동 등록)
+              </option>
+            )}
+          </select>
+
+          {selectedPerformanceId === NEW_PERFORMANCE_OPTION && (
+            <div
+              style={{
+                marginTop: '8px',
+                padding: '10px 12px',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-default)',
+                borderRadius: '10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}
+            >
+              <p style={{ fontSize: '12px', color: 'var(--text-sub)', margin: 0 }}>
+                카드 이름(&ldquo;{cardTitle.trim() || '미입력'}&rdquo;)으로 연습실 공연 탭에 자동 등록됩니다.
+              </p>
+              <div className="form-row-2">
+                <div>
+                  <label className="form-label" htmlFor="card-new-perf-date">
+                    공연 날짜 (선택)
+                  </label>
+                  <input
+                    id="card-new-perf-date"
+                    type="date"
+                    className="input-text"
+                    value={newPerfDate}
+                    onChange={(e) => setNewPerfDate(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" htmlFor="card-new-perf-venue">
+                    공연장 (선택)
+                  </label>
+                  <input
+                    id="card-new-perf-venue"
+                    type="text"
+                    className="input-text"
+                    placeholder="예: 아트홀"
+                    value={newPerfVenue}
+                    onChange={(e) => setNewPerfVenue(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="form-label">
+            {isPerformanceCategory ? '공연 시간' : '기본 연습 시간'}
+          </label>
+          <div className="form-row-2">
+            <div>
+              <label className="form-label">시작</label>
+              <RoundTimePicker
+                value={cardDefaultStartTime}
+                onChange={(val) => setCardDefaultStartTime(val)}
+              />
+            </div>
+            <div>
+              <label className="form-label">종료</label>
+              <RoundTimePicker
+                value={cardDefaultEndTime}
+                onChange={(val) => setCardDefaultEndTime(val)}
+              />
+            </div>
           </div>
         </div>
 

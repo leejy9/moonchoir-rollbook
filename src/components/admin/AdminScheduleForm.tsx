@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type {
   LocationPreset,
   Member,
@@ -15,9 +15,17 @@ import {
   type ScheduleAddMode,
 } from '../../utils/calendar';
 import { getKSTDateString } from '../../utils/date';
+import { DEFAULT_PERFORMANCE_CATEGORIES } from '../../utils/performanceCategories';
 import { NON_CHOIR_PART_KEYWORDS } from '../../utils/staff';
 import { RoundDatePicker } from '../RoundDatePicker';
 import { RoundTimePicker } from '../RoundTimePicker';
+
+function computeDefaultPracticeEndTime(startTime: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(startTime);
+  if (!match) return '21:30';
+  const hours = (Number(match[1]) + 2) % 24;
+  return `${String(hours).padStart(2, '0')}:${match[2]}`;
+}
 
 const DAYS_OF_WEEK = [
   { key: 'MON', label: '월' },
@@ -50,6 +58,8 @@ export interface AdminScheduleFormProps {
   onOpenCreateCard: () => void;
   onOpenEditCard: (card: ProgramCard) => void;
   onOpenLocationPickerModal: () => void;
+  performanceCategories?: string[];
+  defaultPracticeStartTime?: string;
   successMessage?: string;
 }
 
@@ -67,9 +77,20 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
   onOpenCreateCard,
   onOpenEditCard,
   onOpenLocationPickerModal,
+  performanceCategories,
+  defaultPracticeStartTime,
   successMessage,
 }) => {
   const defaultLoc = locationPresets.find((l) => l.isDefault) || locationPresets[0];
+  const resolvedPerformanceCategories =
+    performanceCategories && performanceCategories.length > 0
+      ? performanceCategories
+      : DEFAULT_PERFORMANCE_CATEGORIES;
+  const resolvedDefaultPracticeStartTime = defaultPracticeStartTime || '19:30';
+  const resolvedDefaultPracticeEndTime = computeDefaultPracticeEndTime(
+    resolvedDefaultPracticeStartTime
+  );
+  const isPerfCategory = (cat: string) => resolvedPerformanceCategories.includes(cat);
 
   // Default 4 choir parts (exclude guest/teacher by default for new schedule)
   const defaultChoirParts = React.useMemo(() => {
@@ -98,8 +119,15 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
   const [pickedDates, setPickedDates] = useState<string[]>([]);
 
   // Time & Location
-  const [newStartTime, setNewStartTime] = useState(() => editingSchedule?.startTime || '19:30');
-  const [newEndTime, setNewEndTime] = useState(() => editingSchedule?.endTime || '21:30');
+  const [newStartTime, setNewStartTime] = useState(
+    () => editingSchedule?.startTime || resolvedDefaultPracticeStartTime
+  );
+  const [newEndTime, setNewEndTime] = useState(
+    () => editingSchedule?.endTime || resolvedDefaultPracticeEndTime
+  );
+  const userEditedTimeRef = useRef(false);
+  const userEditedLocationRef = useRef(false);
+  const [performanceLinkNotice, setPerformanceLinkNotice] = useState('');
   const [selectedLocationPresetId, setSelectedLocationPresetId] = useState(() => {
     if (editingSchedule) {
       const resolved = locationPresets.find(
@@ -167,7 +195,7 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
     });
   };
 
-  const handleLocationPresetChange = (presetId: string) => {
+  const applyLocationPreset = (presetId: string) => {
     setSelectedLocationPresetId(presetId);
     if (presetId === 'custom') {
       setNewLocName('');
@@ -187,23 +215,70 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
 
   const handleProgramCardChange = (cardId: string) => {
     setSelectedProgramCardId(cardId);
-    if (!cardId) return;
+    if (!cardId) {
+      setPerformanceLinkNotice('');
+      return;
+    }
     const card = programCards.find((c) => c.id === cardId);
     if (!card) return;
 
     if (!newTitle.trim() || newTitle === defaultLoc?.name) {
       setNewTitle(card.title);
     }
-    if (card.category) setNewCategory(card.category);
-    if (card.defaultLocationId) {
-      handleLocationPresetChange(card.defaultLocationId);
+
+    const cardIsPerformance = isPerfCategory(card.category);
+    const activeCategory = isCustomNewCategory ? customNewCategoryInput.trim() : newCategory;
+    const currentIsPractice = !isPerfCategory(activeCategory);
+
+    if (cardIsPerformance && currentIsPractice) {
+      // 공연 카드를 연습 일정에 연결할 때는 공연 시간·공연장으로 연습 시간·장소를 덮어쓰지 않음
+      setPerformanceLinkNotice('공연 카드와 연결되었어요. 연습 시간·장소를 확인해 주세요.');
+    } else {
+      setPerformanceLinkNotice('');
+      if (card.category) setNewCategory(card.category);
+      if (card.defaultLocationId && !userEditedLocationRef.current) {
+        applyLocationPreset(card.defaultLocationId);
+      }
+      if (!userEditedTimeRef.current) {
+        if (card.defaultStartTime) setNewStartTime(card.defaultStartTime);
+        if (card.defaultEndTime) setNewEndTime(card.defaultEndTime);
+      }
     }
-    if (card.defaultStartTime) setNewStartTime(card.defaultStartTime);
-    if (card.defaultEndTime) setNewEndTime(card.defaultEndTime);
+
     if (card.targetAudienceType) {
       setNewTargetAudienceType(card.targetAudienceType);
       setNewTargetParts(card.targetParts || defaultChoirParts);
       setNewTargetMemberIds(card.targetMemberIds || []);
+    }
+  };
+
+  const handleCategoryChange = (nextValue: string) => {
+    if (nextValue === '__CUSTOM__') {
+      setIsCustomNewCategory(true);
+      return;
+    }
+    const prevCategory = newCategory;
+    const nextCategory = nextValue as ScheduleCategory;
+    setIsCustomNewCategory(false);
+    setNewCategory(nextCategory);
+
+    const linkedCard = programCards.find((c) => c.id === selectedProgramCardId);
+    const switchedPerfToPractice =
+      Boolean(linkedCard && isPerfCategory(linkedCard.category)) &&
+      isPerfCategory(prevCategory) &&
+      !isPerfCategory(nextCategory);
+
+    if (switchedPerfToPractice) {
+      if (!userEditedTimeRef.current) {
+        setNewStartTime(resolvedDefaultPracticeStartTime);
+        setNewEndTime(resolvedDefaultPracticeEndTime);
+      }
+      if (!userEditedLocationRef.current && defaultLoc) {
+        applyLocationPreset(defaultLoc.id);
+      }
+      setPerformanceLinkNotice('공연 카드와 연결되었어요. 연습 시간·장소를 확인해 주세요.');
+    } else if (linkedCard && isPerfCategory(linkedCard.category) && isPerfCategory(nextCategory)) {
+      setPerformanceLinkNotice('');
     }
   };
 
@@ -437,6 +512,23 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
               </option>
             ))}
           </select>
+          {performanceLinkNotice && (
+            <p
+              role="status"
+              style={{
+                marginTop: '6px',
+                marginBottom: 0,
+                padding: '8px 10px',
+                borderRadius: '8px',
+                background: 'var(--brand-lavender-tint)',
+                color: 'var(--brand-lavender-text)',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              {performanceLinkNotice}
+            </p>
+          )}
         </div>
 
         <div>
@@ -801,18 +893,14 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
           )}
 
           <div>
-            <label className="form-label">구분</label>
+            <label className="form-label" htmlFor="sch-category">
+              구분
+            </label>
             <select
+              id="sch-category"
               className="select-input"
               value={isCustomNewCategory ? '__CUSTOM__' : newCategory}
-              onChange={(e) => {
-                if (e.target.value === '__CUSTOM__') {
-                  setIsCustomNewCategory(true);
-                } else {
-                  setIsCustomNewCategory(false);
-                  setNewCategory(e.target.value as ScheduleCategory);
-                }
-              }}
+              onChange={(e) => handleCategoryChange(e.target.value)}
             >
               {dynamicCategories.map((cat) => (
                 <option key={cat} value={cat}>
@@ -844,7 +932,10 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
             <RoundTimePicker
               id="sch-start"
               value={newStartTime}
-              onChange={(val) => setNewStartTime(val)}
+              onChange={(val) => {
+                userEditedTimeRef.current = true;
+                setNewStartTime(val);
+              }}
             />
           </div>
 
@@ -855,7 +946,10 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
             <RoundTimePicker
               id="sch-end"
               value={newEndTime}
-              onChange={(val) => setNewEndTime(val)}
+              onChange={(val) => {
+                userEditedTimeRef.current = true;
+                setNewEndTime(val);
+              }}
             />
           </div>
         </div>
@@ -892,7 +986,8 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
               if (e.target.value === '__NEW_LOCATION__') {
                 onOpenLocationPickerModal();
               } else {
-                handleLocationPresetChange(e.target.value);
+                userEditedLocationRef.current = true;
+                applyLocationPreset(e.target.value);
               }
             }}
           >
@@ -912,7 +1007,10 @@ export const AdminScheduleForm: React.FC<AdminScheduleFormProps> = ({
               className="input-text"
               style={{ marginTop: '6px' }}
               value={newLocName}
-              onChange={(e) => setNewLocName(e.target.value)}
+              onChange={(e) => {
+                userEditedLocationRef.current = true;
+                setNewLocName(e.target.value);
+              }}
               placeholder="장소명 직접 입력"
             />
           )}
