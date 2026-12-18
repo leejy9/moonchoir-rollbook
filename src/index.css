@@ -302,6 +302,7 @@ html[data-theme='dark'],
 
   /* Status, brand & part surfaces for Dark Mode */
   --status-success-light: rgba(5, 150, 105, 0.16);
+  --status-success-text: #34d399;
   --status-warning-light: rgba(217, 119, 6, 0.18);
   --status-danger-light: rgba(225, 29, 72, 0.18);
   --status-info-light: rgba(92, 83, 219, 0.18);
