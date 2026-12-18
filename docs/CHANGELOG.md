@@ -34,6 +34,7 @@
 | `member_login_by_name` | 이름+비밀번호 로그인, 이름 유일성(Plan 26c) |
 | `member_signup_requests` | 가입 신청 테이블·함수(Plan 26d) |
 | `member_signup_status` | 가입 신청자 상태 조회 |
+| `program_card_performance_link` | 연습 카드에 공연 연결 열(`performance_id`) 추가, 카드 저장·초기 스냅샷 함수 갱신(Plan 29, 2026-12-18 적용, 함수 본문 MD5 대조 완료) |
 
 **저장소에 추가된 미적용 마이그레이션** (리뷰어 운영 DB 적용 대기)
 - `20261218010000_program_card_performance_link.sql`: `program_cards.performance_id` 선택적 FK 추가, `fn_save_program_card__impl`·`fn_get_initial_snapshot` 갱신 (Plan 29 티켓 C-1)
@@ -54,6 +55,13 @@
 **작업 방식**: 사용자(결정·실기기 테스트·승인) / Claude 리뷰어(명세·검토·PR 머지·운영 DB 적용·빌드 배포) / 개발 에이전트(구현 PR, 운영 DB·머지·배포 금지). 운영 DB에는 `supabase/migrations/*.sql` 원본만 적용한다.
 
 **배포 메모**: 깨끗한 `origin/main`에서 `npm ci` → `npm run build` → `dist`를 `gh-pages`에 커밋·푸시 → 사이트가 새 번들 파일명을 내려주는지 확인. DB 적용 후에는 저장된 SQL의 MD5를 파일과 대조하고 `anon` 권한·데이터 건수를 확인한다.
+
+---
+
+## 2026-12-18 — 묶음 A·B·C 배포
+
+- PR #102(27 A-1, 28 B-1~B-3, 29 C-1~C-3 통합)를 병합하고 `gh-pages`에 배포했다. 마이그레이션 `program_card_performance_link`는 배포 전에 운영 DB에 적용·검증했다.
+- 미확인: 로그인 후 새 화면(일정 상세 버튼, 연습실 갤러리·악보 뷰어, 관리자 공연 통합·드래그)의 390px 실측과 실기기 터치.
 
 ---
 
