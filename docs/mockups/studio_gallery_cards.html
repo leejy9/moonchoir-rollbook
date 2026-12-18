@@ -1,0 +1,35 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg-app:#f2f4f6;--bg-card:#fff;--bg-hover:#eef0f3;--text-main:#191f28;--text-sub:#4e5968;--text-muted:#8b95a1;--shadow-card:0 2px 8px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.02);--sheet:#fff;
+--lav:#7C74C9;--lav-tint:#EFEDFA;--apr:#E8864F;--apr-tint:#FDF0E7;--mint:#059669;--mint-tint:#ecfdf5}
+[data-theme=dark]{--bg-app:#101319;--bg-card:#1a1f28;--bg-hover:#2c3440;--text-main:#f1f5f9;--text-sub:#c5ced8;--text-muted:#9ba7b4;--shadow-card:0 2px 10px rgba(0,0,0,.36),0 1px 2px rgba(0,0,0,.24);--sheet:#2a3140;
+--lav:#9B94E0;--lav-tint:rgba(155,148,224,.16);--apr:#F0A070;--apr-tint:rgba(240,160,112,.16);--mint:#34d399;--mint-tint:rgba(5,150,105,.16)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg-app);color:var(--text-main);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif}
+h2{margin:0;padding:20px 16px 12px;font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px 24px}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:14px;min-height:132px;border-radius:20px;background:var(--bg-card);box-shadow:var(--shadow-card);cursor:pointer;position:relative}
+.card:active{background:var(--bg-hover)}
+.tile{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--tint)}
+.tile svg{display:block}
+.new{position:absolute;top:14px;right:14px;width:8px;height:8px;border-radius:50%;background:var(--apr)}
+.t{font-size:15px;font-weight:700;line-height:1.3;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.s{font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-6px}
+.meta{margin-top:auto;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-muted)}
+.meta svg{color:var(--acc)}
+</style></head><body>
+<h2>연습실</h2>
+<div class="grid" id="g"></div>
+<script>
+const q=new URLSearchParams(location.search); if(q.get('theme')==='dark') document.documentElement.dataset.theme='dark';
+const tones=[['--lav-tint','--lav'],['--apr-tint','--apr'],['--mint-tint','--mint']];
+const icon=(acc)=>`<svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+<g transform="rotate(-6 22 22)"><rect x="10.5" y="7.5" width="23" height="29" rx="3.5" fill="var(--sheet)"/>
+<path d="M14.5 15.5h15M14.5 19h15M14.5 22.5h15M14.5 26h15" stroke="var(${acc})" stroke-opacity=".38" stroke-width="1" stroke-linecap="round"/>
+<ellipse cx="18.6" cy="28.4" rx="2.5" ry="1.9" transform="rotate(-18 18.6 28.4)" fill="var(${acc})"/>
+<ellipse cx="26.4" cy="26.6" rx="2.5" ry="1.9" transform="rotate(-18 26.4 26.6)" fill="var(${acc})"/>
+<path d="M20.8 27.6V15.6M28.6 25.8V13.8" stroke="var(${acc})" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M20.8 15.2l7.8-1.8" stroke="var(${acc})" stroke-width="2.4" stroke-linecap="round"/></g></svg>`;
+const note=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
+const items=[["징글벨","",0,0],["오 거룩한 밤","작곡 Adolphe Adam",0,0],["Joyful Joyful","편곡 Mark Brymer",1,2],["We will rock you","편곡 Mark Brymer",1,1],["Don't stop me now","편곡 Mark Brymer",1,1],["Bohemian Rhapsody (Arr. Mac Huff)","편곡 Mac Huff",0,3],["아름다운 나라","",0,0],["Amazing Grace","작곡 John Newton",0,1]];
+g.innerHTML=items.map(([t,s,n,c],i)=>{const [ti,ac]=tones[i%3];return `<button class="card" style="--tint:var(${ti});--acc:var(${ac})" aria-label="${t} 상세 보기"><span class="tile">${icon(ac)}</span>${n?'<span class="new"></span>':''}<span class="t">${t}</span>${s?`<span class="s">${s}</span>`:''}${c?`<span class="meta">${note}${c}</span>`:''}</button>`}).join('');
+</script></body></html>
